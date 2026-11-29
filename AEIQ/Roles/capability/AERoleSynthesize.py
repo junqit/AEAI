@@ -58,7 +58,4 @@ class AERoleSynthesize(AERole):
             synthesis = str(data.get("synthesis", "") or "").strip()
         elif isinstance(data, str):
             synthesis = data.strip()
-        if synthesis:
-            self.flow_context.record_action_result("synthesize", self.input.get_target(), synthesis)
-            return True
-        return False
+        return bool(synthesis)

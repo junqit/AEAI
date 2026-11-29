@@ -68,6 +68,4 @@ class AERoleVerify(AERole):
         if isinstance(data, dict):
             passed_str = str(data.get("passed", "") or "").strip().upper()
             gaps = str(data.get("gaps", "") or "").strip()
-        passed = passed_str.startswith("PASS")
-        self.flow_context.record_action_result("verify", self.input.get_target(), gaps if not passed else "passed")
-        return passed
+        return passed_str.startswith("PASS")

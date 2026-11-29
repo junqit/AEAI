@@ -44,8 +44,10 @@ class AERoleGather(AERole):
                 "在 target 中生成一个系统可自行完成的单一目标以获取该信息。\n"
                 "要求：\n"
                 "- 若已提供角色与能力范围，基于之判定所需背景；否则基于目标本身判定\n"
+                "- target 仅用于获取执行目标所需的前置参数或外部前提（目标之外的信息），须比当前目标更小、更具体，不得与当前目标同质\n"
                 "- target 必须是系统可自行完成的目标（通过脚本/API/技术手段获取），不得是疑问、提问或要求用户交互，不得对目标或问题提出疑问或质疑\n"
                 "- 涉及用户上下文信息时，用技术手段获取，除需用户授权的权限问题外\n"
+                "- 若目标本身已可通过脚本/API 程序化直接完成（如查询数据、调用接口、计算），不得将其本体数据当作背景再派生子任务，target 留空交由 execute_script 直接执行\n"
                 "- 若问题所需信息已完整准确，target 留空\n"
                 "\n"
                 "【目标】\n" + target
@@ -58,7 +60,7 @@ class AERoleGather(AERole):
         payload = AELLMPayload(messages=messages, out_schema=flow_out.out_schema, temperature=0.3)
         self.flow_send_llm_request(payload)
 
-    # 接收背景确认；target 有值则派发子 flow（completeIdent=contextComplete），无值直接推进
+    # 接收背景确认；target 有值则派发子 flow，无值直接推进
     def receiveContextNeeded(self, data: dict) -> bool:
         target = ""
         if isinstance(data, dict):

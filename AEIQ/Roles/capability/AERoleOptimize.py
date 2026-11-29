@@ -98,7 +98,4 @@ class AERoleOptimize(AERole):
             goal = data
         if self.input is not None:
             self.input.set_goal(goal or "")
-        result = self.input.get_goal() if self.input else ""
-        if result:
-            self.flow_context.record_action_result("optimize_goal", self.input.get_target(), result)
-        return bool(result)
+        return bool(self.input.get_goal() if self.input else "")

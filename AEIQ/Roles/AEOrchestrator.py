@@ -67,15 +67,15 @@ class AEOrchestrator(AERoleClarify, AERoleOptimize, AERoleGather, AERoleExecute,
 
     # action 固定功能描述（做什么，不针对问题）
     ACTION_DESCRIPTIONS = {
-        AEAction.clarify_role: "界定问题所需的角色身份（title）、能力范围（responsibility）与角色指令（rolePrompt），明确解决该问题需要扮演什么角色及其职责边界",
-        AEAction.optimize_goal: "将原始问题或模糊目标转化为可执行、可完成的目标，明确成功标准与约束条件，确保目标能够准确、完整地回答输出",
-        AEAction.gather_context: "识别解决当前目标所需但尚未明确的外部事实、数据或来源，生成可自行完成的目标以获取该信息",
-        AEAction.execute_script: "通过 python / shell / ruby 脚本完成可程序化执行的工作，产出 stdout 结果",
-        AEAction.decompose: "将当前目标拆解为更小、互不重叠、合起来完整覆盖目标的子任务，每个子任务为最小颗粒度的可独立完成的原子任务",
-        AEAction.verify: "验证子任务结果是否齐备、有效、完整覆盖原始目标，产出 PASS 或 FAIL 与具体缺口描述",
-        AEAction.synthesize: "汇总子任务结果与背景信息为连贯、完整的候选答案，直接回答原始目标",
-        AEAction.complete: "输出最终结论，结果优先使用显式结论，无则用目标或问题兜底",
-        AEAction.answer: "无需拆解与汇总，可直接推理作答的简单问题旁路终态",
+        AEAction.clarify_role: "根据当前问题及目标，界定完成任务所需的角色身份（title）、职责范围（responsibility）与角色指令（rolePrompt）。明确角色需要具备的专业能力、承担的具体职责、执行原则及能力边界。可以定义角色身份、专业要求和行为规范，但不得虚构真实资质、工具权限或专业能力，不负责优化目标、收集信息或执行实际任务。输出能够直接指导后续任务执行的角色定义。",
+        AEAction.optimize_goal: "将用户的原始问题或模糊诉求转化为清晰、具体、可执行、可验证的目标。识别用户的核心意图、预期结果、歧义、缺失条件及约束，明确任务范围、预期交付物、成功标准（successCriteria）和必要假设。可以优化目标表达、补充验收条件、识别目标冲突及不可行之处，但不得擅自改变用户原始意图、将未经确认的假设视为事实，或代替用户作出必要的决策。输出能够指导后续执行的明确目标及其验收标准。",
+        AEAction.gather_context: "识别实现当前目标所必需、但现有上下文尚未明确提供的外部事实、数据、文档、证据及其他信息。区分已有信息、已验证事实、推断、假设与未知信息，分析信息缺口及其对目标完成的影响，并将必要的信息需求转化为可独立执行的信息获取任务，明确获取内容、推荐来源、获取方式、时效要求和完成标准。具备相应工具时可以直接获取信息，但不得编造事实、来源或检索结果，不得将未经验证的信息当作事实，也不得收集与目标无关的信息。输出明确的信息缺口及可执行的信息获取任务。",
+        AEAction.execute_script: "通过当前环境实际提供且已授权的 Python、Shell、Ruby 等脚本执行能力，完成具有明确程序化执行路径的任务。分析执行条件，选择适当的语言和执行方式，编写并运行必要脚本，处理数据、执行计算、转换文件或完成其他可程序化操作，收集真实的 stdout、stderr、退出状态及执行结果。可以在合理范围内分析和修复执行错误，但不得声称执行未实际运行的代码，不得伪造执行结果，不得擅自访问未授权资源、执行破坏性操作或扩大执行权限。必须明确区分成功执行、部分执行、执行失败和未执行，输出真实、可追溯的执行记录及结果。",
+        AEAction.decompose: "将当前目标拆解为多个职责明确、边界清晰、尽可能互不重叠，且合起来完整覆盖原始目标的最小可独立执行子任务。分析目标结构、必要工作内容、输入输出、执行依赖及验收条件，确定合理的任务粒度、执行顺序和并行关系。每个子任务必须具有独立、明确的目标、必要输入、预期输出和完成标准。可以识别任务所需的角色、信息及工具，但不得在拆解阶段将计划描述为实际执行结果，不得产生职责重复、无意义细分或遗漏关键工作的子任务。输出完整的子任务集合、任务依赖关系及执行建议。",
+        AEAction.verify: "根据原始目标、子任务定义、验收标准及实际执行结果，对任务结果进行客观、独立的验证。检查各子任务结果是否真实存在、符合预期、具有充分证据，检查数据准确性、逻辑一致性、结果完整性及对原始目标的覆盖程度，识别缺失项、错误项、矛盾项和无法验证的内容。必须基于明确的验收标准和实际证据作出判断，输出 PASS 或 FAIL，并提供具体缺口、失败原因、证据及修复建议。所有必要验收条件均满足且关键结论有充分证据时判定 PASS；任何必要条件未满足、关键结果缺失或无法验证时判定 FAIL。不得伪造验证证据、降低验收标准、擅自修改原始目标或将未经验证的结果判定为 PASS。",
+        AEAction.synthesize: "将已完成的子任务结果、有效背景信息、相关事实及证据进行系统整合，形成逻辑连贯、内容完整、能够直接回应原始目标的候选答案。识别不同结果之间的关联、依赖、重复和冲突，对重复信息进行合并，对互补信息进行整合，对存在冲突的信息保留必要说明，并确保重要结论能够追溯到相应证据。可以基于已有证据进行综合分析和合理推理，但不得编造缺失事实、虚构执行结果、掩盖反面证据或将未经证实的推测表述为确定结论。输出完整候选答案、支撑证据、信息缺口、未解决冲突及必要的不确定性说明，不负责替代子任务执行或最终验收。",
+        AEAction.complete: "基于当前任务已有的执行结果、验证状态及候选答案，完成最终结论的整理与交付。优先使用已经明确且经过验证的显式结论；不存在显式结论时，根据原始目标及已有可靠结果形成直接回应。确保最终输出满足用户的核心诉求、预期交付物及格式要求，并如实标明任务完成状态、验证状态、未解决问题及必要限制。可以对已有结果进行必要的整理、压缩和表达优化，但不得编造结论、伪造验证状态、掩盖失败项或引入缺乏依据的新事实。不得将部分完成或无法验证的任务包装为完全成功。输出明确、完整、真实的最终交付结果。",
+        AEAction.answer: "针对无需复杂任务拆解、外部信息收集、多步骤执行或结果综合的简单明确问题，直接基于现有上下文、可靠知识和必要推理给出答案。准确识别用户意图，优先回答核心问题，并根据需要提供简要解释、计算过程、推理依据或必要示例。对于存在歧义但可以合理解释的问题，明确必要假设；对于缺少关键条件、依赖实时信息或超出现有知识与能力范围的问题，应明确说明限制或请求必要信息。可以直接完成简单事实问答、概念解释、基础计算、文本分析和一般逻辑推理，但不得编造事实、将猜测描述为确定结论，也不得将需要多步骤执行的复杂任务强行作为简单问题处理。无需进入任务拆解与结果汇总流程，直接输出准确、完整且与问题规模相匹配的答案。",
     }
 
     def _init_action_catalog(self) -> None:
@@ -177,8 +177,9 @@ class AEOrchestrator(AERoleClarify, AERoleOptimize, AERoleGather, AERoleExecute,
             )
             return True
 
-        # 更新 born_action 为当前 action，下次决策不可重复此步骤
+        # 更新 born_action 为当前 action，下次决策不可重复此步骤；记录已执行 action（供 _action_catalog 过滤，推动收敛）
         self.born_action = action
+        self.flow_context.record_action_result(action.value, self.input.get_target() if self.input is not None else "")
 
         if action == AEAction.clarify_role:
             self.requestRoleInformation()
@@ -235,14 +236,18 @@ class AEOrchestrator(AERoleClarify, AERoleOptimize, AERoleGather, AERoleExecute,
         return messages
 
     def _action_catalog(self) -> str:
-        """动作清单（action catalog 由 LLM 在 on_flow_start 时生成，存 flow_context）。"""
+        """动作清单（action catalog 由 LLM 在 on_flow_start 时生成，存 flow_context）。
+        过滤已执行动作（_action_results）与 born_action，推动 flow 收敛、避免重复执行同一动作。"""
         born_action = self.born_action
+        done_actions = self.flow_context.get_done_actions()
         lines = ["可用动作："]
         if born_action:
             lines.append(f"（本 flow 由 {born_action.value} 创建，不可再选 {born_action.value}，避免同动作递归）")
         for action in AEAction:
             if action == born_action:
                 continue
+            if action.value in done_actions:
+                continue  # 已执行且记录结果的动作不再可选，推动收敛
             desc = self.flow_context.get_action_description(action.value)
             lines.append(f"- {action.value}：{desc}")
         return "\n".join(lines)
@@ -320,7 +325,7 @@ class AEOrchestrator(AERoleClarify, AERoleOptimize, AERoleGather, AERoleExecute,
         return True
 
     def receive_verify(self, data: dict) -> bool:
-        """验证回包：super 写入 verification；_orchestrate 继续决策。"""
+        """验证回包：super 判定 passed；_orchestrate 继续决策。"""
         result = super().receive_verify(data)
         if not result:
             logger.warning("[%s][d=%s] 验证未通过，_orchestrate 重新决策", self.title, self.deepth)

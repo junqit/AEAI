@@ -54,6 +54,10 @@ class AEFlowContext:
         """获取已收到的 action 个数。"""
         return len(self._action_catalog)
 
+    def get_done_actions(self) -> set:
+        """已记录结果的 action 集合（决策时过滤已执行动作，推动收敛）。"""
+        return {s.action for s in self._action_results if s.action}
+
     # ==================== 写入方法 ====================
 
     def record_action_result(self, action: str, target: str = "", result: str = "") -> None:
