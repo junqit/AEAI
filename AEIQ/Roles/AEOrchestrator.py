@@ -308,29 +308,33 @@ class AEOrchestrator(AERoleClarify, AERoleOptimize, AERoleGather, AERoleExecute,
         return True
 
     def receiveRoleInfomation(self, data: dict) -> bool:
-        """角色信息回包：super 写入 title/responsibility；不能处理则 _orchestrate 重新决策。"""
+        """角色信息回包：super 写入 title/responsibility；_orchestrate 继续决策。"""
         result = super().receiveRoleInfomation(data)
         if not result:
-            self._orchestrate()
+            logger.warning("[%s][d=%s] 角色信息生成失败，_orchestrate 重新决策", self.title, self.deepth)
+        self._orchestrate()
         return True
 
     def receiveOptimizeInput(self, data: dict) -> bool:
-        """目标优化回包：super 写入 input.goal；不能处理则 _orchestrate 重新决策。"""
+        """目标优化回包：super 写入 input.goal；_orchestrate 继续决策。"""
         result = super().receiveOptimizeInput(data)
         if not result:
-            self._orchestrate()
+            logger.warning("[%s][d=%s] 目标优化失败，_orchestrate 重新决策", self.title, self.deepth)
+        self._orchestrate()
         return True
 
     def receive_synthesize(self, data: dict) -> bool:
-        """综合汇总回包：super 写入 synthesis；不能处理则 _orchestrate 重新决策。"""
+        """综合汇总回包：super 写入 synthesis；_orchestrate 继续决策。"""
         result = super().receive_synthesize(data)
         if not result:
-            self._orchestrate()
+            logger.warning("[%s][d=%s] 综合汇总为空，_orchestrate 重新决策", self.title, self.deepth)
+        self._orchestrate()
         return True
 
     def receive_verify(self, data: dict) -> bool:
-        """验证回包：super 写入 verification；不能处理则 _orchestrate 重新决策。"""
+        """验证回包：super 写入 verification；_orchestrate 继续决策。"""
         result = super().receive_verify(data)
         if not result:
-            self._orchestrate()
+            logger.warning("[%s][d=%s] 验证未通过，_orchestrate 重新决策", self.title, self.deepth)
+        self._orchestrate()
         return True
