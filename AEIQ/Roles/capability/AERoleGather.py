@@ -65,8 +65,7 @@ class AERoleGather(AERole):
             target = str(data.get("target", "") or "").strip()
         logger.info("[%s][d=%s] 背景确认需求判定: target=%s", self.title, self.deepth, target)
         if not target:
-            self._orchestrate()  # 无 target，不需要背景确认，继续决策
-            return True
+            return False  # 无 target，不需要背景确认；由 Orchestrator 覆写判断后 _orchestrate
         sub = self._create_subflow(target)
         sub.on_flow_start()
         logger.info("[%s][d=%s] 已派发背景确认子 flow", self.title, self.deepth)

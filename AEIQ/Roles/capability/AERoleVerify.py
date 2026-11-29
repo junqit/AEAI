@@ -24,13 +24,13 @@ class AERoleVerify(AERole):
     """验证能力 mixin：子任务完成后验证其齐备/有效/覆盖原目标，产出 PASS/FAIL + 缺口（中间结论，写入 flow_context）。"""
 
     # verify 动作（汇总前闸门）：校验后请求验证（无子任务结果则回退决策）
-    def do_verify(self) -> None:
+    def do_verify(self) -> bool:
         if not self.flow_context.has_subflow_results():
             logger.info("[%s][d=%s] verify 无步骤结论，回退决策（建议先 decompose）",
                         self.title, self.deepth)
-            self._orchestrate()
-            return
+            return False
         self.requestVerify()
+        return True
 
     # 验证子任务完成/有效/覆盖原目标，请求 LLM 产出 PASS/FAIL + 缺口（汇总前闸门）
     def requestVerify(self) -> None:

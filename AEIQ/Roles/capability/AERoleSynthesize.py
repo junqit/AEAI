@@ -24,13 +24,13 @@ class AERoleSynthesize(AERole):
     """综合汇总能力 mixin：子任务结果 + 背景信息 → 连贯候选答案（中间结论，写入 flow_context.synthesis）。"""
 
     # synthesize 动作：校验后请求汇总（无子结果与背景则回退决策）
-    def do_synthesize(self) -> None:
+    def do_synthesize(self) -> bool:
         if not self.flow_context.has_subflow_results():
             logger.info("[%s][d=%s] synthesize 无步骤结论，回退决策（建议 answer）",
                         self.title, self.deepth)
-            self._orchestrate()
-            return
+            return False
         self.requestSynthesize()
+        return True
 
     # 综合子任务结果与背景，请求 LLM 汇总成连贯候选答案
     def requestSynthesize(self) -> None:

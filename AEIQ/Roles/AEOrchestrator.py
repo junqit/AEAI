@@ -148,6 +148,11 @@ class AEOrchestrator(AERoleClarify, AERoleOptimize, AERoleGather, AERoleExecute,
         self.decision_round += 1
         self.flow_send_llm_request(payload)
 
+    def _try_action(self, handler) -> None:
+        """执行 action handler；不能处理（返回 False）则 _orchestrate 重新决策。"""
+        if not handler():
+            self._orchestrate()
+
     def receive_orchestrate(self, data: dict) -> bool:
         """LLM 决策回包：执行选定的动作。"""
         self.decision_round = 0  # 每次收到重置，下轮决策从 0 开始
@@ -186,9 +191,9 @@ class AEOrchestrator(AERoleClarify, AERoleOptimize, AERoleGather, AERoleExecute,
         elif action == AEAction.execute_script:
             self.do_execute()
         elif action == AEAction.synthesize:
-            self.do_synthesize()
+            self._try_action(self.do_synthesize)
         elif action == AEAction.verify:
-            self.do_verify()
+            self._try_action(self.do_verify)
         elif action == AEAction.answer:
             self.requestLLMAnswer()
         elif action == AEAction.complete:
@@ -295,55 +300,37 @@ class AEOrchestrator(AERoleClarify, AERoleOptimize, AERoleGather, AERoleExecute,
 
     # ==================== 能力回包 → 判断 super 返回值，正确推进 / 失败 error 终止 ====================
 
-    def receiveRoleInfomation(self, data: dict) -> bool:
-        """角色信息回包：super 写入 title/responsibility；正确继续决策，失败 error 终止。"""
-        result = super().receiveRoleInfomation(data)
-        if result:
+    def receiveContextNeeded(self, data: dict) -> bool:
+        """背景确认回包：super 派发子 flow；无 target 返回 False → _orchestrate 重新决策。"""
+        result = super().receiveContextNeeded(data)
+        if not result:
             self._orchestrate()
-        else:
-            self.flow_complete(
-                {AE_IDENT: self.delegate.ident if self.delegate is not None else self.ident,
-                 AE_CONTENT: "角色信息生成失败"},
-                AEFlowCompletEvent.error,
-            )
+        return True
+
+    def receiveRoleInfomation(self, data: dict) -> bool:
+        """角色信息回包：super 写入 title/responsibility；不能处理则 _orchestrate 重新决策。"""
+        result = super().receiveRoleInfomation(data)
+        if not result:
+            self._orchestrate()
         return True
 
     def receiveOptimizeInput(self, data: dict) -> bool:
-        """目标优化回包：super 写入 input.goal；正确继续决策，失败 error 终止。"""
+        """目标优化回包：super 写入 input.goal；不能处理则 _orchestrate 重新决策。"""
         result = super().receiveOptimizeInput(data)
-        if result:
+        if not result:
             self._orchestrate()
-        else:
-            self.flow_complete(
-                {AE_IDENT: self.delegate.ident if self.delegate is not None else self.ident,
-                 AE_CONTENT: "目标优化失败"},
-                AEFlowCompletEvent.error,
-            )
         return True
 
     def receive_synthesize(self, data: dict) -> bool:
-        """综合汇总回包：super 写入 synthesis；正确继续决策，失败 error 终止。"""
+        """综合汇总回包：super 写入 synthesis；不能处理则 _orchestrate 重新决策。"""
         result = super().receive_synthesize(data)
-        if result:
+        if not result:
             self._orchestrate()
-        else:
-            self.flow_complete(
-                {AE_IDENT: self.delegate.ident if self.delegate is not None else self.ident,
-                 AE_CONTENT: "综合汇总失败"},
-                AEFlowCompletEvent.error,
-            )
         return True
 
     def receive_verify(self, data: dict) -> bool:
-        """验证回包：super 写入 verification；通过继续决策，未通过 error 终止。"""
+        """验证回包：super 写入 verification；不能处理则 _orchestrate 重新决策。"""
         result = super().receive_verify(data)
-        if result:
+        if not result:
             self._orchestrate()
-        else:
-            gaps = data.get("gaps", "") if isinstance(data, dict) else ""
-            self.flow_complete(
-                {AE_IDENT: self.delegate.ident if self.delegate is not None else self.ident,
-                 AE_CONTENT: f"验证未通过：{gaps}" if gaps else "验证未通过"},
-                AEFlowCompletEvent.error,
-            )
         return True
