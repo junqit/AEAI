@@ -13,6 +13,7 @@ from WorkFlows.FlowWork.AEFlowInfo import AE_CONTENT, AE_IDENT
 from WorkFlows.FlowWork.AEFlowDelegate import AEFlowCompletEvent
 from Tools.Excutor.AERuntimeExcutor import AEFunctional
 from Roles.RoleBase.AERole import AERole
+from Roles.RoleBase.AEFlowContext import ActionResult
 
 logger = logging.getLogger(__name__)
 
@@ -21,7 +22,7 @@ class AERoleAnswer(AERole):
     """LLM 作答能力 mixin：仅 requestLLMAnswer。前置链路与编排由宿主（AEOrchestrator）承担。"""
 
     # 请求 LLM 作答；无可作答问题则错误完成闭环。
-    def requestLLMAnswer(self) -> bool:
+    def requestLLMAnswer(self, action_result: ActionResult) -> bool:
         # 优先用优化后的 goal，没有则用原始问题 content
         answer_target = ""
         if self.input is not None:

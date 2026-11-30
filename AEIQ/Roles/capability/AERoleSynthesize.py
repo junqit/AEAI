@@ -11,6 +11,7 @@ from Context.Context.AELLMPayload import AELLMPayload, llm_generate
 from Tools.Excutor.AERuntimeExcutor import AEFunctional
 from Roles.RoleBase.AERoleType import AEConentRole, AE_ROLE
 from Roles.RoleBase.AERole import AERole
+from Roles.RoleBase.AEFlowContext import ActionResult
 
 logger = logging.getLogger(__name__)
 
@@ -24,13 +25,13 @@ class AERoleSynthesize(AERole):
     """综合汇总能力 mixin：子任务结果 + 背景信息 → 连贯候选答案（中间结论，写入 flow_context.synthesis）。"""
 
     # synthesize 动作：校验后请求汇总（无子结果与背景则回退决策）
-    def do_synthesize(self) -> bool:
+    def do_synthesize(self, action_result: ActionResult) -> None:
         if not self.flow_context.has_subflow_results():
             logger.info("[%s][d=%s] synthesize 无步骤结论，回退决策（建议 answer）",
                         self.title, self.deepth)
-            return False
+            self._orchestrate()
+            return
         self.requestSynthesize()
-        return True
 
     # 综合子任务结果与背景，请求 LLM 汇总成连贯候选答案
     def requestSynthesize(self) -> None:

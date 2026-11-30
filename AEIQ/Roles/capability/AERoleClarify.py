@@ -7,6 +7,7 @@ from Context.Context.AELLMPayload import AELLMPayload, llm_generate
 from Tools.Excutor.AERuntimeExcutor import AEFunctional
 from Roles.RoleBase.AERoleType import AEConentRole, AE_ROLE
 from Roles.RoleBase.AERole import AERole
+from Roles.RoleBase.AEFlowContext import ActionResult
 
 logger = logging.getLogger(__name__)
 
@@ -20,7 +21,7 @@ class AERoleClarify(AERole):
     """角色信息能力 mixin：一次请求生成 title / responsibility / rolePrompt。"""
 
     # 请求 LLM 生成 title / responsibility / rolePrompt（一次请求），回包经 receiveRoleInfomation 写入
-    def requestRoleInformation(self) -> None:
+    def requestRoleInformation(self, action_result: ActionResult) -> None:
         messages = []
         messages.append({
             AE_ROLE: AEConentRole.SYSTEM.value,

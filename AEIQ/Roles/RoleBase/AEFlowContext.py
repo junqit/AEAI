@@ -33,10 +33,27 @@ class AEStepResult:
 
 
 @dataclass
-class AEFlowContext:
-    """步骤结论上下文：记录 action 结果与 subflow 目标/结果（私有字段，经方法访问）。"""
+class ActionResult:
+    """LLM 决策回包结论：action + reason（整体解析自决策回包 data）。"""
+    action: str = ""
+    reason: str = ""
 
-    _action_results: List[AEStepResult] = field(default_factory=list)
+    @classmethod
+    def from_data(cls, data) -> "ActionResult":
+        """从决策回包 data 整体解析 action/reason。"""
+        if not isinstance(data, dict):
+            data = {}
+        return cls(
+            action=str(data.get("action", "") or "").strip(),
+            reason=str(data.get("reason", "") or "").strip(),
+        )
+
+
+@dataclass
+class AEFlowContext:
+    """步骤结论上下文：记录 action 决策结论与 subflow 目标/结果（私有字段，经方法访问）。"""
+
+    _action_results: List[ActionResult] = field(default_factory=list)
     _subflow_results: List[AEStepResult] = field(default_factory=list)
     _action_catalog: Dict[str, str] = field(default_factory=dict)
 
@@ -55,14 +72,14 @@ class AEFlowContext:
         return len(self._action_catalog)
 
     def get_done_actions(self) -> set:
-        """已记录结果的 action 集合（决策时过滤已执行动作，推动收敛）。"""
-        return {s.action for s in self._action_results if s.action}
+        """已记录决策的 action 集合（决策时过滤已执行动作，推动收敛）。"""
+        return {r.action for r in self._action_results if r.action}
 
     # ==================== 写入方法 ====================
 
-    def record_action_result(self, action: str, target: str = "", result: str = "") -> None:
-        """记录当前 flow 一个 action 的结论。"""
-        self._action_results.append(AEStepResult(action=action, target=target, result=result))
+    def record_action_result(self, result: ActionResult) -> None:
+        """记录当前 flow 一个 action 的决策结论。"""
+        self._action_results.append(result)
 
     def set_action(self, action: str, description: str) -> None:
         """添加/更新单个 action 的规则与范围描述。"""

@@ -13,6 +13,7 @@ from Context.Context.AELLMPayload import AELLMPayload, llm_generate
 from Tools.Excutor.AERuntimeExcutor import AEFunctional
 from Roles.RoleBase.AERoleType import AEConentRole, AE_ROLE
 from Roles.RoleBase.AERole import AERole
+from Roles.RoleBase.AEFlowContext import ActionResult
 
 logger = logging.getLogger(__name__)
 
@@ -28,7 +29,7 @@ class AERoleOptimize(AERole):
     goal（可完成的目标）由 input 持有（self.input.goal）。"""
 
     # 第一步：基于工作名称与工作能力生成通用角色 prompt（不含问题）
-    def requestOptimizeInput(self) -> None:
+    def requestOptimizeInput(self, action_result: ActionResult) -> None:
         messages = []
         role_brief = self.role_brief()
         if len(role_brief) > 0:

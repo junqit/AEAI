@@ -18,6 +18,7 @@ from WorkFlows.FlowWork.AEFlowDelegate import AEFlowCompletEvent
 from WorkFlows.FlowWork.AEFlowInfo import AE_IDENT, AE_CONTENT
 from Tools.Excutor.AERuntimeExcutor import AEFunctional
 from Roles.RoleBase.AERole import AERole
+from Roles.RoleBase.AEFlowContext import ActionResult
 
 logger = logging.getLogger(__name__)
 
@@ -108,7 +109,7 @@ class AERoleExecute(AERole):
     type: str = ""
 
     # 流程入口：选型→生成→执行→验证循环。
-    def do_execute(self) -> None:
+    def do_execute(self, action_result: ActionResult) -> None:
         self._request_script_type()
 
     # 请求 LLM 按能力与已装工具包选脚本类型。

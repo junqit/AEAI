@@ -13,6 +13,7 @@ from Context.Context.AELLMPayload import AELLMPayload, llm_generate
 from Tools.Excutor.AERuntimeExcutor import AEFunctional
 from Roles.RoleBase.AERoleType import AEConentRole, AE_ROLE
 from Roles.RoleBase.AERole import AERole
+from Roles.RoleBase.AEFlowContext import ActionResult
 
 logger = logging.getLogger(__name__)
 
@@ -26,7 +27,7 @@ class AERoleGather(AERole):
     """背景确认能力 mixin：以能力+目标判定是否需要背景确认，需要则派发子 flow 执行背景确认（并行）。"""
 
     # 以当前能力与确认目标，请求 LLM 判定是否需要背景确认（true/false）
-    def requestContextNeeded(self) -> None:
+    def requestContextNeeded(self, action_result: ActionResult) -> None:
         target = self.input.get_target() if self.input is not None else ""
         # SYSTEM 放角色身份（title+responsibility，不含铁律）
         system_parts = []

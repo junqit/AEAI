@@ -11,6 +11,7 @@ from Context.Context.AELLMPayload import AELLMPayload, llm_generate
 from Tools.Excutor.AERuntimeExcutor import AEFunctional
 from Roles.RoleBase.AERoleType import AEConentRole, AE_ROLE
 from Roles.RoleBase.AERole import AERole
+from Roles.RoleBase.AEFlowContext import ActionResult
 
 logger = logging.getLogger(__name__)
 
@@ -95,7 +96,7 @@ class AERoleDecompose(AERole):
         return True
 
     # decompose 动作：从 input.get_target() 读取目标拆解，未给则请求 LLM 拆解
-    def do_decompose(self) -> None:
+    def do_decompose(self, action_result: ActionResult) -> None:
         target = self.input.get_target() if self.input is not None else ""
         subtasks = [s.strip() for s in target.split("\n") if s.strip()] if target else []
         if not subtasks:

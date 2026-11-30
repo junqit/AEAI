@@ -8,6 +8,7 @@ import logging
 
 from WorkFlows.FlowWork.AEFlowInfo import AE_IDENT, AE_CONTENT
 from Roles.RoleBase.AERole import AERole
+from Roles.RoleBase.AEFlowContext import ActionResult
 
 logger = logging.getLogger(__name__)
 
@@ -15,12 +16,13 @@ logger = logging.getLogger(__name__)
 class AERoleComplete(AERole):
     """完成输出能力 mixin：把最终结果写入 flow.output（终态，不发 LLM 请求）。"""
 
-    def requestComplete(self, result: str = "") -> None:
+    def requestComplete(self, action_result: ActionResult) -> None:
         """输出最终结果到 flow.output。
 
         结果优先级：显式 result > verify 通过的综合候选 synthesis；
         无 synthesis 时退化用 input.goal/content 兜底防卡死（告警）。
         """
+        result = ""
         if not result:
             logger.warning("[%s][d=%s] complete 无显式结论，用 input 兜底",
                            self.title, self.deepth)
