@@ -40,15 +40,6 @@ class AERoleVerify(AERole):
         if role_brief:
             messages.append({AE_ROLE: AEConentRole.SYSTEM.value, AE_CONTENT: role_brief})
         messages.append({
-            AE_ROLE: AEConentRole.SYSTEM.value,
-            AE_CONTENT: (
-                "任务完成验证规则（汇总前闸门）：\n"
-                "- 每个步骤是否都已完成、结果非空（无失败/空结果）？\n"
-                "- 步骤结论合起来是否完整覆盖原始目标（有无遗漏的子问题）？\n"
-                "- 输出 PASS 或 FAIL；FAIL 时列出具体缺口与补缺方案。"
-            ),
-        })
-        messages.append({
             AE_ROLE: AEConentRole.USER.value,
             AE_CONTENT: (
                 "请验证步骤结论是否完整覆盖目标，输出 PASS/FAIL 与缺口。"

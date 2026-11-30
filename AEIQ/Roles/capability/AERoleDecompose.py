@@ -31,17 +31,11 @@ class AERoleDecompose(AERole):
         role_brief = self.role_brief()
         if len(role_brief) > 0:
             messages.append({AE_ROLE: AEConentRole.SYSTEM.value, AE_CONTENT: role_brief})
-        messages.append({
-            AE_ROLE: AEConentRole.SYSTEM.value,
-            AE_CONTENT: (
-                f"任务拆解规则：\n"
-                f"按当前角色能力进行拆解：{self.role.workflow_rule}\n"
-                "- 将当前问题拆解为最小颗粒度的任务（不可再分的原子任务），按串行顺序排列，合起来须完整解决该问题。\n"
-                "- 每个任务必须包含：goal（该任务的目标）与 expected_output（该任务需要输出的内容）。\n"
-                "- 每个任务的 goal 与 expected_output 须落在当前角色能力范围内，是最小颗粒度（不可再拆解）。\n"
-                "- 任务按串行顺序执行（前一任务完成后才执行下一任务），每个任务为不可再分的原子任务；不得编造、不得拒绝。"
-            ),
-        })
+        if self.role is not None and self.role.workflow_rule:
+            messages.append({
+                AE_ROLE: AEConentRole.SYSTEM.value,
+                AE_CONTENT: self.role.workflow_rule,
+            })
         messages.append({
             AE_ROLE: AEConentRole.USER.value,
             AE_CONTENT: (
