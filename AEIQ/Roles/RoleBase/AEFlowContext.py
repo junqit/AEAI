@@ -32,9 +32,9 @@ class AEStepResult:
         return "\n".join(parts)
 
 
-@dataclass
+@dataclass(frozen=True)
 class ActionResult:
-    """LLM 决策回包结论：action + reason（整体解析自决策回包 data）。"""
+    """LLM 决策回包结论：action + reason（整体解析自决策回包 data，只读）。"""
     action: str = ""
     reason: str = ""
 

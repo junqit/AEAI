@@ -26,9 +26,8 @@ class AERoleGatherFunction(AEFunctional):
 class AERoleGather(AERole):
     """背景确认能力 mixin：以能力+目标判定是否需要背景确认，需要则派发子 flow 执行背景确认（并行）。"""
 
-    # 以当前能力与确认目标，请求 LLM 判定是否需要背景确认（true/false）
+    # 以决策原因为依据，请求 LLM 生成获取必要背景信息的单一目标（无需则留空）
     def requestContextNeeded(self, action_result: ActionResult) -> None:
-        target = self.input.get_target() if self.input is not None else ""
         # SYSTEM 放角色身份（title+responsibility，不含铁律）
         system_parts = []
         if self.title:
@@ -41,17 +40,17 @@ class AERoleGather(AERole):
         messages.append({
             AE_ROLE: AEConentRole.USER.value,
             AE_CONTENT: (
-                "根据下方【目标】及现有信息，识别解决此问题尚未明确的必要背景信息，"
-                "在 target 中生成一个系统可自行完成的单一目标以获取该信息。\n"
+                "根据下方【决策原因】，生成一个系统可自行完成的单一目标以获取必要背景信息。\n"
                 "要求：\n"
-                "- 若已提供角色与能力范围，基于之判定所需背景；否则基于目标本身判定\n"
-                "- target 仅用于获取执行目标所需的前置参数或外部前提（目标之外的信息），须比当前目标更小、更具体，不得与当前目标同质\n"
-                "- target 必须是系统可自行完成的目标（通过脚本/API/技术手段获取），不得是疑问、提问或要求用户交互，不得对目标或问题提出疑问或质疑\n"
+                "- 生成的 target 必须是【总目标】的子项（服务于总目标的分解或前置条件），不得脱离总目标\n"
+                "- target 仅用于获取执行目标所需的前置参数或外部前提（目标之外的信息），须更小、更具体\n"
+                "- target 必须是系统可自行完成的目标（通过脚本/API/技术手段获取），不得是疑问、提问或要求用户交互\n"
                 "- 涉及用户上下文信息时，用技术手段获取，除需用户授权的权限问题外\n"
                 "- 若目标本身已可通过脚本/API 程序化直接完成（如查询数据、调用接口、计算），不得将其本体数据当作背景再派生子任务，target 留空交由 execute_script 直接执行\n"
                 "- 若问题所需信息已完整准确，target 留空\n"
                 "\n"
-                "【目标】\n" + target
+                "【总目标】\n" + (self.input.get_target() if self.input is not None else "") + "\n\n"
+                "【决策原因】\n" + action_result.reason
             ),
         })
         flow_out = self.generateFlowOutput(AERoleGatherFunction.receiveContextNeeded)
