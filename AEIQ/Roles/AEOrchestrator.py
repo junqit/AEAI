@@ -68,15 +68,15 @@ class AEOrchestrator(AERoleClarify, AERoleOptimize, AERoleGather, AERoleExecute,
 
     # action 固定功能描述（做什么，不针对问题）
     ACTION_DESCRIPTIONS = {
-        AEAction.clarify_role: "界定角色身份（title）、职责范围（responsibility）与角色指令（rolePrompt）；只界定角色，不执行任务、不优化目标、不收集信息",
-        AEAction.optimize_goal: "将原始问题转化为清晰、可执行、可验证的目标与验收标准；只优化目标，不执行、不拆解、不收集信息",
-        AEAction.gather_context: "识别目标所需但尚未明确的外部信息，生成可独立完成的信息获取任务；仅获取目标之外的信息，不获取目标本身可程序化产出的数据",
-        AEAction.execute_script: "通过 python / shell / ruby 脚本完成可程序化执行的工作，产出 stdout；直接完成目标本体的程序化部分，不获取目标之外的信息",
-        AEAction.decompose: "将目标拆解为互不重叠、合起来完整覆盖目标的最小可独立执行子任务；只拆解不执行、不收集信息",
-        AEAction.verify: "验证子任务结果是否齐备、有效、覆盖原始目标，产出 PASS/FAIL 与缺口；只验证不执行、不汇总",
-        AEAction.synthesize: "汇总子任务结果与背景为连贯候选答案；只汇总已验证结果，不执行、不输出最终结论",
-        AEAction.complete: "输出最终结论，优先用显式结论，无则用目标兜底；只输出最终交付，不执行、不汇总",
-        AEAction.answer: "对无需拆解与外部信息的简单问题直接推理作答；不用于需获取数据或拆解的复杂目标",
+        AEAction.clarify_role: "界定角色身份（title）、职责范围（responsibility）与角色指令（rolePrompt）",
+        AEAction.optimize_goal: "将原始问题转化为清晰、可执行、可验证的目标与验收标准",
+        AEAction.gather_context: "识别目标所需但尚未明确的外部信息，生成可独立完成的信息获取任务",
+        AEAction.execute_script: "编写并运行 python / shell / ruby 脚本完成可程序化执行的工作（查询、计算、调用 API、处理数据、转换文件等），产出 stdout",
+        AEAction.decompose: "将目标拆解为互不重叠、合起来完整覆盖目标的最小可独立执行子任务",
+        AEAction.verify: "验证子任务结果是否齐备、有效、覆盖原始目标，产出 PASS/FAIL 与缺口",
+        AEAction.synthesize: "汇总子任务结果与背景为连贯候选答案",
+        AEAction.complete: "输出最终结论",
+        AEAction.answer: "对简单问题直接推理作答",
     }
 
     def _init_action_catalog(self) -> None:
