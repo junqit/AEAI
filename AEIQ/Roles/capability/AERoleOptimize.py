@@ -77,14 +77,14 @@ class AERoleOptimize(AERole):
         if system_parts:
             messages.append({AE_ROLE: AEConentRole.SYSTEM.value, AE_CONTENT: "".join(system_parts)})
         user_parts = [
-            "把【问题】做成一个可完成的目标。",
+            "将【问题】转化为可完成的目标。",
             "要求：\n"
-            "- 必须保证目标能够准确、完整地回答输出（必须！）：完成该目标即等价于完整作答问题，不得遗漏、不得偏离原意；\n"
-            "- 依据身份、能力范围与 prompt 模板体现的方向形成目标，目标须可完成、可执行；\n"
+            "- 目标须准确、完整地回答问题，不得遗漏、不得偏离原意；\n"
+            "- 依据角色身份、能力范围与角色指令形成目标，目标须可完成、可执行；\n"
             "- 仅输出目标本身，不回答问题、不解释。",
         ]
         if len(self.rolePrompt) > 0:
-            user_parts.append("【prompt 模板】\n" + self.rolePrompt)
+            user_parts.append("【角色指令】\n" + self.rolePrompt)
         user_parts.append("【问题】\n" + user_question)
         messages.append({AE_ROLE: AEConentRole.USER.value, AE_CONTENT: "\n\n".join(user_parts)})
         flow_out = self.generateFlowOutput(AERoleOptimizeFunction.receiveOptimizeInput)

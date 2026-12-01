@@ -236,7 +236,7 @@ class AEOrchestrator(AERoleClarify, AERoleOptimize, AERoleGather, AERoleExecute,
         born_action 过滤在子 flow 防递归（子 flow done_actions 空，靠继承的 born_action 断同动作链）。"""
         born_action = self.born_action
         done_actions = self.flow_context.get_done_actions()
-        lines = ["可用动作："]
+        lines = []
         for action in AEAction:
             if action == born_action:
                 continue
@@ -244,7 +244,6 @@ class AEOrchestrator(AERoleClarify, AERoleOptimize, AERoleGather, AERoleExecute,
                 continue  # 已执行且记录结果的动作不再可选，推动收敛
             desc = self.flow_context.get_action_description(action.value)
             lines.append(f"- {action.value}：{desc}")
-        lines.append("只能从上方列出的动作中选择一个，不得输出列表外的动作。")
         return "\n".join(lines)
 
     # ==================== LLM 请求：加子 flow 结论作为上下文 ====================

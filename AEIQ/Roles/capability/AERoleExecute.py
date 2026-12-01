@@ -272,7 +272,7 @@ class AERoleExecute(AERole):
                 AE_ROLE: AEConentRole.USER.value,
                 AE_CONTENT: (
                     "请根据目标/期望输出，仔细阅读整个程序输出后评判是否符合目标/期望输出，"
-                    "给出 0 到 100 的整数分值（100 为完全符合），并给出当前程序结论不达标的唯一准确原因。"
+                    "给出 0 到 100 的整数分值（100 为完全符合），并给出不达标原因（达标则留空）。"
                     "只依据程序输出是否达成目标/期望输出打分，不评判代码风格；"
                     "须通读全部程序输出综合判断，不得只看开头即下结论。"
                 ),
@@ -281,7 +281,7 @@ class AERoleExecute(AERole):
         flow_out = self.generateFlowOutput(AERoleExecuteFunction.receiveScriptVerify)
         flow_out.set_llm_out({
             "score": llm_generate("0到100的整数分值，100为完全符合预期"),
-            "reason": llm_generate("当前程序结论不达标的唯一准确原因"),
+            "reason": llm_generate("若不达标，给出原因；达标则留空"),
         })
         payload = AELLMPayload(messages=messages, out_schema=flow_out.out_schema, temperature=0.3)
         self._apply_script_env(payload)

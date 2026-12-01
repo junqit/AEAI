@@ -26,7 +26,6 @@ class AERoleClarify(AERole):
         messages.append({
             AE_ROLE: AEConentRole.SYSTEM.value,
             AE_CONTENT: (
-                "系统可执行一切生成的脚本，角色职责应基于系统能力界定。\n"
                 "生成角色信息，包含三个字段：\n"
                 "- title（工作名称）：准确匹配问题所需的解决角色名称\n"
                 "- responsibility（职责范围）：解决此问题的能力，明确职责边界与禁止事项；客观、完整，不含问题本身\n"
