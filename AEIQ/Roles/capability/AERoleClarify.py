@@ -26,15 +26,15 @@ class AERoleClarify(AERole):
         messages.append({
             AE_ROLE: AEConentRole.SYSTEM.value,
             AE_CONTENT: (
-                "根据下方问题，生成解决该问题所需的角色信息，包含三个字段：\n"
-                "- title（工作名称）：准确匹配该问题所需的解决角色名称\n"
-                "- responsibility（职责范围）：该角色解决此问题的能力（能做什么、如何解决），明确职责边界与禁止事项；客观、完整，不含问题本身\n"
-                "- rolePrompt（角色指令）：基于工作名称与职责范围的角色指令，指导如何将输入转化为符合该角色职责的可执行目标；仅基于角色定位，不引用具体问题；简洁、明确"
+                "系统具备脚本执行（可调用 API、查询、计算、处理数据）、信息收集、任务拆解、验证、汇总等多种 action 能力，角色职责应基于系统能力界定。\n"
+                "生成角色信息，包含三个字段：\n"
+                "- title（工作名称）：准确匹配问题所需的解决角色名称\n"
+                "- responsibility（职责范围）：解决此问题的能力，明确职责边界与禁止事项；客观、完整，不含问题本身\n"
+                "- rolePrompt（角色指令）：基于工作名称与职责范围的角色指令，指导将输入转化为符合该角色职责的可执行目标；仅基于角色定位，不引用具体问题；简洁、明确"
             ),
         })
         user_question = self.input.get_content() if self.input else ""
-        user_msg = f"问题：\n{user_question}\n\n请生成上述三个字段。" if user_question else "请生成上述三个字段。"
-        messages.append({AE_ROLE: AEConentRole.USER.value, AE_CONTENT: user_msg})
+        messages.append({AE_ROLE: AEConentRole.USER.value, AE_CONTENT: f"问题：\n{user_question}"})
         flow_out = self.generateFlowOutput(AERoleClarifyFunction.receiveRoleInfomation)
         flow_out.set_llm_out({
             AE_TITLE: llm_generate("准确匹配该问题所需的解决角色名称"),

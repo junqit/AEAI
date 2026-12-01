@@ -52,11 +52,12 @@ class AERoleSynthesize(AERole):
         payload = AELLMPayload(messages=messages, out_schema=flow_out.out_schema, temperature=0.5)
         self.flow_send_llm_request(payload)
 
-    # 接收候选答案，写入 flow_context.synthesis；非空返回 True，否则 False
+    # 接收候选答案，存入 self.synthesis；非空返回 True，否则 False
     def receive_synthesize(self, data: dict) -> bool:
         synthesis = ""
         if isinstance(data, dict):
             synthesis = str(data.get("synthesis", "") or "").strip()
         elif isinstance(data, str):
             synthesis = data.strip()
+        self.synthesis = synthesis
         return bool(synthesis)

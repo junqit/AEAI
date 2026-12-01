@@ -125,7 +125,7 @@ class AERoleExecute(AERole):
             {
                 AE_ROLE: AEConentRole.USER.value,
                 AE_CONTENT: (
-                    "请根据下方提供的当前 ruby / python / shell 能力与已安装的工具包，"
+                    "请根据当前 ruby / python / shell 能力与已安装的工具包，"
                     "选择匹配上述目标/期望输出的脚本类型。严格输出 JSON，含：\n"
                     "  - type：在 python / shell / ruby 中选择匹配的一种\n"
                     "  - reason：简短说明为何该类型匹配（能力 / 已装工具包匹配度）\n\n"

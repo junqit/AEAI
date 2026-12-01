@@ -40,7 +40,7 @@ class AERoleGather(AERole):
         messages.append({
             AE_ROLE: AEConentRole.USER.value,
             AE_CONTENT: (
-                "根据下方【决策原因】，生成一个系统可自行完成的单一目标以获取必要背景信息。\n"
+                "根据【决策原因】，生成一个系统可自行完成的单一目标以获取必要背景信息。\n"
                 "要求：\n"
                 "- 生成的 target 必须是【总目标】的子项（服务于总目标的分解或前置条件），不得脱离总目标\n"
                 "- target 仅用于获取执行目标所需的前置参数或外部前提（目标之外的信息），须更小、更具体\n"

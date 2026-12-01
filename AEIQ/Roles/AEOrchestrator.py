@@ -73,7 +73,7 @@ class AEOrchestrator(AERoleClarify, AERoleOptimize, AERoleGather, AERoleExecute,
         AEAction.gather_context: "识别目标所需但尚未明确的外部信息，生成可独立完成的信息获取任务",
         AEAction.execute_script: "编写并运行 python / shell / ruby 脚本完成可程序化执行的工作（查询、计算、调用 API、处理数据、转换文件等），产出 stdout",
         AEAction.decompose: "将目标拆解为互不重叠、合起来完整覆盖目标的最小可独立执行子任务",
-        AEAction.verify: "验证子任务结果是否齐备、有效、覆盖原始目标，产出 PASS/FAIL 与缺口",
+        AEAction.verify: "验证子任务结果是否齐备、有效、覆盖原始目标，产出验证结论与缺口",
         AEAction.synthesize: "汇总子任务结果与背景为连贯候选答案",
         AEAction.complete: "输出最终结论",
         AEAction.answer: "对简单问题直接推理作答",
@@ -87,7 +87,7 @@ class AEOrchestrator(AERoleClarify, AERoleOptimize, AERoleGather, AERoleExecute,
             {
                 AE_ROLE: AEConentRole.SYSTEM.value,
                 AE_CONTENT: (
-                    "根据下方目标，为每个动作生成针对性的规则与范围描述，包含：\n"
+                    "根据目标，为每个动作生成针对性的规则与范围描述，包含：\n"
                     "- 可以做什么：该动作在当前目标下能执行的具体操作\n"
                     "- 不可以做什么：该动作的职责边界与禁止事项\n"
                     "- 选择规则：什么情况下应该选择该动作\n"
@@ -225,7 +225,7 @@ class AEOrchestrator(AERoleClarify, AERoleOptimize, AERoleGather, AERoleExecute,
             AE_ROLE: AEConentRole.USER.value,
             AE_CONTENT: (
                 f"当前目标：{target}\n\n"
-                "依据当前上下文，选择下一步动作。"
+                "依据当前上下文，选择能达成该目标的下一步动作。"
             ),
         })
         return messages
@@ -247,15 +247,15 @@ class AEOrchestrator(AERoleClarify, AERoleOptimize, AERoleGather, AERoleExecute,
         lines.append("只能从上方列出的动作中选择一个，不得输出列表外的动作。")
         return "\n".join(lines)
 
-    # ==================== LLM 请求：加父 flow 步骤结论作为背景，确保上下文完整 ====================
+    # ==================== LLM 请求：加子 flow 结论作为上下文 ====================
 
     def flow_send_llm_request(self, payload: "AELLMPayload") -> None:
-        """发送 LLM 请求前加自己的步骤结论作为背景；super 层层调用，每层加各自的 context。"""
+        """发送 LLM 请求前加子 flow 结论作为上下文；super 层层调用。"""
         context = self.flow_context.to_prompt()
         if context:
             payload.messages.insert(0, {
                 AE_ROLE: AEConentRole.SYSTEM.value,
-                AE_CONTENT: f"步骤结论：\n{context}",
+                AE_CONTENT: context,
             })
         super().flow_send_llm_request(payload)
 

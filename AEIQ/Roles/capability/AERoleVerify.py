@@ -42,7 +42,7 @@ class AERoleVerify(AERole):
         messages.append({
             AE_ROLE: AEConentRole.USER.value,
             AE_CONTENT: (
-                "请验证步骤结论是否完整覆盖目标，输出 PASS/FAIL 与缺口。"
+                "请验证子任务结果是否完整覆盖目标，输出 PASS/FAIL 与缺口。"
             ),
         })
         flow_out = self.generateFlowOutput(AERoleVerifyFunction.receive_verify)

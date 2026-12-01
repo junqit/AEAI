@@ -77,7 +77,7 @@ class AERoleOptimize(AERole):
         if system_parts:
             messages.append({AE_ROLE: AEConentRole.SYSTEM.value, AE_CONTENT: "".join(system_parts)})
         user_parts = [
-            "把下方【问题】做成一个可完成的目标。",
+            "把【问题】做成一个可完成的目标。",
             "要求：\n"
             "- 必须保证目标能够准确、完整地回答输出（必须！）：完成该目标即等价于完整作答问题，不得遗漏、不得偏离原意；\n"
             "- 依据身份、能力范围与 prompt 模板体现的方向形成目标，目标须可完成、可执行；\n"
