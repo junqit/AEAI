@@ -55,19 +55,6 @@ class AEContextCenter(AEContextDelegate):
 
         铁律已下沉到各角色 role_brief，按角色能力适配，不再在此 blanket 注入。
         """
-        from Roles.RoleBase.AERoleType import AEConentRole, AE_ROLE
-        from WorkFlows.FlowWork.AEFlowInfo import AE_CONTENT
-        directory = self.find_by_type(AEContextType.directory)
-        if directory is not None:
-            for env_param in reversed(list(payload.env_params)):
-                prompt = directory.build_env_param_prompt(env_param)
-                if prompt:
-                    payload.messages.insert(0, {AE_ROLE: AEConentRole.SYSTEM.value, AE_CONTENT: prompt})
-        # 系统规则：根据所有信息判断目标是解决问题还是提取精练信息
-        # payload.messages.insert(0, {AE_ROLE: AEConentRole.SYSTEM.value, AE_CONTENT: (
-        #     "系统规则：需要完成的目标或工作任务，需根据所有信息确认是需要解决处理问题，还是提取精练信息；"
-        #     "仔细思考每个上下文的所有信息。"
-        # })})
         self._delegate.send_llm_request(payload)
 
     # ==================== Context 命中与创建 ====================

@@ -2,7 +2,7 @@
 
 LLM 自主决策脚本执行流程（选型/生成/验证/修正/完成），看上下文选下一步；
 各步骤的具体操作（选 type/生成 script/评分 score）由对应步骤的独立 LLM 请求完成。
-执行（_run_script）由程序在 generate/fix 后自动触发，结果回填到当前 attempt 供 LLM 下轮决策。
+执行（_run_script）由程序在 generate 后自动触发，结果回填到当前 attempt 供 LLM 下轮决策。
 """
 import logging
 import re
@@ -25,7 +25,6 @@ class AERoleExecuteFunction(AEFunctional):
     receive_select_type = "receive_select_type"          # 选型回包（type）
     receive_generate = "receive_generate"                # 生成回包（script）
     receive_verify = "receive_verify"                    # 验证回包（score + reason）
-    receive_fix = "receive_fix"                          # 修正回包（script）
 
 
 class AEScriptType(str, Enum):
@@ -37,10 +36,10 @@ class AEScriptType(str, Enum):
 
 class AEScriptStep(str, Enum):
     """脚本执行子动作（LLM 自主决策的步骤）。"""
+    detect_env = "detect_env"    # 探测环境（系统/脚本类型/已装工具）
     select_type = "select_type"  # 选脚本类型（python/shell/ruby）
-    generate = "generate"        # 生成脚本
+    generate = "generate"        # 生成或修正脚本
     verify = "verify"            # 验证执行结果
-    fix = "fix"                  # 修正脚本
     complete = "complete"        # 完成（验证通过或无法继续）
 
 
@@ -95,10 +94,10 @@ class AERoleExecute(AERole):
 
     决策循环只选 step + reason（各步骤操作不同，不在决策回包混合）；
     选定 step 后由对应步骤的独立 LLM 请求完成操作（选 type/生成 script/评分 score/修正 script）。
-    执行（_run_script）由程序在 generate/fix 后自动触发，结果回填到当前 attempt 供 LLM 下轮决策。
+    执行（_run_script）由程序在 generate 后自动触发，结果回填到当前 attempt 供 LLM 下轮决策。
 
     流程：do_execute → _orchestrate_script（决策 step）→ receive_script_step →
-    各 _request_xxx（独立 LLM 请求）→ 各回包 → generate/fix 后 _run_script → _orchestrate_script
+    各 _request_xxx（独立 LLM 请求）→ 各回包 → generate 后 _run_script → _orchestrate_script
     循环至 LLM 选 complete 或达 MAX_ATTEMPTS。
     """
 
@@ -106,7 +105,16 @@ class AERoleExecute(AERole):
     PASS_SCORE = 80
     MAX_ATTEMPTS = 5
 
+    STEP_DESCRIPTIONS = {
+        AEScriptStep.detect_env: "探测当前环境（系统/脚本/工具）",
+        AEScriptStep.select_type: "选脚本类型",
+        AEScriptStep.generate: "生成或修正脚本",
+        AEScriptStep.verify: "验证执行结果",
+        AEScriptStep.complete: "完成（验证通过或无法继续）",
+    }
+
     type: str = ""
+    env_info: str = ""
 
     # ==================== 决策循环（只选 step + reason） ====================
 
@@ -114,6 +122,7 @@ class AERoleExecute(AERole):
     def do_execute(self, action_result: ActionResult) -> None:
         self.attempts = []
         self.type = ""
+        self.env_info = ""
         self._orchestrate_script()
 
     # LLM 决策：看上下文选下一步（step + reason）；达上限强制完成。
@@ -149,24 +158,18 @@ class AERoleExecute(AERole):
         # SYSTEM: 脚本执行上下文（目标 + 已选类型 + 历次执行记录）
         target = self.input.get_target() if self.input is not None else ""
         context_parts = [f"目标：{target}"]
-        if self.type:
-            context_parts.append(f"脚本类型：{self.type}")
+        context_parts.append(f"脚本类型：{self.type or '未选定'}")
+        if self.env_info:
+            context_parts.append(f"环境信息：\n{self.env_info}")
         if self.attempts:
             history = "\n".join(att.to_history_message(i) for i, att in enumerate(self.attempts))
             context_parts.append(f"历次执行记录：\n{history}")
         messages.append({AE_ROLE: AEConentRole.SYSTEM.value, AE_CONTENT: "\n".join(context_parts)})
         # USER: 子动作清单 + 指令
-        available_steps = " / ".join(s.value for s in AEScriptStep)
+        step_list = "\n".join(f"- {s.value}：{desc}" for s, desc in self.STEP_DESCRIPTIONS.items())
         messages.append({
             AE_ROLE: AEConentRole.USER.value,
-            AE_CONTENT: (
-                f"依据上下文与环境，选择下一步（{available_steps}）。\n"
-                "- select_type：选脚本类型\n"
-                "- generate：生成脚本\n"
-                "- verify：验证执行结果\n"
-                "- fix：修正脚本\n"
-                "- complete：完成（验证通过或无法继续）"
-            ),
+            AE_CONTENT: f"依据上下文，选择下一步。\n{step_list}",
         })
         return messages
 
@@ -174,22 +177,56 @@ class AERoleExecute(AERole):
     def receive_script_step(self, data: dict) -> bool:
         if not isinstance(data, dict):
             data = {}
-        step = str(data.get("step", "") or "").strip()
-        logger.info("[%s][d=%s] 脚本执行决策: step=%s", self.title, self.deepth, step)
-        if step == AEScriptStep.select_type.value:
-            self._request_select_type()
-        elif step == AEScriptStep.generate.value:
-            self._request_generate()
-        elif step == AEScriptStep.verify.value:
-            self._request_verify()
-        elif step == AEScriptStep.fix.value:
-            self._request_fix()
-        elif step == AEScriptStep.complete.value:
-            self._complete()
-        else:
-            logger.warning("[%s][d=%s] 未识别的脚本步骤 %s，重新决策", self.title, self.deepth, step)
+        step_str = str(data.get("step", "") or "").strip()
+        try:
+            step = AEScriptStep(step_str)
+        except ValueError:
+            logger.warning("[%s][d=%s] 未识别的脚本步骤 %s，重新决策", self.title, self.deepth, step_str)
             self._orchestrate_script()
+            return True
+        logger.info("[%s][d=%s] 脚本执行决策: step=%s", self.title, self.deepth, step.value)
+        if step == AEScriptStep.detect_env:
+            self._detect_env()
+        elif step == AEScriptStep.select_type:
+            self._request_select_type()
+        elif step == AEScriptStep.generate:
+            self._request_generate()
+        elif step == AEScriptStep.verify:
+            self._request_verify()
+        elif step == AEScriptStep.complete:
+            self._complete()
         return True
+
+    # 探测环境：程序跑探测命令获取系统/脚本/工具信息，结果存 env_info 供决策参考。
+    def _detect_env(self) -> None:
+        import subprocess
+        import platform
+        import shutil
+        parts = [f"OS: {platform.system()} {platform.release()} ({platform.machine()})"]
+        for name in ["python", "ruby", "zsh"]:
+            path = shutil.which(name)
+            if not path:
+                parts.append(f"{name}: 未安装")
+                continue
+            version = ""
+            try:
+                result = subprocess.run([name, "--version"], capture_output=True, text=True, timeout=5)
+                version = (result.stdout or result.stderr).strip()
+            except Exception:
+                pass
+            parts.append(f"{name} {version} ({path})")
+            pkg_cmd = {"python": ["pip", "list", "--format=freeze"], "ruby": ["gem", "list"]}.get(name)
+            if pkg_cmd and shutil.which(pkg_cmd[0]):
+                try:
+                    result = subprocess.run(pkg_cmd, capture_output=True, text=True, timeout=15)
+                    if result.returncode == 0:
+                        libs = [l.strip() for l in result.stdout.strip().splitlines() if l.strip()]
+                        parts.append(f"  已装库({len(libs)}): {', '.join(libs[:30])}")
+                except Exception:
+                    pass
+        self.env_info = "\n".join(parts)
+        logger.info("[%s][d=%s] 环境探测完成", self.title, self.deepth)
+        self._orchestrate_script()
 
     # ==================== 各步骤独立 LLM 请求 ====================
 
@@ -215,13 +252,17 @@ class AERoleExecute(AERole):
         logger.info("[%s][d=%s] 请求 LLM 选脚本类型", self.title, self.deepth)
         self.flow_send_llm_request(payload)
 
-    # 生成：请求 LLM 生成脚本内容。
+    # 生成：请求 LLM 生成或修正脚本（有历次记录则据此修正）。
     def _request_generate(self) -> None:
         from Context.Context.AELLMPayload import AELLMPayload, llm_generate
         from Roles.RoleBase.AERoleType import AEConentRole, AE_ROLE
         target = self.input.get_target() if self.input is not None else ""
+        system_content = f"目标：{target}\n脚本类型：{self.type}"
+        if self.attempts:
+            history = "\n".join(att.to_history_message(i) for i, att in enumerate(self.attempts))
+            system_content += f"\n历次执行记录（脚本/结果/验证）：\n{history}"
         messages = [
-            {AE_ROLE: AEConentRole.SYSTEM.value, AE_CONTENT: f"目标：{target}\n脚本类型：{self.type}"},
+            {AE_ROLE: AEConentRole.SYSTEM.value, AE_CONTENT: system_content},
             {AE_ROLE: AEConentRole.USER.value, AE_CONTENT: (
                 f"请用 {self.type} 编写一个可独立执行的脚本，使其执行后在 stdout 产出目标结果。"
                 "严格输出 JSON，含：\n  - script：纯代码\n\n"
@@ -234,8 +275,9 @@ class AERoleExecute(AERole):
         ]
         flow_out = self.generateFlowOutput(AERoleExecuteFunction.receive_generate)
         flow_out.set_llm_out({"script": llm_generate("可执行的脚本文本")})
-        payload = AELLMPayload(messages=messages, out_schema=flow_out.out_schema, temperature=0.2)
-        logger.info("[%s][d=%s] 请求 LLM 生成 %s 脚本", self.title, self.deepth, self.type)
+        gen_temp = min(0.2 + len(self.attempts) * 0.2, 0.8)
+        payload = AELLMPayload(messages=messages, out_schema=flow_out.out_schema, temperature=gen_temp)
+        logger.info("[%s][d=%s] 请求 LLM 生成 %s 脚本（temperature=%.1f）", self.title, self.deepth, self.type, gen_temp)
         self.flow_send_llm_request(payload)
 
     # 验证：请求 LLM 评判执行结果（0-100）。
@@ -265,28 +307,6 @@ class AERoleExecute(AERole):
         })
         payload = AELLMPayload(messages=messages, out_schema=flow_out.out_schema, temperature=0.3)
         logger.info("[%s][d=%s] 请求 LLM 验证脚本执行结果", self.title, self.deepth)
-        self.flow_send_llm_request(payload)
-
-    # 修正：请求 LLM 依据历次记录修正脚本。
-    def _request_fix(self) -> None:
-        from Context.Context.AELLMPayload import AELLMPayload, llm_generate
-        from Roles.RoleBase.AERoleType import AEConentRole, AE_ROLE
-        history = "\n".join(att.to_history_message(i) for i, att in enumerate(self.attempts))
-        messages = [
-            {AE_ROLE: AEConentRole.SYSTEM.value, AE_CONTENT: (
-                f"脚本类型：{self.type}\n目标：{self.input.get_target() or ''}\n"
-                f"历次执行记录（脚本/结果/验证）：\n{history}"
-            )},
-            {AE_ROLE: AEConentRole.USER.value, AE_CONTENT: (
-                "请依据目标与历次执行记录修正脚本，使其执行后在 stdout 产出目标结果。"
-                "严格输出 JSON，含：\n  - script：修正后的完整脚本内容（仅脚本代码本身）"
-            )},
-        ]
-        flow_out = self.generateFlowOutput(AERoleExecuteFunction.receive_fix)
-        flow_out.set_llm_out({"script": llm_generate("修正后的完整脚本内容")})
-        fix_temp = min(0.2 + len(self.attempts) * 0.2, 0.8)
-        payload = AELLMPayload(messages=messages, out_schema=flow_out.out_schema, temperature=fix_temp)
-        logger.info("[%s][d=%s] 请求 LLM 修正脚本（temperature=%.1f）", self.title, self.deepth, fix_temp)
         self.flow_send_llm_request(payload)
 
     # ==================== 各步骤回包 ====================
@@ -329,17 +349,6 @@ class AERoleExecute(AERole):
         att.apply_verify_result(data)
         logger.info("[%s][d=%s] 脚本验证: score=%d", self.title, self.deepth, att.score)
         self._orchestrate_script()
-        return True
-
-    # 修正回包：创建新 attempt 后执行脚本。
-    def receive_fix(self, data: dict) -> bool:
-        fixed = data.get("script") if isinstance(data, dict) else None
-        if fixed is None and isinstance(data, str):
-            fixed = data
-        fixed = (fixed or "").strip()
-        self.attempts.append(AEScriptAttempt(script=fixed))
-        logger.info("[%s][d=%s] 收到修正脚本，重新执行", self.title, self.deepth)
-        self._run_script()
         return True
 
     # ==================== 执行与完成 ====================
