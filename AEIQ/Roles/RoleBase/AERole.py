@@ -23,7 +23,6 @@ class AERole(AEFlow):
         self.title: str = ""             # 职称
         self.responsibility: str = ""    # 职责要求
         self.rolePrompt: str = ""        # 角色 prompt
-        self.synthesis: str = ""         # 综合候选答案（synthesize 产出，complete 读取）
         # 创建本 flow 的 action（action subFlow 由父 flow 选 action 创建并设 born_action；
         # decompose 子任务无 born_action，独立自主决策；根 flow 为 None）
         self.born_action: Optional[AEAction] = None

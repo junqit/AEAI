@@ -1,7 +1,7 @@
 """AEFlowContext - 步骤结论上下文。
 
 记录两部分：
-1. action_results：当前 flow 各 action 的结论（clarify/optimize/gather/synthesize/verify/execute）。
+1. action_results：当前 flow 各 action 的结论（clarify/optimize/gather/verify/execute）。
 2. subflow_results：子 flow 的目标与结果（子 flow 完成时记录）。
 
 请求 LLM 时（flow_send_llm_request）添加的是 subflow_results（子 flow 目标与结果）作为背景。
@@ -101,8 +101,8 @@ class AEFlowContext:
 
     # ==================== 序列化（请求 LLM 时添加 subflow 目标与结果） ====================
 
-    def to_prompt(self) -> str:
-        """输出 subflow 目标与结果（请求 LLM 时作为背景添加）。"""
+    def get_subflow_context(self) -> str:
+        """返回子 flow 目标与结果文本（请求 LLM 时作为背景添加）。"""
         if not self._subflow_results:
             return ""
         return "\n\n".join(s.to_prompt() for s in self._subflow_results)

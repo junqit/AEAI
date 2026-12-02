@@ -19,9 +19,8 @@ class AEAction(str, Enum):
     gather_context = "gather_context"   # 获取背景信息
     execute_script = "execute_script"   # 程序化获取/处理（与 gather_context 同属输入侧）
     decompose = "decompose"             # 拆解为子任务
-    verify = "verify"                   # 任务完成验证：子任务齐备/有效/覆盖原目标（汇总前闸门）
-    synthesize = "synthesize"           # 汇总子结果为候选答案（中间结论）
-    complete = "complete"               # 完成并输出最终结果（synthesize 后，主出口）
+    verify = "verify"                   # 任务完成验证：子任务齐备/有效/覆盖原目标
+    complete = "complete"               # 汇总子结果并输出最终结论（主出口）
     answer = "answer"                   # LLM 直接作答（简单问题旁路终态）
 
 

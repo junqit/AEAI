@@ -24,7 +24,6 @@ from Roles.capability.AERoleClarify import AERoleClarify
 from Roles.capability.AERoleOptimize import AERoleOptimize
 from Roles.capability.AERoleGather import AERoleGather
 from Roles.capability.AERoleVerify import AERoleVerify
-from Roles.capability.AERoleSynthesize import AERoleSynthesize
 from Roles.capability.AERoleComplete import AERoleComplete
 from Roles.RoleBase.AERoleBase import AERoleBase
 from Roles.capability.AERoleDecompose import AERoleDecompose
@@ -41,7 +40,7 @@ class AEOrchestratorFunction(AEFunctional):
 
 
 class AEOrchestrator(AERoleClarify, AERoleOptimize, AERoleGather, AERoleExecute,
-                     AERoleDecompose, AERoleVerify, AERoleSynthesize, AERoleComplete, AERoleAnswer,
+                     AERoleDecompose, AERoleVerify, AERoleComplete, AERoleAnswer,
                      AERoleBase):
     """LLM 驱动的自主决策编排器：LLM 理解问题 → 自主选能力 → 执行 → 结果回写 → 继续决策。
 
@@ -85,8 +84,6 @@ class AEOrchestrator(AERoleClarify, AERoleOptimize, AERoleGather, AERoleExecute,
             self.do_decompose(result)
         elif action == AEAction.verify:
             self.do_verify(result)
-        elif action == AEAction.synthesize:
-            self.do_synthesize(result)
         elif action == AEAction.answer:
             self.requestLLMAnswer(result)
         else:
@@ -102,8 +99,7 @@ class AEOrchestrator(AERoleClarify, AERoleOptimize, AERoleGather, AERoleExecute,
         AEAction.execute_script: "编写并运行 python / shell / ruby 脚本完成可程序化执行的工作（查询、计算、调用 API、处理数据、转换文件等），产出 stdout",
         AEAction.decompose: "将目标拆解为互不重叠、合起来完整覆盖目标的最小可独立执行子任务",
         AEAction.verify: "验证子任务结果是否齐备、有效、覆盖原始目标，产出验证结论与缺口",
-        AEAction.synthesize: "汇总子任务结果与背景为连贯候选答案",
-        AEAction.complete: "输出最终结论",
+        AEAction.complete: "汇总子结果并输出最终结论",
         AEAction.answer: "对简单问题直接推理作答",
     }
 
@@ -200,8 +196,9 @@ class AEOrchestrator(AERoleClarify, AERoleOptimize, AERoleGather, AERoleExecute,
         if action.value in self.flow_context.get_done_actions():
             logger.warning("[%s][d=%s] LLM 选择了已执行的动作 %s，仍执行",
                            self.title, self.deepth, action.value)
-        # 记录决策结论（供 _action_catalog 过滤，推动收敛）
-        self.flow_context.record_action_result(result)
+        # 记录决策结论（complete 不记录，避免被 _action_catalog 过滤后无法再选）
+        if action != AEAction.complete:
+            self.flow_context.record_action_result(result)
 
         if action == AEAction.complete:
             self.requestComplete(result)
@@ -261,7 +258,7 @@ class AEOrchestrator(AERoleClarify, AERoleOptimize, AERoleGather, AERoleExecute,
 
     def flow_send_llm_request(self, payload: "AELLMPayload") -> None:
         """发送 LLM 请求前加子 flow 结论作为上下文；super 层层调用。"""
-        context = self.flow_context.to_prompt()
+        context = self.flow_context.get_subflow_context()
         if context:
             payload.messages.insert(0, {
                 AE_ROLE: AEConentRole.SYSTEM.value,
@@ -317,14 +314,6 @@ class AEOrchestrator(AERoleClarify, AERoleOptimize, AERoleGather, AERoleExecute,
         result = super().receiveOptimizeInput(data)
         if not result:
             logger.warning("[%s][d=%s] 目标优化失败，_orchestrate 重新决策", self.title, self.deepth)
-        self._orchestrate()
-        return True
-
-    def receive_synthesize(self, data: dict) -> bool:
-        """综合汇总回包：super 写入 synthesis；_orchestrate 继续决策。"""
-        result = super().receive_synthesize(data)
-        if not result:
-            logger.warning("[%s][d=%s] 综合汇总为空，_orchestrate 重新决策", self.title, self.deepth)
         self._orchestrate()
         return True
 

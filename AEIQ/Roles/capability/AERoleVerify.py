@@ -2,7 +2,7 @@
 
 子任务完成后、汇总前，验证子任务结果是否齐备/有效/覆盖原目标，结论写入 flow_context（中间流程结论）。
 作为 mixin 混入 AERoleBase，回包 receive_verify 落在宿主实例上。
-未通过由 Orchestrator 覆写 receive_verify 记 error 驱动补缺口；通过后由 synthesize 汇总。
+未通过由 Orchestrator 覆写 receive_verify 记 error 驱动补缺口；通过后由 complete 汇总。
 """
 import logging
 
