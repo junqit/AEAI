@@ -115,6 +115,7 @@ class AERoleExecute(AERole):
 
     type: str = ""
     env_info: str = ""
+    env_detected: bool = False
 
     # ==================== 决策循环（只选 step + reason） ====================
 
@@ -123,6 +124,7 @@ class AERoleExecute(AERole):
         self.attempts = []
         self.type = ""
         self.env_info = ""
+        self.env_detected = False
         self._orchestrate_script()
 
     # LLM 决策：看上下文选下一步（step + reason）；达上限强制完成。
@@ -134,7 +136,10 @@ class AERoleExecute(AERole):
             return
         messages = self._build_script_decision_messages()
         flow_out = self.generateFlowOutput(AERoleExecuteFunction.receive_script_step)
-        available_steps = " / ".join(s.value for s in AEScriptStep)
+        available_steps = " / ".join(
+            s.value for s in AEScriptStep
+            if not (s == AEScriptStep.detect_env and self.env_detected)
+        )
         flow_out.set_llm_out({
             "step": llm_generate(f"下一步：{available_steps}"),
             "reason": llm_generate("选择该步骤的原因"),
@@ -166,7 +171,9 @@ class AERoleExecute(AERole):
             context_parts.append(f"历次执行记录：\n{history}")
         messages.append({AE_ROLE: AEConentRole.SYSTEM.value, AE_CONTENT: "\n".join(context_parts)})
         # USER: 子动作清单 + 指令
-        step_list = "\n".join(f"- {s.value}：{desc}" for s, desc in self.STEP_DESCRIPTIONS.items())
+        available = {s: d for s, d in self.STEP_DESCRIPTIONS.items()
+                     if not (s == AEScriptStep.detect_env and self.env_detected)}
+        step_list = "\n".join(f"- {s.value}：{desc}" for s, desc in available.items())
         messages.append({
             AE_ROLE: AEConentRole.USER.value,
             AE_CONTENT: f"依据上下文，选择下一步。\n{step_list}",
@@ -186,7 +193,11 @@ class AERoleExecute(AERole):
             return True
         logger.info("[%s][d=%s] 脚本执行决策: step=%s", self.title, self.deepth, step.value)
         if step == AEScriptStep.detect_env:
-            self._detect_env()
+            if self.env_detected:
+                logger.warning("[%s][d=%s] detect_env 已执行，跳过重新决策", self.title, self.deepth)
+                self._orchestrate_script()
+            else:
+                self._detect_env()
         elif step == AEScriptStep.select_type:
             self._request_select_type()
         elif step == AEScriptStep.generate:
@@ -225,6 +236,7 @@ class AERoleExecute(AERole):
                 except Exception:
                     pass
         self.env_info = "\n".join(parts)
+        self.env_detected = True
         logger.info("[%s][d=%s] 环境探测完成", self.title, self.deepth)
         self._orchestrate_script()
 
