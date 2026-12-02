@@ -10,6 +10,7 @@ AERoleDecompose/AERoleAnswer/AERoleExecute）作为 action handler 被调用，
 不再是固定序列中的步骤。
 """
 import logging
+from typing import Optional
 
 from WorkFlows.FlowWork.AEFlowInfo import AE_IDENT, AE_CONTENT
 from WorkFlows.FlowWork.AEFlowDelegate import AEFlowCompletEvent
@@ -52,17 +53,44 @@ class AEOrchestrator(AERoleClarify, AERoleOptimize, AERoleGather, AERoleExecute,
     # 已发起的决策轮数（每个 action 后 LLM 决定下一步的计数；温度递增与防循环用）
     decision_round: int = 0
 
-    def on_flow_start(self, flowInput=None) -> bool:
+    def on_flow_start(self, flowInput: Optional[AEFlowInput] = None) -> bool:
         if not super().on_flow_start(flowInput):
-            logger.warning("[%s][d=%s] on_flow_start 失败：基类未启动", self.title, self.deepth)
+            logger.warning("[%s][d=%s] on_flow_start 失败：flow 已启动", self.title, self.deepth)
             self.flow_complete(
                 {AE_IDENT: self.delegate.ident if self.delegate is not None else self.ident,
-                 AE_CONTENT: "flow 启动失败"},
+                 AE_CONTENT: "flow 已启动，重复启动失败"},
                 AEFlowCompletEvent.error,
             )
             return False
-        self._init_action_catalog()
+        if self.born_action:
+            self._execute_born_action()
+        else:
+            self._init_action_catalog()
         return True
+
+    # subFlow 直接执行 born_action 指定的 action（不决策，不 _init_action_catalog）
+    def _execute_born_action(self) -> None:
+        action = self.born_action
+        logger.info("[%s][d=%s] subFlow 直接执行 action: %s", self.title, self.deepth, action.value)
+        result = ActionResult(action=action.value, reason="")
+        if action == AEAction.clarify_role:
+            self.requestRoleInformation(result)
+        elif action == AEAction.optimize_goal:
+            self.requestOptimizeInput(result)
+        elif action == AEAction.gather_context:
+            self.requestContextNeeded(result)
+        elif action == AEAction.execute_script:
+            self.do_execute(result)
+        elif action == AEAction.decompose:
+            self.do_decompose(result)
+        elif action == AEAction.verify:
+            self.do_verify(result)
+        elif action == AEAction.synthesize:
+            self.do_synthesize(result)
+        elif action == AEAction.answer:
+            self.requestLLMAnswer(result)
+        else:
+            self._orchestrate()
 
     # ==================== action catalog 初始化（LLM 生成） ====================
 
@@ -137,7 +165,7 @@ class AEOrchestrator(AERoleClarify, AERoleOptimize, AERoleGather, AERoleExecute,
 
         messages = self._build_decision_messages()
         flow_out = self.generateFlowOutput(AEOrchestratorFunction.receive_orchestrate)
-        available_action_names = " / ".join(a.value for a in AEAction if a != self.born_action)
+        available_action_names = " / ".join(a.value for a in AEAction)
         flow_out.set_llm_out({
             "action": llm_generate(f"动作名：{available_action_names}"),
             "reason": llm_generate("选择该动作的原因"),
@@ -168,34 +196,21 @@ class AEOrchestrator(AERoleClarify, AERoleOptimize, AERoleGather, AERoleExecute,
             )
             return True
 
-        # 受限动作检查：LLM 选择了已执行或 born_action（不在可用列表）的动作时告警（不阻止，仍执行）
-        if action == self.born_action or action.value in self.flow_context.get_done_actions():
-            logger.warning("[%s][d=%s] LLM 选择了受限动作 %s（已执行或 born_action，不在可用列表），仍执行",
+        # 受限动作检查：LLM 选择了已执行的动作时告警（不阻止，仍执行）
+        if action.value in self.flow_context.get_done_actions():
+            logger.warning("[%s][d=%s] LLM 选择了已执行的动作 %s，仍执行",
                            self.title, self.deepth, action.value)
-        # 更新 born_action 为当前 action，下次决策不可重复此步骤；记录决策结论（供 _action_catalog 过滤，推动收敛）
-        self.born_action = action
+        # 记录决策结论（供 _action_catalog 过滤，推动收敛）
         self.flow_context.record_action_result(result)
 
-        if action == AEAction.clarify_role:
-            self.requestRoleInformation(result)
-        elif action == AEAction.optimize_goal:
-            self.requestOptimizeInput(result)
-        elif action == AEAction.gather_context:
-            self.requestContextNeeded(result)
-        elif action == AEAction.decompose:
-            self.do_decompose(result)
-        elif action == AEAction.execute_script:
-            self.do_execute(result)
-        elif action == AEAction.synthesize:
-            self.do_synthesize(result)
-        elif action == AEAction.verify:
-            self.do_verify(result)
-        elif action == AEAction.answer:
-            self.requestLLMAnswer(result)
-        elif action == AEAction.complete:
+        if action == AEAction.complete:
             self.requestComplete(result)
         else:
-            self._orchestrate()
+            # 派 subFlow 执行 action（subFlow born_action = action，on_flow_start 直接执行该 action）
+            target = self.input.get_target() if self.input is not None else ""
+            sub = self._create_subflow(target)
+            sub.born_action = action
+            sub.on_flow_start()
         return True
 
     # ==================== 决策消息构建（直接从 flow 自身读，不经 AEFlowContext 中转） ====================
@@ -232,14 +247,10 @@ class AEOrchestrator(AERoleClarify, AERoleOptimize, AERoleGather, AERoleExecute,
 
     def _action_catalog(self) -> str:
         """动作清单（action catalog 由 LLM 在 on_flow_start 时生成，存 flow_context）。
-        过滤已执行动作（done_actions）与 born_action，推动 flow 收敛、避免重复执行同一动作。
-        born_action 过滤在子 flow 防递归（子 flow done_actions 空，靠继承的 born_action 断同动作链）。"""
-        born_action = self.born_action
+        过滤已执行动作（done_actions），推动 flow 收敛、避免重复执行同一动作。"""
         done_actions = self.flow_context.get_done_actions()
         lines = []
         for action in AEAction:
-            if action == born_action:
-                continue
             if action.value in done_actions:
                 continue  # 已执行且记录结果的动作不再可选，推动收敛
             desc = self.flow_context.get_action_description(action.value)
@@ -267,7 +278,6 @@ class AEOrchestrator(AERoleClarify, AERoleOptimize, AERoleGather, AERoleExecute,
             flowOutput=AEFlowOutput(ident=self.ident, out_schema={AE_CONTENT: llm_generate("子任务结论")}),
         )
         sub.update_flow_input(AEFlowInput(content=target, ident=sub.ident, role=self.role.role if self.role is not None else None))
-        sub.born_action = self.born_action
         self.add_flow(sub)
         return sub
 

@@ -63,6 +63,10 @@ class AEFlowContext:
         """是否已有子 flow 结果。"""
         return bool(self._subflow_results)
 
+    def get_subflow_results(self) -> list:
+        """返回子 flow 的结果列表（仅 result，不含目标）。"""
+        return [s.result for s in self._subflow_results if s.result]
+
     def get_action_description(self, action: str) -> str:
         """获取单个 action 的规则与范围描述。"""
         return self._action_catalog.get(action, "")

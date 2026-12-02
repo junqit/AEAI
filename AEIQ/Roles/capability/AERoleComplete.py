@@ -17,10 +17,15 @@ class AERoleComplete(AERole):
     """完成输出能力 mixin：把最终结果写入 flow.output（终态，不发 LLM 请求）。"""
 
     def requestComplete(self, action_result: ActionResult) -> None:
-        """输出最终结果到 flow.output。结果优先级：synthesis（综合候选）> input.goal 兜底。"""
+        """输出最终结果到 flow.output。结果优先级：synthesis > LLM 汇总 subflow_results > input.goal 兜底。"""
         result = self.synthesis
         if not result:
-            logger.warning("[%s][d=%s] complete 无 synthesis，用 input 兜底",
+            # 无 synthesis，经 LLM 汇总 subflow_results（requestSynthesize 设 synthesis，_orchestrate 再 complete）
+            if self.flow_context.has_subflow_results():
+                self.requestSynthesize()
+                return
+            # 无 subflow_results，input.goal 兜底
+            logger.warning("[%s][d=%s] complete 无 synthesis 与 subflow 结果，用 input 兜底",
                            self.title, self.deepth)
             result = self.input.get_target() if self.input is not None else ""
         self.flow_complete(

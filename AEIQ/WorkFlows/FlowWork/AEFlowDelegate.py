@@ -64,6 +64,8 @@ class AEFlowDelegateImpl(AEFlowDelegate):
 
     # 启动 flow：切到 processing；flowInput 非空时置 input
     def on_flow_start(self, flowInput=None) -> bool:
+        if self.status == AEFlowStatus.processing:
+            return False  # 已开始，不重复启动
         self.status = AEFlowStatus.processing
         if flowInput is not None:
             self.input = flowInput

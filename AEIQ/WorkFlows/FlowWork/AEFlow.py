@@ -2,7 +2,7 @@
 AEFlow - Flow 基类。
 
 方法分区：
-  - set_delegate / flow_receive_default|processing|complete / nextFlow
+  - set_delegate / nextFlow
   - flow_send_llm_request / add_flow / on_flow_start
 
 本类只管工作流流转（路由 / 转发 / 完成判定 / 子 flow 编排）。
@@ -48,16 +48,6 @@ class AEFlow(AEFlowInfo, AEFlowDelegateImpl, AEFlowInterfaceImpl):
         funcident = uuid.uuid4().hex
         self.excutor.add_temporary(funcident, method, self)
         return funcident
-
-    # 收到结果置 default 状态，子类可覆写
-    def flow_receive_default(self, out_schema: "Optional[dict]") -> bool:
-        self.status = AEFlowStatus.default
-        return True
-
-    # 收到结果置 processing 状态，子类可覆写
-    def flow_receive_processing(self, out_schema: "Optional[dict]") -> bool:
-        self.status = AEFlowStatus.processing
-        return True
 
     # 返回首个 default 状态的子 flow，无则 None
     def nextFlow(self) -> "Optional[AEFlowInterface]":
