@@ -5,7 +5,7 @@ AERoleBase - 角色 Flow 基类。
 """
 import logging
 
-from Roles.RoleBase.AERoleType import ROLE_PARAMS, get_role_iron_law
+from Roles.RoleBase.AERoleType import get_role_iron_law
 from Roles.RoleBase.AERole import AERole
 
 logger = logging.getLogger(__name__)
@@ -14,13 +14,6 @@ logger = logging.getLogger(__name__)
 class AERoleBase(AERole):
     """角色 Flow hook 基类：提供角色上下文 hook（role_brief / flow_description / flow_complete_info 等）。
     不聚合具体阶段能力——各能力 mixin 由 AEOrchestrator 显式继承。"""
-
-    # 拼接全部角色的花名册（type/职称/职责），供角色选择等场景使用
-    def roleDescription(self) -> str:
-        lines = []
-        for role, info in ROLE_PARAMS.items():
-            lines.append(f"- type: {role.value}；职称：{info.title}；职责：{info.responsibility}")
-        return "\n".join(lines)
 
     # ==================== 角色上下文 hook（供 summarize_to_llm 调用）====================
 
