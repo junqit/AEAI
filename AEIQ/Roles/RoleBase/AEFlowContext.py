@@ -50,12 +50,19 @@ class ActionResult:
 
 
 @dataclass
+class AELLMExchange:
+    """单次 LLM 交互：USER 问题 + LLM 回复。"""
+    user: str = ""
+    response: str = ""
+
+
+@dataclass
 class AEFlowContext:
     """步骤结论上下文：记录 action 决策结论与 subflow 目标/结果（私有字段，经方法访问）。"""
 
-    _action_results: List[ActionResult] = field(default_factory=list)
     _subflow_results: List[AEStepResult] = field(default_factory=list)
     _action_catalog: Dict[str, str] = field(default_factory=dict)
+    _llm_history: List[AELLMExchange] = field(default_factory=list)
 
     # ==================== 状态查询 ====================
 
@@ -75,15 +82,7 @@ class AEFlowContext:
         """获取已收到的 action 个数。"""
         return len(self._action_catalog)
 
-    def get_done_actions(self) -> set:
-        """已记录决策的 action 集合（决策时过滤已执行动作，推动收敛）。"""
-        return {r.action for r in self._action_results if r.action}
-
     # ==================== 写入方法 ====================
-
-    def record_action_result(self, result: ActionResult) -> None:
-        """记录当前 flow 一个 action 的决策结论。"""
-        self._action_results.append(result)
 
     def set_action(self, action: str, description: str) -> None:
         """添加/更新单个 action 的规则与范围描述。"""
@@ -106,3 +105,24 @@ class AEFlowContext:
         if not self._subflow_results:
             return ""
         return "\n\n".join(s.to_prompt() for s in self._subflow_results)
+
+    def record_llm_request(self, user_content: str) -> None:
+        """记录 USER 问题（待补 response）。"""
+        self._llm_history.append(AELLMExchange(user=user_content))
+
+    def record_llm_response(self, response: str) -> None:
+        """记录 LLM 回复（补到最近请求）。"""
+        if self._llm_history:
+            self._llm_history[-1].response = response
+
+    def get_llm_history(self) -> str:
+        """返回历次 LLM 交互文本（USER 问题 + LLM 回复）。"""
+        if not self._llm_history:
+            return ""
+        lines = []
+        for i, h in enumerate(self._llm_history):
+            lines.append(f"—— 第 {i + 1} 次 ——")
+            lines.append(f"问题: {h.user}")
+            if h.response:
+                lines.append(f"回复: {h.response}")
+        return "\n".join(lines)

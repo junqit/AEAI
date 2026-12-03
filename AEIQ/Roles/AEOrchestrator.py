@@ -15,7 +15,7 @@ from typing import Optional
 from WorkFlows.FlowWork.AEFlowInfo import AE_IDENT, AE_CONTENT
 from WorkFlows.FlowWork.AEFlowDelegate import AEFlowCompletEvent
 from WorkFlows.FlowWork.AEFlowInput import AEFlowInput
-from WorkFlows.FlowWork.AEFlowOutput import AEFlowOutput
+from WorkFlows.FlowWork.AEFlowOutput import AEFlowOutput, AE_LLM_OUT
 from Context.Context.AELLMPayload import AELLMPayload, llm_generate
 from Tools.Excutor.AERuntimeExcutor import AEFunctional
 from Roles.RoleBase.AERoleType import AEConentRole, AE_ROLE, AEAction
@@ -72,7 +72,6 @@ class AEOrchestrator(AERoleClarify, AERoleOptimize, AERoleGather, AERoleExecute,
         action = self.born_action
         logger.info("[%s][d=%s] subFlow 直接执行 action: %s", self.title, self.deepth, action.value)
         result = ActionResult(action=action.value, reason="")
-        self.flow_context.record_action_result(result)
         if action == AEAction.clarify_role:
             self.requestRoleInformation(result)
         elif action == AEAction.optimize_goal:
@@ -193,14 +192,6 @@ class AEOrchestrator(AERoleClarify, AERoleOptimize, AERoleGather, AERoleExecute,
             )
             return True
 
-        # 受限动作检查：LLM 选择了已执行的动作时告警（不阻止，仍执行）
-        if action.value in self.flow_context.get_done_actions():
-            logger.warning("[%s][d=%s] LLM 选择了已执行的动作 %s，仍执行",
-                           self.title, self.deepth, action.value)
-        # 记录决策结论（complete 不记录，避免被 _action_catalog 过滤后无法再选）
-        if action != AEAction.complete:
-            self.flow_context.record_action_result(result)
-
         if action == AEAction.complete:
             self.requestComplete(result)
         else:
@@ -244,13 +235,9 @@ class AEOrchestrator(AERoleClarify, AERoleOptimize, AERoleGather, AERoleExecute,
         return messages
 
     def _action_catalog(self) -> str:
-        """动作清单（action catalog 由 LLM 在 on_flow_start 时生成，存 flow_context）。
-        过滤已执行动作（done_actions），推动 flow 收敛、避免重复执行同一动作。"""
-        done_actions = self.flow_context.get_done_actions()
+        """动作清单（action catalog 由 LLM 在 on_flow_start 时生成，存 flow_context）。"""
         lines = []
         for action in AEAction:
-            if action.value in done_actions:
-                continue  # 已执行且记录结果的动作不再可选，推动收敛
             desc = self.flow_context.get_action_description(action.value)
             lines.append(f"- {action.value}：{desc}")
         return "\n".join(lines)
@@ -258,14 +245,35 @@ class AEOrchestrator(AERoleClarify, AERoleOptimize, AERoleGather, AERoleExecute,
     # ==================== LLM 请求：加子 flow 结论作为上下文 ====================
 
     def flow_send_llm_request(self, payload: "AELLMPayload") -> None:
-        """发送 LLM 请求前加子 flow 结论作为上下文；super 层层调用。"""
+        """发送 LLM 请求前加子 flow 结论与历次 LLM 交互作为上下文；super 层层调用。"""
         context = self.flow_context.get_subflow_context()
         if context:
             payload.messages.insert(0, {
                 AE_ROLE: AEConentRole.SYSTEM.value,
                 AE_CONTENT: context,
             })
+        llm_history = self.flow_context.get_llm_history()
+        if llm_history:
+            payload.messages.insert(0, {
+                AE_ROLE: AEConentRole.SYSTEM.value,
+                AE_CONTENT: f"历次 LLM 交互：\n{llm_history}",
+            })
+        # 记录当前 USER 问题（待回包补 response）
+        user_content = ""
+        for msg in reversed(payload.messages):
+            if msg.get(AE_ROLE) == AEConentRole.USER.value:
+                user_content = msg.get(AE_CONTENT, "")
+                break
+        if user_content:
+            self.flow_context.record_llm_request(user_content)
         super().flow_send_llm_request(payload)
+
+    # 覆写 flow_receive_llm：记录 LLM 回复后交 super 路由
+    def flow_receive_llm(self, out_schema: "Optional[dict]") -> None:
+        inner = out_schema.get(AE_LLM_OUT) if isinstance(out_schema, dict) else None
+        if inner is not None:
+            self.flow_context.record_llm_response(str(inner))
+        super().flow_receive_llm(out_schema)
 
     # ==================== 子 flow 创建（gather_context / decompose 统一调用） ====================
 
