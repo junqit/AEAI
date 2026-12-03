@@ -122,17 +122,11 @@ class AEFlowDelegateImpl(AEFlowDelegate):
         goal = ""
         if self.input is not None:
             goal = self.input.get_target()
-        # 前置上下文消息：goal 上下文 + completeIdent 子 flow 的 goal/答案，插到原 messages 前
-        prefix_msgs = []
         if payload.deepth is None:
             payload.deepth = self.deepth
-            prefix_msgs.append({AE_ROLE: AEConentRole.SYSTEM.value,
-                                AE_CONTENT: f"当前目标上下文为第 {self.deepth} 级，请仅回答本级任务"})
+            payload.add_system_message(f"当前目标上下文为第 {self.deepth} 级，请仅回答本级任务", 0)
         elif goal:
-            prefix_msgs.append({AE_ROLE: AEConentRole.SYSTEM.value,
-                                AE_CONTENT: f"第 {self.deepth} 级目标：{goal}。此目标不作为问题，只是对第 {self.deepth + 1} 级目标上下文的约束"})
-        if prefix_msgs:
-            payload.messages = prefix_msgs + payload.messages
+            payload.add_system_message(f"第 {self.deepth} 级目标：{goal}。此目标不作为问题，只是对第 {self.deepth + 1} 级目标上下文的约束", 0)
         payload.out_schema = {
             AE_IDENT: self.ident,
             AE_LLM_OUT: payload.out_schema,
@@ -153,7 +147,3 @@ class AEFlowDelegateImpl(AEFlowDelegate):
             if r:
                 results.append(r)
         self.flow_complete({AE_IDENT: self.ident, AE_CONTENT: "\n".join(results)})
-
-    # 接收汇总结果，调 flow_complete 完成本 flow
-    def receive_summarize_result(self, data: dict) -> bool:
-        return self.flow_complete(data)

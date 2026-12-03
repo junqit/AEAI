@@ -107,28 +107,20 @@ class AEOrchestrator(AERoleClarify, AERoleOptimize, AERoleGather, AERoleExecute,
         """LLM 根据当前目标 + action 固定功能，生成每个 action 的规则与范围（针对目标）。"""
         target = self.input.get_target() if self.input is not None else ""
         action_list = "\n".join(f"- {a.value}：{self.ACTION_DESCRIPTIONS[a]}" for a in AEAction)
-        messages = [
-            {
-                AE_ROLE: AEConentRole.SYSTEM.value,
-                AE_CONTENT: (
-                    "根据目标，为每个动作生成针对性的规则与范围描述，包含：\n"
-                    "- 可以做什么：该动作在当前目标下能执行的具体操作\n"
-                    "- 不可以做什么：该动作的职责边界与禁止事项\n"
-                    "- 选择规则：什么情况下应该选择该动作\n"
-                    "要求：必须为以下所有动作生成描述，不得遗漏任何一个。\n"
-                    "每个动作的固定功能如下：\n"
-                    f"{action_list}"
-                ),
-            },
-            {
-                AE_ROLE: AEConentRole.USER.value,
-                AE_CONTENT: f"目标：{target}",
-            },
-        ]
         flow_out = self.generateFlowOutput(AEOrchestratorFunction.receive_action_catalog)
         catalog = {a.value: llm_generate(f"{a.value} 针对当前目标的规则与范围") for a in AEAction}
         flow_out.set_llm_out(catalog)
-        payload = AELLMPayload(messages=messages, out_schema=flow_out.out_schema, temperature=0.3)
+        payload = AELLMPayload(out_schema=flow_out.out_schema, deepth=self.deepth, temperature=0.3)
+        payload.add_system_message(
+            "根据目标，为每个动作生成针对性的规则与范围描述，包含：\n"
+            "- 可以做什么：该动作在当前目标下能执行的具体操作\n"
+            "- 不可以做什么：该动作的职责边界与禁止事项\n"
+            "- 选择规则：什么情况下应该选择该动作\n"
+            "要求：必须为以下所有动作生成描述，不得遗漏任何一个。\n"
+            "每个动作的固定功能如下：\n"
+            f"{action_list}"
+        )
+        payload.add_user_message(f"目标：{target}")
         logger.info("[%s][d=%s] 生成 action catalog", self.title, self.deepth)
         self.flow_send_llm_request(payload)
 
@@ -156,17 +148,15 @@ class AEOrchestrator(AERoleClarify, AERoleOptimize, AERoleGather, AERoleExecute,
 
     def _orchestrate(self) -> None:
         """请求 LLM 决策：看上下文全貌 + 可用动作，选择下一步。"""
-        # 决策温度递增：首次 0.3，每次 +0.2，上限 0.9
         decision_temp = min(0.3 + self.decision_round * 0.2, 0.9)
-
-        messages = self._build_decision_messages()
         flow_out = self.generateFlowOutput(AEOrchestratorFunction.receive_orchestrate)
         available_action_names = " / ".join(a.value for a in AEAction)
         flow_out.set_llm_out({
             "action": llm_generate(f"动作名：{available_action_names}"),
             "reason": llm_generate("选择该动作的原因"),
         })
-        payload = AELLMPayload(messages=messages, out_schema=flow_out.out_schema, temperature=decision_temp)
+        payload = AELLMPayload(out_schema=flow_out.out_schema, deepth=self.deepth, temperature=decision_temp)
+        self._build_decision_messages(payload)
         logger.info("[%s][d=%s] 编排决策第 %d 轮（temperature=%.1f）",
                     self.title, self.deepth, self.decision_round + 1, decision_temp)
         self.decision_round += 1
@@ -204,10 +194,8 @@ class AEOrchestrator(AERoleClarify, AERoleOptimize, AERoleGather, AERoleExecute,
 
     # ==================== 决策消息构建（直接从 flow 自身读，不经 AEFlowContext 中转） ====================
 
-    def _build_decision_messages(self) -> list:
-        """构建 LLM 决策消息：角色身份 + 可用动作 + 当前上下文 + 指令。"""
-        messages = []
-
+    def _build_decision_messages(self, payload: "AELLMPayload") -> None:
+        """构建 LLM 决策消息到 payload：角色身份 + 可用动作 + 当前目标 + 指令。"""
         # SYSTEM: 角色身份（直接从 self.title/self.responsibility 读）
         system_parts = []
         if self.title:
@@ -215,24 +203,15 @@ class AEOrchestrator(AERoleClarify, AERoleOptimize, AERoleGather, AERoleExecute,
         if self.responsibility:
             system_parts.append(f"能力范围：{self.responsibility}")
         if system_parts:
-            messages.append({AE_ROLE: AEConentRole.SYSTEM.value, AE_CONTENT: "".join(system_parts)})
-
-        # SYSTEM: 可用动作清单（动态过滤已有信息的能力）
-        messages.append({
-            AE_ROLE: AEConentRole.SYSTEM.value,
-            AE_CONTENT: self._action_catalog(),
-        })
-
+            payload.add_system_message("".join(system_parts))
+        # SYSTEM: 可用动作清单
+        payload.add_system_message(self._action_catalog())
         # USER: 当前目标
         target = self.input.get_target() if self.input is not None else ""
-        messages.append({
-            AE_ROLE: AEConentRole.USER.value,
-            AE_CONTENT: (
-                f"当前目标：{target}\n\n"
-                "依据当前上下文，选择能达成该目标的下一步动作。"
-            ),
-        })
-        return messages
+        payload.add_user_message(
+            f"当前目标：{target}\n\n"
+            "依据当前上下文，选择能达成该目标的下一步动作。"
+        )
 
     def _action_catalog(self) -> str:
         """动作清单（action catalog 由 LLM 在 on_flow_start 时生成，存 flow_context）。"""
@@ -248,22 +227,11 @@ class AEOrchestrator(AERoleClarify, AERoleOptimize, AERoleGather, AERoleExecute,
         """发送 LLM 请求前加子 flow 结论与历次 LLM 交互作为上下文；super 层层调用。"""
         context = self.flow_context.get_subflow_context()
         if context:
-            payload.messages.insert(0, {
-                AE_ROLE: AEConentRole.SYSTEM.value,
-                AE_CONTENT: context,
-            })
+            payload.add_context_message(context)
         llm_history = self.flow_context.get_llm_history()
         if llm_history:
-            payload.messages.insert(0, {
-                AE_ROLE: AEConentRole.SYSTEM.value,
-                AE_CONTENT: f"历次 LLM 交互：\n{llm_history}",
-            })
-        # 记录当前 USER 问题（待回包补 response）
-        user_content = ""
-        for msg in reversed(payload.messages):
-            if msg.get(AE_ROLE) == AEConentRole.USER.value:
-                user_content = msg.get(AE_CONTENT, "")
-                break
+            payload.add_context_message(f"历次 LLM 交互：\n{llm_history}")
+        user_content = payload._user[-1] if payload._user else ""
         if user_content:
             self.flow_context.record_llm_request(user_content)
         super().flow_send_llm_request(payload)

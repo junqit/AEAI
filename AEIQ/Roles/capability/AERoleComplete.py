@@ -45,19 +45,15 @@ class AERoleComplete(AERole):
 
     # 无 synthesis 时，发 LLM 汇总所有 subflow 结果（flow_send_llm_request 自动加 subflow_results 到消息）
     def _request_complete_synthesis(self) -> None:
-        messages = []
-        role_brief = self.role_brief()
-        if role_brief:
-            messages.append({AE_ROLE: AEConentRole.SYSTEM.value, AE_CONTENT: role_brief})
-        messages.append({
-            AE_ROLE: AEConentRole.USER.value,
-            AE_CONTENT: "请综合以上所有信息，给出完整、连贯、直接回答目标的最终结论。",
-        })
         flow_out = self.generateFlowOutput(AERoleCompleteFunction.receive_complete_synthesis)
         flow_out.set_llm_out({
             "synthesis": llm_generate("综合所有子任务结果与背景信息，给出最终结论"),
         })
-        payload = AELLMPayload(messages=messages, out_schema=flow_out.out_schema, temperature=0.5)
+        payload = AELLMPayload(out_schema=flow_out.out_schema, deepth=self.deepth, temperature=0.5)
+        role_brief = self.role_brief()
+        if role_brief:
+            payload.add_system_message(role_brief)
+        payload.add_user_message("请综合以上所有信息，给出完整、连贯、直接回答目标的最终结论。")
         logger.info("[%s][d=%s] complete 无 synthesis，请求 LLM 汇总 subflow 结果", self.title, self.deepth)
         self.flow_send_llm_request(payload)
 

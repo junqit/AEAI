@@ -6,6 +6,7 @@
 
 请求 LLM 时（flow_send_llm_request）添加的是 subflow_results（子 flow 目标与结果）作为背景。
 """
+import time
 from dataclasses import dataclass, field
 from typing import Dict, List
 
@@ -51,9 +52,10 @@ class ActionResult:
 
 @dataclass
 class AELLMExchange:
-    """单次 LLM 交互：USER 问题 + LLM 回复。"""
+    """单次 LLM 交互：USER 问题 + LLM 回复 + 时间戳。"""
     user: str = ""
     response: str = ""
+    timestamp: float = field(default_factory=time.time)
 
 
 @dataclass

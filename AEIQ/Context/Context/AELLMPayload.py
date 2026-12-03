@@ -29,19 +29,52 @@ def is_llm_placeholder(value: Any) -> bool:
 
 @dataclass
 class AELLMPayload:
-
-    messages: List[Dict[str, str]]
     # LLM 必须严格按该结构输出（始终存在）
     out_schema: Dict[str, Any]
     llm_type: AELLMType = AELLMType.QWEN
     level: AEAiLevel = AEAiLevel.default
-    # 任务层级（None=未设置，用发送 flow 的 deepth；设置时标明本目标为下一级（+1）的总任务目标）
-    deepth: Optional[int] = None
-    # 采样温度，范围 0.0 - 1.0
+    deepth: int
     temperature: float = 0.7
+    _system: List[str] = field(default_factory=list)
+    _context: List[str] = field(default_factory=list)
+    _user: List[str] = field(default_factory=list)
+
     def __post_init__(self):
         if not (0.0 <= self.temperature <= 1.0):
             raise ValueError(f"temperature 必须在 0.0 - 1.0 之间，当前值: {self.temperature}")
+
+    def add_system_message(self, content: str, index: Optional[int] = None) -> None:
+        """添加 system 消息；index 为空加到队尾，否则插入指定位置。"""
+        if index is None:
+            self._system.append(content)
+        else:
+            self._system.insert(index, content)
+
+    def add_context_message(self, content: str, index: Optional[int] = None) -> None:
+        """添加 context 消息（背景，作为 system 注入）；index 为空加到队尾，否则插入指定位置。"""
+        if index is None:
+            self._context.append(content)
+        else:
+            self._context.insert(index, content)
+
+    def add_user_message(self, content: str, index: Optional[int] = None) -> None:
+        """添加 user 消息；index 为空加到队尾，否则插入指定位置。"""
+        if index is None:
+            self._user.append(content)
+        else:
+            self._user.insert(index, content)
+
+    @property
+    def messages(self) -> List[Dict[str, str]]:
+        """组装 messages（system + context + user）。"""
+        result = []
+        for s in self._system:
+            result.append({AE_ROLE: AEConentRole.SYSTEM.value, AE_CONTENT: s})
+        for c in self._context:
+            result.append({AE_ROLE: AEConentRole.SYSTEM.value, AE_CONTENT: c})
+        for u in self._user:
+            result.append({AE_ROLE: AEConentRole.USER.value, AE_CONTENT: u})
+        return result
 
     # 取出 out_schema 最内层 llm_out 内容，按 AE_CONTENT 收敛，隐去 ident
     def _extract_content_template(self):
@@ -62,7 +95,6 @@ class AELLMPayload:
         # 两步流程·第一步：仅把「内容模板」（含占位符、无 ident）发给 LLM，让其填充 / 展开
         content_template = self._extract_content_template()
         template_json = json.dumps(content_template, ensure_ascii=False, indent=2)
-        messages = list(self.messages)
         instruction = (
             "请按以下完整结构输出合法 JSON，不要输出任何 JSON 之外的文字或解释，结构如下：\n"
             + template_json
@@ -74,7 +106,7 @@ class AELLMPayload:
             "（正则、文件路径、转义序列等中的反斜杠都要双重转义，例如正则 \\d 在 JSON 中写作 \\\\d）；"
             "字符串内的真实换行用 \\n 表示，不得出现裸换行或非法 \\escape。"
         )
-        messages.insert(0, {AE_ROLE: AEConentRole.SYSTEM.value, AE_CONTENT: instruction})
+        messages = [{AE_ROLE: AEConentRole.SYSTEM.value, AE_CONTENT: instruction}] + self.messages
         return {
             "messages": messages,
             "llm_type": self.llm_type.value,

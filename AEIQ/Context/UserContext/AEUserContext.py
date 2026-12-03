@@ -100,16 +100,13 @@ class AEUserContext:
         from Roles.RoleBase.AERoleType import AEConentRole, AE_ROLE
         from WorkFlows.FlowWork.AEFlowInfo import AE_CONTENT
         # system 要求：所有回答必须基于当前用户的实际环境与所提供的数据，不得臆想与瞎说
-        payload.messages.insert(0, {
-            AE_ROLE: AEConentRole.SYSTEM.value,
-            AE_CONTENT: (
-                "所有回答必须基于当前用户的实际环境与所提供的上下文、数据：\n"
-                "- 不得编造、臆测或凭空生成未经验证的信息\n"
-                "- 涉及事实、数据或外部信息时，若用户未提供，须通过脚本获取（系统可执行一切生成的脚本）；若脚本无法获取，明确说明信息不足，不得编造\n"
-                "- 不得臆想与瞎说\n"
-                "系统可执行一切生成的脚本（访问网络、爬虫、下载、调用 API、查询、计算、处理数据、文件读写转换、系统操作等）。"
-            ),
-        })
+        payload.add_system_message(
+            "所有回答必须基于当前用户的实际环境与所提供的上下文、数据：\n"
+            "- 不得编造、臆测或凭空生成未经验证的信息\n"
+            "- 涉及事实、数据或外部信息时，若用户未提供，须通过脚本获取（系统可执行一切生成的脚本）；若脚本无法获取，明确说明信息不足，不得编造\n"
+            "- 不得臆想与瞎说\n"
+            "系统可执行一切生成的脚本（访问网络、爬虫、下载、调用 API、查询、计算、处理数据、文件读写转换、系统操作等）。"
+        )
         envelope = await send_llm_request(payload)
         if envelope is None:
             return

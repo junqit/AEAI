@@ -134,7 +134,6 @@ class AERoleExecute(AERole):
             logger.warning("[%s][d=%s] 脚本尝试达上限 %d，强制完成", self.title, self.deepth, self.MAX_ATTEMPTS)
             self._complete()
             return
-        messages = self._build_script_decision_messages()
         flow_out = self.generateFlowOutput(AERoleExecuteFunction.receive_script_step)
         available_steps = " / ".join(
             s.value for s in AEScriptStep
@@ -144,14 +143,13 @@ class AERoleExecute(AERole):
             "step": llm_generate(f"下一步：{available_steps}"),
             "reason": llm_generate("选择该步骤的原因"),
         })
-        payload = AELLMPayload(messages=messages, out_schema=flow_out.out_schema, temperature=0.3)
+        payload = AELLMPayload(out_schema=flow_out.out_schema, deepth=self.deepth, temperature=0.3)
+        self._build_script_decision_messages(payload)
         logger.info("[%s][d=%s] 请求 LLM 决策脚本执行下一步", self.title, self.deepth)
         self.flow_send_llm_request(payload)
 
     # 构建决策消息：角色身份 + 脚本执行上下文（目标/类型/历次）+ 子动作清单 + 指令。
-    def _build_script_decision_messages(self) -> list:
-        from Roles.RoleBase.AERoleType import AEConentRole, AE_ROLE
-        messages = []
+    def _build_script_decision_messages(self, payload) -> None:
         # SYSTEM: 角色身份
         system_parts = []
         if self.title:
@@ -159,7 +157,7 @@ class AERoleExecute(AERole):
         if self.responsibility:
             system_parts.append(f"能力范围：{self.responsibility}")
         if system_parts:
-            messages.append({AE_ROLE: AEConentRole.SYSTEM.value, AE_CONTENT: "".join(system_parts)})
+            payload.add_system_message("".join(system_parts))
         # SYSTEM: 脚本执行上下文（目标 + 已选类型 + 历次执行记录）
         target = self.input.get_target() if self.input is not None else ""
         context_parts = [f"目标：{target}"]
@@ -169,16 +167,12 @@ class AERoleExecute(AERole):
         if self.attempts:
             history = "\n".join(att.to_history_message(i) for i, att in enumerate(self.attempts))
             context_parts.append(f"历次执行记录：\n{history}")
-        messages.append({AE_ROLE: AEConentRole.SYSTEM.value, AE_CONTENT: "\n".join(context_parts)})
+        payload.add_system_message("\n".join(context_parts))
         # USER: 子动作清单 + 指令
         available = {s: d for s, d in self.STEP_DESCRIPTIONS.items()
                      if not (s == AEScriptStep.detect_env and self.env_detected)}
         step_list = "\n".join(f"- {s.value}：{desc}" for s, desc in available.items())
-        messages.append({
-            AE_ROLE: AEConentRole.USER.value,
-            AE_CONTENT: f"依据上下文，选择下一步。\n{step_list}",
-        })
-        return messages
+        payload.add_user_message(f"依据上下文，选择下一步。\n{step_list}")
 
     # 决策回包：解析 step，触发对应步骤的独立 LLM 请求。
     def receive_script_step(self, data: dict) -> bool:
@@ -245,79 +239,70 @@ class AERoleExecute(AERole):
     # 选型：请求 LLM 选脚本类型（python/shell/ruby）。
     def _request_select_type(self) -> None:
         from Context.Context.AELLMPayload import AELLMPayload, llm_generate
-        from Roles.RoleBase.AERoleType import AEConentRole, AE_ROLE
         target = self.input.get_target() if self.input is not None else ""
-        messages = [
-            {AE_ROLE: AEConentRole.SYSTEM.value, AE_CONTENT: f"目标：{target}"},
-            {AE_ROLE: AEConentRole.USER.value, AE_CONTENT: (
-                "请根据目标与环境，选择最匹配的脚本类型，输出 JSON，含：\n"
-                "  - type：在 python / shell / ruby 中选择匹配的一种\n"
-                "  - reason：简短说明为何该类型匹配"
-            )},
-        ]
         flow_out = self.generateFlowOutput(AERoleExecuteFunction.receive_select_type)
         flow_out.set_llm_out({
             "type": llm_generate("python / shell / ruby 之一"),
             "reason": llm_generate("简短理由"),
         })
-        payload = AELLMPayload(messages=messages, out_schema=flow_out.out_schema, temperature=0.3)
+        payload = AELLMPayload(out_schema=flow_out.out_schema, deepth=self.deepth, temperature=0.3)
+        payload.add_system_message(f"目标：{target}")
+        payload.add_user_message(
+            "请根据目标与环境，选择最匹配的脚本类型，输出 JSON，含：\n"
+            "  - type：在 python / shell / ruby 中选择匹配的一种\n"
+            "  - reason：简短说明为何该类型匹配"
+        )
         logger.info("[%s][d=%s] 请求 LLM 选脚本类型", self.title, self.deepth)
         self.flow_send_llm_request(payload)
 
     # 生成：请求 LLM 生成或修正脚本（有历次记录则据此修正）。
     def _request_generate(self) -> None:
         from Context.Context.AELLMPayload import AELLMPayload, llm_generate
-        from Roles.RoleBase.AERoleType import AEConentRole, AE_ROLE
         target = self.input.get_target() if self.input is not None else ""
         system_content = f"目标：{target}\n脚本类型：{self.type}"
         if self.attempts:
             history = "\n".join(att.to_history_message(i) for i, att in enumerate(self.attempts))
             system_content += f"\n历次执行记录（脚本/结果/验证）：\n{history}"
-        messages = [
-            {AE_ROLE: AEConentRole.SYSTEM.value, AE_CONTENT: system_content},
-            {AE_ROLE: AEConentRole.USER.value, AE_CONTENT: (
-                f"请用 {self.type} 编写一个可独立执行的脚本，使其执行后在 stdout 产出目标结果。"
-                "严格输出 JSON，含：\n  - script：纯代码\n\n"
-                "要求：\n"
-                "- 切实解决目标，不得拒绝或用占位符绕过\n"
-                "- 不得捏造数据，所需数据须真实获取或计算\n"
-                "- 可无人值守执行，禁止交互输入，参数硬编码或环境变量\n"
-                "- stdout 只输出最终结果"
-            )},
-        ]
         flow_out = self.generateFlowOutput(AERoleExecuteFunction.receive_generate)
         flow_out.set_llm_out({"script": llm_generate("可执行的脚本文本")})
         gen_temp = min(0.2 + len(self.attempts) * 0.2, 0.8)
-        payload = AELLMPayload(messages=messages, out_schema=flow_out.out_schema, temperature=gen_temp)
+        payload = AELLMPayload(out_schema=flow_out.out_schema, deepth=self.deepth, temperature=gen_temp)
+        payload.add_system_message(system_content)
+        payload.add_user_message(
+            f"请用 {self.type} 编写一个可独立执行的脚本，使其执行后在 stdout 产出目标结果。"
+            "严格输出 JSON，含：\n  - script：纯代码\n\n"
+            "要求：\n"
+            "- 切实解决目标，不得拒绝或用占位符绕过\n"
+            "- 不得捏造数据，所需数据须真实获取或计算\n"
+            "- 可无人值守执行，禁止交互输入，参数硬编码或环境变量\n"
+            "- stdout 只输出最终结果"
+        )
         logger.info("[%s][d=%s] 请求 LLM 生成 %s 脚本（temperature=%.1f）", self.title, self.deepth, self.type, gen_temp)
         self.flow_send_llm_request(payload)
 
     # 验证：请求 LLM 评判执行结果（0-100）。
     def _request_verify(self) -> None:
         from Context.Context.AELLMPayload import AELLMPayload, llm_generate
-        from Roles.RoleBase.AERoleType import AEConentRole, AE_ROLE
         if not self.attempts:
             self._orchestrate_script()
             return
         att = self.attempts[-1]
         stdout = att.error if att.error else att.stdout
-        messages = [
-            {AE_ROLE: AEConentRole.SYSTEM.value, AE_CONTENT: (
-                f"目标：{self.input.get_target() or ''}\n程序输出：\n{stdout}"
-            )},
-            {AE_ROLE: AEConentRole.USER.value, AE_CONTENT: (
-                "请根据目标，评判程序输出是否达成目标，输出 JSON，含：\n"
-                "  - score：0 到 100 的整数分值（100 为完全符合）\n"
-                "  - reason：若不达标，给出原因；达标则留空\n"
-                "须通读全部程序输出综合判断，不得只看开头即下结论。"
-            )},
-        ]
         flow_out = self.generateFlowOutput(AERoleExecuteFunction.receive_verify)
         flow_out.set_llm_out({
             "score": llm_generate("0-100 整数分值"),
             "reason": llm_generate("不达标原因；达标留空"),
         })
-        payload = AELLMPayload(messages=messages, out_schema=flow_out.out_schema, temperature=0.3)
+        payload = AELLMPayload(out_schema=flow_out.out_schema, deepth=self.deepth, temperature=0.3)
+        payload.add_system_message(
+            f"目标：{self.input.get_target() or ''}\n程序输出：\n{stdout}"
+        )
+        payload.add_user_message(
+            "请根据目标，评判程序输出是否达成目标，输出 JSON，含：\n"
+            "  - score：0 到 100 的整数分值（100 为完全符合）\n"
+            "  - reason：若不达标，给出原因；达标则留空\n"
+            "须通读全部程序输出综合判断，不得只看开头即下结论。"
+        )
         logger.info("[%s][d=%s] 请求 LLM 验证脚本执行结果", self.title, self.deepth)
         self.flow_send_llm_request(payload)
 

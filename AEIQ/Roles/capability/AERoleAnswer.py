@@ -35,16 +35,12 @@ class AERoleAnswer(AERole):
                 AEFlowCompletEvent.error,
             )
             return False
-        messages = []
-        role_brief = self.role_brief()
-        if len(role_brief) > 0:
-            messages.append({AE_ROLE: AEConentRole.SYSTEM.value, AE_CONTENT: role_brief})
-        messages.append({
-            AE_ROLE: AEConentRole.USER.value,
-            AE_CONTENT: f"{answer_target}\n请直接回答上述问题",
-        })
         flow_out = self.generateFlowOutput(AEFunctional.receive_summarize_result)
-        payload = AELLMPayload(messages=messages, out_schema=flow_out.out_schema, temperature=0.7)
+        payload = AELLMPayload(out_schema=flow_out.out_schema, deepth=self.deepth, temperature=0.7)
+        role_brief = self.role_brief()
+        if role_brief:
+            payload.add_system_message(role_brief)
+        payload.add_user_message(f"{answer_target}\n请直接回答上述问题")
         self.flow_send_llm_request(payload)
         return True
 

@@ -9,7 +9,6 @@ from WorkFlows.FlowWork.AEFlowInfo import AE_CONTENT, AE_IDENT
 from WorkFlows.FlowWork.AEFlowDelegate import AEFlowCompletEvent
 from Context.Context.AELLMPayload import AELLMPayload, llm_generate
 from Tools.Excutor.AERuntimeExcutor import AEFunctional
-from Roles.RoleBase.AERoleType import AEConentRole, AE_ROLE
 from Roles.RoleBase.AERole import AERole
 from Roles.RoleBase.AEFlowContext import ActionResult
 
@@ -27,23 +26,6 @@ class AERoleDecompose(AERole):
     # 据问题与角色能力拆解为最小颗粒度串行任务。
     def requestWorkflow(self) -> None:
         question = (self.input.get_target() if self.input is not None else "")
-        messages = []
-        role_brief = self.role_brief()
-        if len(role_brief) > 0:
-            messages.append({AE_ROLE: AEConentRole.SYSTEM.value, AE_CONTENT: role_brief})
-        if self.role is not None and self.role.workflow_rule:
-            messages.append({
-                AE_ROLE: AEConentRole.SYSTEM.value,
-                AE_CONTENT: self.role.workflow_rule,
-            })
-        messages.append({
-            AE_ROLE: AEConentRole.USER.value,
-            AE_CONTENT: (
-                f"问题/目标：{question}\n\n"
-                f"请将上述问题拆解为最小颗粒度的串行任务，输出 JSON 数组填入 tasks 字段，"
-                f"每项含 goal 与 expected_output，按串行顺序排列。"
-            ),
-        })
         flow_out = self.generateFlowOutput(AERoleDecomposeFunction.receiveWorkflow)
         flow_out.set_llm_out({
             "tasks": [{
@@ -51,7 +33,17 @@ class AERoleDecompose(AERole):
                 "expected_output": llm_generate("该任务需要输出的内容"),
             }]
         })
-        payload = AELLMPayload(messages=messages, out_schema=flow_out.out_schema, temperature=0.3)
+        payload = AELLMPayload(out_schema=flow_out.out_schema, deepth=self.deepth, temperature=0.3)
+        role_brief = self.role_brief()
+        if len(role_brief) > 0:
+            payload.add_system_message(role_brief)
+        if self.role is not None and self.role.workflow_rule:
+            payload.add_system_message(self.role.workflow_rule)
+        payload.add_user_message(
+            f"问题/目标：{question}\n\n"
+            f"请将上述问题拆解为最小颗粒度的串行任务，输出 JSON 数组填入 tasks 字段，"
+            f"每项含 goal 与 expected_output，按串行顺序排列。"
+        )
         self.flow_send_llm_request(payload)
 
     # 接收任务列表并派发；空则错误完成闭环。
