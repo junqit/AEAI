@@ -67,11 +67,12 @@ class AEOrchestrator(AERoleClarify, AERoleOptimize, AERoleGather, AERoleExecute,
             self._init_action_catalog()
         return True
 
-    # subFlow 直接执行 born_action 指定的 action（不决策，不 _init_action_catalog）
+    # catalog 就绪后，有 born_action 则执行该 action，无则 _orchestrate 决策
     def _execute_born_action(self) -> None:
         action = self.born_action
         logger.info("[%s][d=%s] subFlow 直接执行 action: %s", self.title, self.deepth, action.value)
         result = ActionResult(action=action.value, reason="")
+        self.flow_context.record_action_result(result)
         if action == AEAction.clarify_role:
             self.requestRoleInformation(result)
         elif action == AEAction.optimize_goal:
@@ -292,35 +293,35 @@ class AEOrchestrator(AERoleClarify, AERoleOptimize, AERoleGather, AERoleExecute,
     def summarize_to_llm(self) -> None:
         self._orchestrate()
 
-    # ==================== 能力回包 → 判断 super 返回值，正确推进 / 失败 error 终止 ====================
+    # ==================== 能力回包 → _orchestrate 由 LLM 确认下一步 ====================
 
     def receiveContextNeeded(self, data: dict) -> bool:
-        """背景确认回包：super 派发子 flow；无 target 返回 False → _orchestrate 重新决策。"""
+        """背景确认回包：super 派发子 flow；无 target → _orchestrate。"""
         result = super().receiveContextNeeded(data)
         if not result:
             self._orchestrate()
         return True
 
     def receiveRoleInfomation(self, data: dict) -> bool:
-        """角色信息回包：super 写入 title/responsibility；_orchestrate 继续决策。"""
+        """角色信息回包：super 写入 title/responsibility；_orchestrate。"""
         result = super().receiveRoleInfomation(data)
         if not result:
-            logger.warning("[%s][d=%s] 角色信息生成失败，_orchestrate 重新决策", self.title, self.deepth)
+            logger.warning("[%s][d=%s] 角色信息生成失败", self.title, self.deepth)
         self._orchestrate()
         return True
 
     def receiveOptimizeInput(self, data: dict) -> bool:
-        """目标优化回包：super 写入 input.goal；_orchestrate 继续决策。"""
+        """目标优化回包：super 写入 input.goal；_orchestrate。"""
         result = super().receiveOptimizeInput(data)
         if not result:
-            logger.warning("[%s][d=%s] 目标优化失败，_orchestrate 重新决策", self.title, self.deepth)
+            logger.warning("[%s][d=%s] 目标优化失败", self.title, self.deepth)
         self._orchestrate()
         return True
 
     def receive_verify(self, data: dict) -> bool:
-        """验证回包：super 判定 passed；_orchestrate 继续决策。"""
+        """验证回包：super 判定 passed；_orchestrate。"""
         result = super().receive_verify(data)
         if not result:
-            logger.warning("[%s][d=%s] 验证未通过，_orchestrate 重新决策", self.title, self.deepth)
+            logger.warning("[%s][d=%s] 验证未通过", self.title, self.deepth)
         self._orchestrate()
         return True
