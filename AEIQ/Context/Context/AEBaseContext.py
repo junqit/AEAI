@@ -10,7 +10,7 @@ from Network.Core.AENetRsp import AENetRspCode
 from Roles.AEOrchestrator import AEOrchestrator
 from WorkFlows.FlowWork.AEFlowInfo import AE_IDENT, AE_CONTENT
 from WorkFlows.FlowWork.AEFlowInput import AEFlowInput
-from WorkFlows.FlowWork.AEFlowOutput import AEFlowOutput, AE_LLM_OUT
+from WorkFlows.FlowWork.AEFlowOutput import AEFlowOutput, AE_OUT_DATA
 from .AEContextType import AEContextType
 
 logger = logging.getLogger(__name__)
@@ -98,8 +98,8 @@ class AEBaseContext:
         pass
 
     # 转发 LLM 请求，用 context.ident 包装 out_schema
-    def flow_send_llm_request(self, payload: "AELLMPayload") -> None:
-        payload.out_schema = {AE_IDENT: self.ident, "type": self.context_type.value, AE_LLM_OUT: payload.out_schema}
+    def flow_send_request(self, payload: "AELLMPayload") -> None:
+        payload.out_schema = {AE_IDENT: self.ident, "type": self.context_type.value, AE_OUT_DATA: payload.out_schema}
         self.send_llm_request(payload)
 
     # ==================== delegate 转发 ====================

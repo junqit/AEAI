@@ -1,6 +1,6 @@
 """AERole - 角色信息属性基类（继承 AEFlow，角色即 flow）。
 
-持有角色相关属性（role / title / responsibility / rolePrompt），经 cooperative __init__ 初始化。
+持有角色相关属性（role / title / responsibility），经 cooperative __init__ 初始化。
 """
 import logging
 from typing import Optional
@@ -22,7 +22,6 @@ class AERole(AEFlow):
         # ----- 角色信息（角色专属）-----
         self.title: str = ""             # 职称
         self.responsibility: str = ""    # 职责要求
-        self.rolePrompt: str = ""        # 角色 prompt
         # 创建本 flow 的 action（action subFlow 由父 flow 选 action 创建并设 born_action；
         # decompose 子任务无 born_action，独立自主决策；根 flow 为 None）
         self.born_action: Optional[AEAction] = None

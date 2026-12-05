@@ -139,14 +139,14 @@ class AERoleExecute(AERole):
             s.value for s in AEScriptStep
             if not (s == AEScriptStep.detect_env and self.env_detected)
         )
-        flow_out.set_llm_out({
+        flow_out.set_out_data({
             "step": llm_generate(f"下一步：{available_steps}"),
             "reason": llm_generate("选择该步骤的原因"),
         })
         payload = AELLMPayload(out_schema=flow_out.out_schema, deepth=self.deepth, temperature=0.3)
         self._build_script_decision_messages(payload)
         logger.info("[%s][d=%s] 请求 LLM 决策脚本执行下一步", self.title, self.deepth)
-        self.flow_send_llm_request(payload)
+        self.flow_send_request(payload)
 
     # 构建决策消息：角色身份 + 脚本执行上下文（目标/类型/历次）+ 子动作清单 + 指令。
     def _build_script_decision_messages(self, payload) -> None:
@@ -241,7 +241,7 @@ class AERoleExecute(AERole):
         from Context.Context.AELLMPayload import AELLMPayload, llm_generate
         target = self.input.get_target() if self.input is not None else ""
         flow_out = self.generateFlowOutput(AERoleExecuteFunction.receive_select_type)
-        flow_out.set_llm_out({
+        flow_out.set_out_data({
             "type": llm_generate("python / shell / ruby 之一"),
             "reason": llm_generate("简短理由"),
         })
@@ -253,7 +253,7 @@ class AERoleExecute(AERole):
             "  - reason：简短说明为何该类型匹配"
         )
         logger.info("[%s][d=%s] 请求 LLM 选脚本类型", self.title, self.deepth)
-        self.flow_send_llm_request(payload)
+        self.flow_send_request(payload)
 
     # 生成：请求 LLM 生成或修正脚本（有历次记录则据此修正）。
     def _request_generate(self) -> None:
@@ -264,7 +264,7 @@ class AERoleExecute(AERole):
             history = "\n".join(att.to_history_message(i) for i, att in enumerate(self.attempts))
             system_content += f"\n历次执行记录（脚本/结果/验证）：\n{history}"
         flow_out = self.generateFlowOutput(AERoleExecuteFunction.receive_generate)
-        flow_out.set_llm_out({"script": llm_generate("可执行的脚本文本")})
+        flow_out.set_out_data({"script": llm_generate("可执行的脚本文本")})
         gen_temp = min(0.2 + len(self.attempts) * 0.2, 0.8)
         payload = AELLMPayload(out_schema=flow_out.out_schema, deepth=self.deepth, temperature=gen_temp)
         payload.add_system_message(system_content)
@@ -278,7 +278,7 @@ class AERoleExecute(AERole):
             "- stdout 只输出最终结果"
         )
         logger.info("[%s][d=%s] 请求 LLM 生成 %s 脚本（temperature=%.1f）", self.title, self.deepth, self.type, gen_temp)
-        self.flow_send_llm_request(payload)
+        self.flow_send_request(payload)
 
     # 验证：请求 LLM 评判执行结果（0-100）。
     def _request_verify(self) -> None:
@@ -289,7 +289,7 @@ class AERoleExecute(AERole):
         att = self.attempts[-1]
         stdout = att.error if att.error else att.stdout
         flow_out = self.generateFlowOutput(AERoleExecuteFunction.receive_verify)
-        flow_out.set_llm_out({
+        flow_out.set_out_data({
             "score": llm_generate("0-100 整数分值"),
             "reason": llm_generate("不达标原因；达标留空"),
         })
@@ -304,7 +304,7 @@ class AERoleExecute(AERole):
             "须通读全部程序输出综合判断，不得只看开头即下结论。"
         )
         logger.info("[%s][d=%s] 请求 LLM 验证脚本执行结果", self.title, self.deepth)
-        self.flow_send_llm_request(payload)
+        self.flow_send_request(payload)
 
     # ==================== 各步骤回包 ====================
 

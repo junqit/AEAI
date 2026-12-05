@@ -5,8 +5,8 @@ AEFlowOutput - Flow 输出数据。
 """
 from typing import Any
 
-# out_schema 内 LLM 输出嵌套层的字段名
-AE_LLM_OUT = "llm_out"
+# out_schema 内输出数据嵌套层的字段名
+AE_OUT_DATA = "out_data"
 
 
 class AEFlowOutput:
@@ -21,6 +21,6 @@ class AEFlowOutput:
     def add_param(self, key: str, value: Any) -> None:
         self.out_schema[key] = value
 
-    # 替换 out_schema 内的 llm_out 字段
-    def set_llm_out(self, llm_out: dict) -> None:
-        self.out_schema[AE_LLM_OUT] = llm_out
+    # 替换 out_schema 内的输出数据字段
+    def set_out_data(self, out_data: dict) -> None:
+        self.out_schema[AE_OUT_DATA] = out_data

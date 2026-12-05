@@ -2,7 +2,7 @@
 AEFlowDelegate - Flow 内部信息向外流转的委托协议 + AEFlowCompletEvent 事件 + AEFlowDelegateImpl 实现。
 
 Flow 在执行过程中通过该 Delegate 与外部交互：
-  1. flow_send_llm_request                发送 AELLMPayload 调用 LLM
+  1. flow_send_request                发送请求载荷
   2. on_flow_start              启动 flow（置 input、切 processing）
   3. add_flow      添加下一个待执行的子 flow
 
@@ -10,18 +10,16 @@ Flow 在执行过程中通过该 Delegate 与外部交互：
 
 AEFlowDelegateImpl 为协议方法的实例实现（mixin）。方法内部以 self 引用所属 flow。
 
-本类管工作流流转（结果路由 / 子 flow 编排 / 完成聚合触发）；所有子 flow 完成时调 summarize_to_llm
-整理子结果完成本 flow（不调 LLM，仅 flow 控制）。
+本类管工作流流转（结果路由 / 子 flow 编排 / 完成聚合触发）；所有子 flow 完成时调 on_sub_flows_complete
+整理子结果完成本 flow（仅 flow 控制）。
 """
 import logging
 from enum import Enum
 from typing import Protocol, TYPE_CHECKING, runtime_checkable
 
-from .AEFlowOutput import AEFlowOutput, AE_LLM_OUT
+from .AEFlowOutput import AEFlowOutput, AE_OUT_DATA
 from .AEFlowInfo import AE_IDENT, AE_CONTENT
 from .AEFlowInput import AEFlowStatus
-from Context.Context.AELLMPayload import AELLMPayload
-from Roles.RoleBase.AERoleType import AEConentRole, AE_ROLE
 
 if TYPE_CHECKING:
     from .AEFlowInterface import AEFlowInterface
@@ -44,8 +42,8 @@ class AEFlowDelegate(Protocol):
     def add_flow(self, flow: 'AEFlowInterface') -> None:
         ...
 
-    # 发送 AELLMPayload 调用 LLM（无返回值）
-    def flow_send_llm_request(self, payload: 'AELLMPayload') -> None:
+    # 发送请求载荷（无返回值）
+    def flow_send_request(self, payload) -> None:
         ...
 
     # 接收 flow 完成结果
@@ -57,7 +55,7 @@ class AEFlowDelegate(Protocol):
 class AEFlowDelegateImpl(AEFlowDelegate):
     """AEFlowDelegate 协议方法的实例实现（mixin）。
 
-    提供 flow_send_llm_request / add_flow / on_flow_start 的实例实现。
+    提供 flow_send_request / add_flow / on_flow_start 的实例实现。
     """
 
     # ==================== 接口方法实现（add_flow）====================
@@ -77,47 +75,45 @@ class AEFlowDelegateImpl(AEFlowDelegate):
 
     # 接收 flow 完成通知，按 ident 路由
     def receive_flow_complete(self, flowOutput: 'AEFlowOutput') -> bool:
-        # ident 命中自身或子 flow：父处理（全完成 summarize / 未全完成 nextFlow）
-        if flowOutput.ident == self.ident or (flowOutput.ident and flowOutput.ident in self._flows):
-            if not self._flows:
-                return True
-            if all(f.status == AEFlowStatus.complete for f in self._flows.values()):
-                self.summarize_to_llm()
+        # 结果是本 flow 要处理的：父处理（全完成 summarize / 未全完成 nextFlow）
+        if flowOutput.ident == self.ident:
+            flows = self.sub_flow_manager.all_flows()
+            if self.sub_flow_manager.is_all_complete():
+                self.on_sub_flows_complete()
             else:
                 logger.info("[%s][d=%s] 子 flow 未全部完成: %d/%d",
                             self.title, self.deepth,
-                            sum(1 for f in self._flows.values() if f.status == AEFlowStatus.complete),
-                            len(self._flows))
-                next_flow = self.nextFlow()
+                            sum(1 for f in flows if f.status == AEFlowStatus.complete),
+                            len(flows))
+                next_flow = self.sub_flow_manager.next_flow()
                 if next_flow is not None:
                     next_flow.on_flow_start()
             return True
 
-        # 非当前 flow：传递给上层 delegate
-        if self.delegate is not None:
-            return self.delegate.receive_flow_complete(flowOutput)
-        logger.error("[%s][d=%s] receive_flow_complete ident=%s 既非自身也未命中子 flow，且无 delegate",
-                     self.title, self.deepth, flowOutput.ident)
+        # 不是本 flow 要处理的：按 ident 获取子 flow，获取到则直接传递给它
+        sub_flow = self.sub_flow_manager.get_flow(flowOutput.ident)
+        if sub_flow is not None:
+            return sub_flow.receive_flow_complete(flowOutput)
+        # 未获取到：不处理
         return False
 
-    # 添加子 flow：设 delegate、存入 _flows、设 deepth
+    # 添加子 flow：delegate 设为本 flow，层级与保存交 AESubFlowManager 处理
     def add_flow(self, sub_flow) -> None:
         sub_flow.set_delegate(self)
-        sub_flow.deepth = self.deepth + 1
 
         logger.info(
             "%s add_flow %s",
             self.flow_description(),
             sub_flow.flow_description(),
         )
-        self._flows[sub_flow.ident] = sub_flow
+        self.sub_flow_manager.add_flow(sub_flow, self.deepth + 1)
 
     # ==================== 协议方法实现（AEFlowDelegate）====================
 
-    # 发送 AELLMPayload 调用 LLM；发起方置 deepth 触发上级串联，用 ident 包装 out_schema 向上转发
-    def flow_send_llm_request(self, payload: "AELLMPayload") -> None:
+    # 发送请求载荷；发起方置 deepth 触发上级串联，用 ident 包装 out_schema 向上转发
+    def flow_send_request(self, payload) -> None:
         if self.delegate is None:
-            raise RuntimeError("AEFlow delegate 未设置，无法发送 LLM 请求")
+            raise RuntimeError("AEFlow delegate 未设置，无法发送请求")
         # goal 为空时用 content 兜底（没优化目标的层，content 即当前层在处理的任务）
         goal = ""
         if self.input is not None:
@@ -129,20 +125,21 @@ class AEFlowDelegateImpl(AEFlowDelegate):
             payload.add_system_message(f"第 {self.deepth} 级目标：{goal}。此目标不作为问题，只是对第 {self.deepth + 1} 级目标上下文的约束", 0)
         payload.out_schema = {
             AE_IDENT: self.ident,
-            AE_LLM_OUT: payload.out_schema,
+            AE_OUT_DATA: payload.out_schema,
         }
-        self.delegate.flow_send_llm_request(payload)
+        self.delegate.flow_send_request(payload)
 
     # ==================== 结果汇总编排 ====================
 
-    # 所有子 flow 完成时：整理子结果完成本 flow（不调 LLM，仅 flow 控制）
-    def summarize_to_llm(self) -> None:
+    # 所有子 flow 完成时：整理子结果完成本 flow（仅 flow 控制）
+    def on_sub_flows_complete(self) -> None:
+        flows = self.sub_flow_manager.all_flows()
         logger.info(
             "[%s][d=%s] 子 flow 全部完成 %d/%d，整理结果完成本 flow",
-            type(self).__name__, self.deepth, len(self._flows), len(self._flows),
+            type(self).__name__, self.deepth, len(flows), len(flows),
         )
         results = []
-        for f in self._flows.values():
+        for f in flows:
             r = f.output.outResult or ""
             if r:
                 results.append(r)

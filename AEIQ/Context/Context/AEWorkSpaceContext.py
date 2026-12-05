@@ -5,7 +5,7 @@ from typing import TYPE_CHECKING
 
 from .AEBaseContext import AEBaseContext
 from .AEContextType import AEContextType
-from WorkFlows.FlowWork.AEFlowOutput import AE_LLM_OUT
+from WorkFlows.FlowWork.AEFlowOutput import AE_OUT_DATA
 from WorkFlows.FlowWork.AEFlowInfo import AE_IDENT
 from WorkFlows.FlowWork.AEFlowInput import AEFlowStatus
 
@@ -20,10 +20,10 @@ class AEWorkSpaceContext(AEBaseContext):
     def __init__(self, space: str = ""):
         super().__init__(context_type=AEContextType.workspace, space=space)
 
-    def flow_send_llm_request(self, payload: "AELLMPayload") -> None:
+    def flow_send_request(self, payload: "AELLMPayload") -> None:
         """转发 flow 的 LLM 请求，经本 Context 的 send_llm_request 上送；
         用 context.ident 包装 out_schema，回程按 ident 路由回本 Context"""
-        super().flow_send_llm_request(payload)
+        super().flow_send_request(payload)
 
     def receive_llm_response(self, data: dict) -> None:
         """
@@ -41,11 +41,11 @@ class AEWorkSpaceContext(AEBaseContext):
             logger.error(f"[WorkSpace] _chat_map 内未找到 chat_ident={chat_ident!r}")
             return
         # 剥掉 chat.ident 层，传给 chat 继续路由到子 flow
-        out_schema = data.get(AE_LLM_OUT)
+        out_schema = data.get(AE_OUT_DATA)
         if not isinstance(out_schema, dict):
             logger.error(f"[WorkSpace] chat 内层 out_schema 非 map: {out_schema!r}")
             return
-        chat.receive_llm_response(out_schema)
+        chat.receive_response(out_schema)
         # 收到 chat 最终结论（chat 完成）时，把 chat 内所有 flow 信息整理成树形 JSON 存储
         if chat.status == AEFlowStatus.complete:
             tree = chat.flow_complete_info()

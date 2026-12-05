@@ -7,7 +7,7 @@ from typing import List, Dict, Any, Optional
 
 from common.aellm_enums import AELLMType, AEAiLevel
 from Roles.RoleBase.AERoleType import AEConentRole, AE_ROLE
-from WorkFlows.FlowWork.AEFlowOutput import AE_LLM_OUT
+from WorkFlows.FlowWork.AEFlowOutput import AE_OUT_DATA
 from WorkFlows.FlowWork.AEFlowInfo import AE_CONTENT
 
 logger = logging.getLogger(__name__)
@@ -80,9 +80,9 @@ class AELLMPayload:
     def _extract_content_template(self):
         node = self.out_schema
         content = node
-        while isinstance(node, dict) and AE_LLM_OUT in node:
-            child = node[AE_LLM_OUT]
-            if isinstance(child, dict) and AE_LLM_OUT in child:
+        while isinstance(node, dict) and AE_OUT_DATA in node:
+            child = node[AE_OUT_DATA]
+            if isinstance(child, dict) and AE_OUT_DATA in child:
                 node = child
             else:
                 content = child
@@ -119,9 +119,9 @@ class AELLMPayload:
         import copy
         envelope = copy.deepcopy(self.out_schema)
         node = envelope
-        while isinstance(node, dict) and AE_LLM_OUT in node:
-            child = node[AE_LLM_OUT]
-            if isinstance(child, dict) and AE_LLM_OUT in child:
+        while isinstance(node, dict) and AE_OUT_DATA in node:
+            child = node[AE_OUT_DATA]
+            if isinstance(child, dict) and AE_OUT_DATA in child:
                 node = child
             else:
                 if isinstance(child, dict) and AE_CONTENT in child:
@@ -130,6 +130,6 @@ class AELLMPayload:
                     else:
                         child[AE_CONTENT] = filled_content
                 else:
-                    node[AE_LLM_OUT] = filled_content
+                    node[AE_OUT_DATA] = filled_content
                 break
         return envelope

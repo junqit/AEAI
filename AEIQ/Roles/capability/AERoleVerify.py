@@ -36,7 +36,7 @@ class AERoleVerify(AERole):
     # 验证子任务完成/有效/覆盖原目标，请求 LLM 产出 PASS/FAIL + 缺口（汇总前闸门）
     def requestVerify(self) -> None:
         flow_out = self.generateFlowOutput(AERoleVerifyFunction.receive_verify)
-        flow_out.set_llm_out({
+        flow_out.set_out_data({
             "passed": llm_generate("验证是否通过：PASS 或 FAIL"),
             "gaps": llm_generate("若 FAIL，列出缺口与补缺方案；若 PASS 留空"),
         })
@@ -45,7 +45,7 @@ class AERoleVerify(AERole):
         if role_brief:
             payload.add_system_message(role_brief)
         payload.add_user_message("请验证子任务结果是否完整覆盖目标，输出 PASS/FAIL 与缺口。")
-        self.flow_send_llm_request(payload)
+        self.flow_send_request(payload)
 
     # 接收验证结论，写入 flow_context（passed/verification）；返回是否通过
     def receive_verify(self, data: dict) -> bool:

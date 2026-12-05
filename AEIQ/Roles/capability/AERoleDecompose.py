@@ -27,7 +27,7 @@ class AERoleDecompose(AERole):
     def requestWorkflow(self) -> None:
         question = (self.input.get_target() if self.input is not None else "")
         flow_out = self.generateFlowOutput(AERoleDecomposeFunction.receiveWorkflow)
-        flow_out.set_llm_out({
+        flow_out.set_out_data({
             "tasks": [{
                 "goal": llm_generate("该最小颗粒度任务的目标"),
                 "expected_output": llm_generate("该任务需要输出的内容"),
@@ -44,7 +44,7 @@ class AERoleDecompose(AERole):
             f"请将上述问题拆解为最小颗粒度的串行任务，输出 JSON 数组填入 tasks 字段，"
             f"每项含 goal 与 expected_output，按串行顺序排列。"
         )
-        self.flow_send_llm_request(payload)
+        self.flow_send_request(payload)
 
     # 接收任务列表并派发；空则错误完成闭环。
     def receiveWorkflow(self, data: dict) -> bool:
@@ -76,7 +76,7 @@ class AERoleDecompose(AERole):
                 AEFlowCompletEvent.error,
             )
             return False
-        # 串行：首个启动，余者由 receive_flow_complete 的 nextFlow 逐个推进
+        # 串行：首个启动，余者由 receive_flow_complete 的 next_flow 逐个推进
         first_child.on_flow_start()
         logger.info("[%s][d=%s] 创建子任务并启动首个（串行），等待完成后汇总", self.title, self.deepth)
         return True

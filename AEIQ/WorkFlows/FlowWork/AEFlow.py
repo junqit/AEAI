@@ -2,21 +2,21 @@
 AEFlow - Flow 基类。
 
 方法分区：
-  - set_delegate / nextFlow
-  - flow_send_llm_request / add_flow / on_flow_start
+  - set_delegate / add_flow / on_flow_start
 
 本类只管工作流流转（路由 / 转发 / 完成判定 / 子 flow 编排）。
 """
 import logging
 import uuid
 import weakref
-from typing import Dict, Optional, TYPE_CHECKING
+from typing import Optional, TYPE_CHECKING
 
 from .AEFlowInfo import AEFlowInfo
 from .AEFlowDelegate import AEFlowDelegateImpl
 from .AEFlowInterface import AEFlowInterfaceImpl
-from .AEFlowInput import AEFlowStatus, AEFlowInput
+from .AEFlowInput import AEFlowInput
 from .AEFlowOutput import AEFlowOutput
+from .AESubFlowManager import AESubFlowManager
 from Tools.Excutor.AERuntimeExcutor import AEFunctional
 from Tools.Excutor import AERuntimeExcutor
 
@@ -34,7 +34,8 @@ class AEFlow(AEFlowInfo, AEFlowDelegateImpl, AEFlowInterfaceImpl):
     def __init__(self, flowOutput: AEFlowOutput, ident: str = "", flowInput: Optional[AEFlowInput] = None):
         super().__init__(flowOutput=flowOutput, ident=ident, flowInput=flowInput)
         self.delegate: "Optional[AEFlowDelegate]" = None
-        self._flows: "Dict[str, AEFlowInterface]" = {}
+        # 子 flow 管理器：保存子 flow，负责添加
+        self.sub_flow_manager = AESubFlowManager()
         self.excutor = AERuntimeExcutor()
 
     # ==================== 接口实现 ====================
@@ -48,13 +49,6 @@ class AEFlow(AEFlowInfo, AEFlowDelegateImpl, AEFlowInterfaceImpl):
         funcident = uuid.uuid4().hex
         self.excutor.add_temporary(funcident, method, self)
         return funcident
-
-    # 返回首个 default 状态的子 flow，无则 None
-    def nextFlow(self) -> "Optional[AEFlowInterface]":
-        for flow in self._flows.values():
-            if flow.status == AEFlowStatus.default:
-                return flow
-        return None
 
     # ==================== 描述信息 hook（子类覆写提供更丰富描述）====================
 
@@ -71,7 +65,7 @@ class AEFlow(AEFlowInfo, AEFlowDelegateImpl, AEFlowInterfaceImpl):
             "question": "",
             "goal": self.input.get_goal() if self.input else "",
             "answer": "",
-            "children": [sub.flow_complete_info() for sub in self._flows.values()],
+            "children": [sub.flow_complete_info() for sub in self.sub_flow_manager.all_flows()],
         }
         # question 取 flow 的输入（父 flow 传入的问题/子任务内容）
         if self.input is not None and isinstance(self.input, AEFlowInput):

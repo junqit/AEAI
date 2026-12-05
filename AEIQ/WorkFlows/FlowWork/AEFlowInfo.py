@@ -5,14 +5,14 @@ AEFlowInfo - Flow 元信息基类，持有 ident / input / output / status。
 
 ident 可传入（默认空字符串，为空时内部生成 uuid），以便与 flowOutput.out_schema.ident 对齐；
 output（AEFlowOutput，本 flow 输出结构）创建时必传，规范结构为
-{"ident": <回程路由目标 ident>, "reply": <llm 占位>}：子 flow 填父 flow.ident（路由回父 flow），
+{"ident": <回程路由目标 ident>, "reply": <输出占位>}：子 flow 填父 flow.ident（路由回父 flow），
 根 flow 留空则内部回填为自身 ident。input（AEFlowInput）可在创建时传入（默认 None），未传时由 on_flow_start 设置。
 """
 import uuid
 from typing import Optional
 
 from .AEFlowInput import AEFlowInput, AEFlowStatus
-from .AEFlowOutput import AEFlowOutput, AE_LLM_OUT
+from .AEFlowOutput import AEFlowOutput, AE_OUT_DATA
 from Tools.Excutor.AERuntimeExcutor import AEFunctional
 
 
@@ -25,10 +25,10 @@ AE_TITLE = "title"
 # out_schema / 路由信封内 responsibility 字段名
 AE_RESPONSIBILITY = "responsibility"
 
-# llm_out 内默认 answer 字段名
+# 输出数据内默认 answer 字段名
 AE_CONTENT = "content"
 
-# llm_out 内「需要提问者确认的信息」字段名
+# 输出数据内「需要提问者确认的信息」字段名
 AE_CONFIRM = "confirm"
 
 # out_schema 内功能性调用唯一标识字段名（每次 generateFlowOutput 随机生成）
@@ -40,7 +40,7 @@ class AEFlowInfo:
 
     # Flow 元信息初始化。
     # flowOutput: 本 flow 输出结构（AEFlowOutput），创建时必传；其 out_schema 经
-    #   generateFlowOutput(complete) 作为 llm_out 交 LLM 填充，回程按其中的 ident 路由。
+    #   generateFlowOutput(complete) 作为输出数据交上层填充，回程按其中的 ident 路由。
     # ident: flow 标识；默认空字符串，为空时内部生成短 ident。外部可显式传入以便与
     #   flowOutput.out_schema.ident 对齐（如根 flow 需 complete 回程路由到自身）。
     #   子 flow 应显式填父 flow.ident 以便 complete 结果路由回父 flow。
@@ -66,19 +66,19 @@ class AEFlowInfo:
         # flow 标识（只读）
         return self._ident
 
-    # 返回本 flow 的 AEFlowOutput，schema 结构为 {ident, funcationkey, llm_out}。
-    # functional: 功能性方法名，直接用于注册临时处理方法；回包由 flow_receive_llm 按 AE_funcationkey 路由到对应方法。
-    # llm_out：complete 阶段为 self.output.out_schema（本 flow 输出结构）；其余阶段由调用方 set_llm_out 设置。
+    # 返回本 flow 的 AEFlowOutput，schema 结构为 {ident, funcationkey, out_data}。
+    # functional: 功能性方法名，直接用于注册临时处理方法；回包由 flow_receive_response 按 AE_funcationkey 路由到对应方法。
+    # out_data：complete 阶段为 self.output.out_schema（本 flow 输出结构）；其余阶段由调用方 set_out_data 设置。
     def generateFlowOutput(self, functional: AEFunctional) -> AEFlowOutput:
         if functional == AEFunctional.receive_summarize_result and self.output is not None:
-            llm_out = self.output.out_schema
+            out_data = self.output.out_schema
         else:
-            llm_out = {}
+            out_data = {}
 
         funcationkey = self.registerFunctional(functional)
 
         return AEFlowOutput(ident=self.ident, out_schema={
             AE_IDENT: self.ident,
             AE_funcationkey: funcationkey,
-            AE_LLM_OUT: llm_out,
+            AE_OUT_DATA: out_data,
         })

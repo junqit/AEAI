@@ -41,7 +41,7 @@ class AERoleAnswer(AERole):
         if role_brief:
             payload.add_system_message(role_brief)
         payload.add_user_message(f"{answer_target}\n请直接回答上述问题")
-        self.flow_send_llm_request(payload)
+        self.flow_send_request(payload)
         return True
 
     # 作答/汇总结果回包：最终结论，直接完成 flow

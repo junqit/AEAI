@@ -15,7 +15,7 @@ class AERoleBase(AERole):
     """角色 Flow hook 基类：提供角色上下文 hook（role_brief / flow_description / flow_complete_info 等）。
     不聚合具体阶段能力——各能力 mixin 由 AEOrchestrator 显式继承。"""
 
-    # ==================== 角色上下文 hook（供 summarize_to_llm 调用）====================
+    # ==================== 角色上下文 hook（供 on_sub_flows_complete 调用）====================
 
     # 覆写：在基类基础上前置 [role][title]，不存在项不输出
     def flow_description(self) -> str:

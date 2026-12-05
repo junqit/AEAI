@@ -4,7 +4,7 @@
 1. action_results：当前 flow 各 action 的结论（clarify/optimize/gather/verify/execute）。
 2. subflow_results：子 flow 的目标与结果（子 flow 完成时记录）。
 
-请求 LLM 时（flow_send_llm_request）添加的是 subflow_results（子 flow 目标与结果）作为背景。
+请求 LLM 时（flow_send_request）添加的是 subflow_results（子 flow 目标与结果）作为背景。
 """
 import time
 from dataclasses import dataclass, field

@@ -15,7 +15,7 @@ from typing import Optional
 from WorkFlows.FlowWork.AEFlowInfo import AE_IDENT, AE_CONTENT
 from WorkFlows.FlowWork.AEFlowDelegate import AEFlowCompletEvent
 from WorkFlows.FlowWork.AEFlowInput import AEFlowInput
-from WorkFlows.FlowWork.AEFlowOutput import AEFlowOutput, AE_LLM_OUT
+from WorkFlows.FlowWork.AEFlowOutput import AEFlowOutput, AE_OUT_DATA
 from Context.Context.AELLMPayload import AELLMPayload, llm_generate
 from Tools.Excutor.AERuntimeExcutor import AEFunctional
 from Roles.RoleBase.AERoleType import AEConentRole, AE_ROLE, AEAction
@@ -93,7 +93,7 @@ class AEOrchestrator(AERoleClarify, AERoleOptimize, AERoleGather, AERoleExecute,
 
     # action 固定功能描述（做什么，不针对问题）
     ACTION_DESCRIPTIONS = {
-        AEAction.clarify_role: "界定角色身份（title）、职责范围（responsibility）与角色指令（rolePrompt）",
+        AEAction.clarify_role: "界定角色身份（title）与职责范围（responsibility）",
         AEAction.optimize_goal: "将原始问题转化为清晰、可执行、可验证的目标与验收标准",
         AEAction.gather_context: "识别目标所需但尚未明确的外部信息，生成可独立完成的信息获取任务",
         AEAction.execute_script: "编写并运行 python / shell / ruby 脚本完成可程序化执行的工作（查询、计算、调用 API、处理数据、转换文件等），产出 stdout",
@@ -109,7 +109,7 @@ class AEOrchestrator(AERoleClarify, AERoleOptimize, AERoleGather, AERoleExecute,
         action_list = "\n".join(f"- {a.value}：{self.ACTION_DESCRIPTIONS[a]}" for a in AEAction)
         flow_out = self.generateFlowOutput(AEOrchestratorFunction.receive_action_catalog)
         catalog = {a.value: llm_generate(f"{a.value} 针对当前目标的规则与范围") for a in AEAction}
-        flow_out.set_llm_out(catalog)
+        flow_out.set_out_data(catalog)
         payload = AELLMPayload(out_schema=flow_out.out_schema, deepth=self.deepth, temperature=0.3)
         payload.add_system_message(
             "根据目标，为每个动作生成针对性的规则与范围描述，包含：\n"
@@ -122,7 +122,7 @@ class AEOrchestrator(AERoleClarify, AERoleOptimize, AERoleGather, AERoleExecute,
         )
         payload.add_user_message(f"目标：{target}")
         logger.info("[%s][d=%s] 生成 action catalog", self.title, self.deepth)
-        self.flow_send_llm_request(payload)
+        self.flow_send_request(payload)
 
     def receive_action_catalog(self, data: dict) -> bool:
         """LLM 回包：初始化 action catalog，确认收到的个数；不完整则重新生成。"""
@@ -151,7 +151,7 @@ class AEOrchestrator(AERoleClarify, AERoleOptimize, AERoleGather, AERoleExecute,
         decision_temp = min(0.3 + self.decision_round * 0.2, 0.9)
         flow_out = self.generateFlowOutput(AEOrchestratorFunction.receive_orchestrate)
         available_action_names = " / ".join(a.value for a in AEAction)
-        flow_out.set_llm_out({
+        flow_out.set_out_data({
             "action": llm_generate(f"动作名：{available_action_names}"),
             "reason": llm_generate("选择该动作的原因"),
         })
@@ -160,7 +160,7 @@ class AEOrchestrator(AERoleClarify, AERoleOptimize, AERoleGather, AERoleExecute,
         logger.info("[%s][d=%s] 编排决策第 %d 轮（temperature=%.1f）",
                     self.title, self.deepth, self.decision_round + 1, decision_temp)
         self.decision_round += 1
-        self.flow_send_llm_request(payload)
+        self.flow_send_request(payload)
 
     def receive_orchestrate(self, data: dict) -> bool:
         """LLM 决策回包：执行选定的动作。"""
@@ -223,7 +223,7 @@ class AEOrchestrator(AERoleClarify, AERoleOptimize, AERoleGather, AERoleExecute,
 
     # ==================== LLM 请求：加子 flow 结论作为上下文 ====================
 
-    def flow_send_llm_request(self, payload: "AELLMPayload") -> None:
+    def flow_send_request(self, payload: "AELLMPayload") -> None:
         """发送 LLM 请求前加子 flow 结论与历次 LLM 交互作为上下文；super 层层调用。"""
         context = self.flow_context.get_subflow_context()
         if context:
@@ -234,14 +234,14 @@ class AEOrchestrator(AERoleClarify, AERoleOptimize, AERoleGather, AERoleExecute,
         user_content = payload._user[-1] if payload._user else ""
         if user_content:
             self.flow_context.record_llm_request(user_content)
-        super().flow_send_llm_request(payload)
+        super().flow_send_request(payload)
 
-    # 覆写 flow_receive_llm：记录 LLM 回复后交 super 路由
-    def flow_receive_llm(self, out_schema: "Optional[dict]") -> None:
-        inner = out_schema.get(AE_LLM_OUT) if isinstance(out_schema, dict) else None
+    # 覆写 flow_receive_response：记录 LLM 回复后交 super 路由
+    def flow_receive_response(self, out_schema: "Optional[dict]") -> None:
+        inner = out_schema.get(AE_OUT_DATA) if isinstance(out_schema, dict) else None
         if inner is not None:
             self.flow_context.record_llm_response(str(inner))
-        super().flow_receive_llm(out_schema)
+        super().flow_receive_response(out_schema)
 
     # ==================== 子 flow 创建（gather_context / decompose 统一调用） ====================
 
@@ -260,13 +260,13 @@ class AEOrchestrator(AERoleClarify, AERoleOptimize, AERoleGather, AERoleExecute,
     def receive_flow_complete(self, flowOutput) -> bool:
         """子 flow 完成回调：通过 flowOutput.ident 直接获取对应子 flow，记录 subflow_result；其余交 super。"""
         ident = flowOutput.ident if flowOutput is not None else ""
-        sub = self._flows.get(ident) if ident else None
+        sub = self.sub_flow_manager.get_flow(ident)
         if sub is not None:
             self.flow_context.record_subflow_result(sub)
         return super().receive_flow_complete(flowOutput)
 
-    # 全完成时回 _orchestrate 走收敛链（替代基类 summarize_to_llm 直接 flow_complete）
-    def summarize_to_llm(self) -> None:
+    # 全完成时回 _orchestrate 走收敛链（替代基类 on_sub_flows_complete 直接 flow_complete）
+    def on_sub_flows_complete(self) -> None:
         self._orchestrate()
 
     # ==================== 能力回包 → _orchestrate 由 LLM 确认下一步 ====================

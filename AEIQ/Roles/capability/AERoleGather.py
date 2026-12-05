@@ -29,7 +29,7 @@ class AERoleGather(AERole):
     # 以决策原因为依据，请求 LLM 生成获取必要背景信息的单一目标（无需则留空）
     def requestContextNeeded(self, action_result: ActionResult) -> None:
         flow_out = self.generateFlowOutput(AERoleGatherFunction.receiveContextNeeded)
-        flow_out.set_llm_out({
+        flow_out.set_out_data({
             "target": llm_generate("获取必要背景信息的单一明确目标（prompt）；无需则留空"),
         })
         payload = AELLMPayload(out_schema=flow_out.out_schema, deepth=self.deepth, temperature=0.3)
@@ -54,7 +54,7 @@ class AERoleGather(AERole):
             "【总目标】\n" + (self.input.get_target() if self.input is not None else "") + "\n\n"
             "【决策原因】\n" + action_result.reason
         )
-        self.flow_send_llm_request(payload)
+        self.flow_send_request(payload)
 
     # 接收背景确认；target 有值则派发子 flow，无值直接推进
     def receiveContextNeeded(self, data: dict) -> bool:

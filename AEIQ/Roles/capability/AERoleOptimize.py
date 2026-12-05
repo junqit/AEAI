@@ -2,7 +2,7 @@
 AERoleOptimize - 目标生成能力 mixin。
 
 提供目标生成的两步 LLM 请求方法：
-  requestOptimizeInput → receivePromptTemplate：以 role_brief 作系统提示，生成角色 prompt 模板并存入 rolePrompt；
+  requestOptimizeInput → receivePromptTemplate：以 role_brief 作系统提示，生成角色 prompt 模板；
   _requestGoalFormation → receiveOptimizeInput：综合工作名称/能力范围/prompt 模板，把问题做成
   可完成的目标（必须能准确、完整回答输出），存入 self.input.goal（不完成 flow）。
 """
@@ -21,7 +21,7 @@ logger = logging.getLogger(__name__)
 class AERoleOptimizeFunction(AEFunctional):
     """任务生成回包功能性方法名。"""
     receiveOptimizeInput = "receiveOptimizeInput"      # 接收生成的目标，存入 input.goal
-    receivePromptTemplate = "receivePromptTemplate"    # 接收角色 prompt 模板，存 rolePrompt 并触发目标生成
+    receivePromptTemplate = "receivePromptTemplate"    # 接收角色 prompt 模板并触发目标生成
 
 
 class AERoleOptimize(AERole):
@@ -31,7 +31,7 @@ class AERoleOptimize(AERole):
     # 第一步：基于工作名称与工作能力生成通用角色 prompt（不含问题）
     def requestOptimizeInput(self, action_result: ActionResult) -> None:
         flow_out = self.generateFlowOutput(AERoleOptimizeFunction.receivePromptTemplate)
-        flow_out.set_llm_out({AE_CONTENT: llm_generate("角色 prompt 模板")})
+        flow_out.set_out_data({AE_CONTENT: llm_generate("角色 prompt 模板")})
         payload = AELLMPayload(out_schema=flow_out.out_schema, deepth=self.deepth, temperature=0.3)
         role_brief = self.role_brief()
         if len(role_brief) > 0:
@@ -44,19 +44,18 @@ class AERoleOptimize(AERole):
             "- 模板应体现角色能力范围内的上下文、约束与处理方向；\n"
             "- 保持通用性，可适配各类问题。"
         )
-        self.flow_send_llm_request(payload)
+        self.flow_send_request(payload)
 
-    # 接收角色 prompt 模板，存入 rolePrompt 后触发目标生成（不存 goal，故不推进执行器）
+    # 接收角色 prompt 模板，以其触发目标生成（不存 goal，故不推进执行器）
     def receivePromptTemplate(self, data: dict) -> bool:
         template = data.get(AE_CONTENT) if isinstance(data, dict) else None
         if template is None and isinstance(data, str):
             template = data
-        self.rolePrompt = template or ""
-        self._requestGoalFormation()
+        self._requestGoalFormation(template or "")
         return True
 
     # 第二步：综合 工作名称/能力范围/prompt 模板 把问题做成可完成的目标（必须能准确、完整回答输出）
-    def _requestGoalFormation(self) -> None:
+    def _requestGoalFormation(self, role_prompt: str) -> None:
         user_question = self.input.get_content() if self.input is not None else ""
         if not user_question:
             logger.warning("[%s][d=%s] 无问题，跳过目标生成", self.title, self.deepth)
@@ -65,7 +64,7 @@ class AERoleOptimize(AERole):
             return
         # SYSTEM 放角色身份（title+responsibility，不含铁律以避与"不回答"冲突）；prompt 模板作 USER 内数据
         flow_out = self.generateFlowOutput(AERoleOptimizeFunction.receiveOptimizeInput)
-        flow_out.set_llm_out({AE_CONTENT: llm_generate("可完成的目标")})
+        flow_out.set_out_data({AE_CONTENT: llm_generate("可完成的目标")})
         payload = AELLMPayload(out_schema=flow_out.out_schema, deepth=self.deepth, temperature=0.3)
         system_parts = []
         if self.title:
@@ -81,11 +80,11 @@ class AERoleOptimize(AERole):
             "- 依据角色身份、能力范围与角色指令形成目标，目标须可完成、可执行；\n"
             "- 仅输出目标本身，不回答问题、不解释。",
         ]
-        if len(self.rolePrompt) > 0:
-            user_parts.append("【角色指令】\n" + self.rolePrompt)
+        if len(role_prompt) > 0:
+            user_parts.append("【角色指令】\n" + role_prompt)
         user_parts.append("【问题】\n" + user_question)
         payload.add_user_message("\n\n".join(user_parts))
-        self.flow_send_llm_request(payload)
+        self.flow_send_request(payload)
 
     # 接收生成的目标，存入 input.goal；goal 非空返回 True，否则 False
     def receiveOptimizeInput(self, data: dict) -> bool:
