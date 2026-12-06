@@ -195,13 +195,12 @@ class AEOrchestrator(AERoleClarify, AERoleOptimize, AERoleGather, AERoleExecute,
     # ==================== 决策消息构建 ====================
 
     def _build_decision_messages(self, payload: "AELLMPayload") -> None:
-        """构建 LLM 决策消息到 payload：可用动作 + 当前目标 + 指令。"""
-        available_action_names = " / ".join(a.value for a in AEAction)
-        # USER: 当前目标 + 可用动作 + 指令
+        """构建 LLM 决策消息到 payload：可用动作（含描述）+ 当前目标 + 指令。"""
+        action_list = "\n".join(f"- {a.value}：{self.ACTION_DESCRIPTIONS[a]}" for a in AEAction)
         target = self.input.get_target() if self.input is not None else ""
         payload.add_user_message(
             f"当前目标：{target}\n\n"
-            f"可用动作：{available_action_names}\n"
+            f"可用动作（只能从以下选择，不得自创）：\n{action_list}\n\n"
             "依据当前上下文，选择能达成该目标的下一步动作。"
         )
 

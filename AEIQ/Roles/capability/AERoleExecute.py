@@ -56,17 +56,6 @@ class AEScriptAttempt:
     score: Optional[int] = None
     reason: str = ""
 
-    # 拼装本 attempt 供 LLM 决策参考的消息块（含脚本/执行结果/验证评分）
-    def to_history_message(self, index: int) -> str:
-        lines = [f"—— 第 {index + 1} 次 ——", f"脚本内容:\n{self.script}"]
-        if self.error:
-            lines.append(f"执行结果: 执行失败 → {self.error}")
-        else:
-            lines.append(f"程序输出:\n{self.stdout}")
-        if self.score is not None:
-            lines.append(f"评分: {self.score}/100；不达标理由: {self.reason}")
-        return "\n".join(lines)
-
     # 解析 LLM 验证回包（score + reason）并回填到本 attempt
     def apply_verify_result(self, data: dict) -> None:
         if not isinstance(data, dict):
@@ -147,20 +136,8 @@ class AERoleExecute(AERole):
         logger.info("[%s][d=%s] 请求 LLM 决策脚本执行下一步", self.title, self.deepth)
         self.flow_send_request(payload)
 
-    # 构建决策消息：角色身份 + 脚本执行上下文（目标/类型/历次）+ 子动作清单 + 指令。
+    # 构建决策消息：子动作清单 + 指令（上下文由 llm_history 携带）。
     def _build_script_decision_messages(self, payload) -> None:
-        # SYSTEM: 角色身份
-        # SYSTEM: 脚本执行上下文（目标 + 已选类型 + 历次执行记录）
-        target = self.input.get_target() if self.input is not None else ""
-        context_parts = [f"目标：{target}"]
-        context_parts.append(f"脚本类型：{self.type or '未选定'}")
-        if self.env_info:
-            context_parts.append(f"环境信息：\n{self.env_info}")
-        if self.attempts:
-            history = "\n".join(att.to_history_message(i) for i, att in enumerate(self.attempts))
-            context_parts.append(f"历次执行记录：\n{history}")
-        payload.add_system_message("\n".join(context_parts))
-        # USER: 子动作清单 + 指令
         available = {s: d for s, d in self.STEP_DESCRIPTIONS.items()
                      if not (s == AEScriptStep.detect_env and self.env_detected)}
         step_list = "\n".join(f"- {s.value}：{desc}" for s, desc in available.items())
@@ -237,7 +214,6 @@ class AERoleExecute(AERole):
             "reason": llm_generate("简短理由"),
         })
         payload = AELLMPayload(out_schema=out_schema, deepth=self.deepth, temperature=0.3)
-        payload.add_system_message(f"目标：{target}")
         payload.add_user_message(
             "请根据目标与环境，选择最匹配的脚本类型，输出 JSON，含：\n"
             "  - type：在 python / shell / ruby 中选择匹配的一种\n"
@@ -246,18 +222,12 @@ class AERoleExecute(AERole):
         logger.info("[%s][d=%s] 请求 LLM 选脚本类型", self.title, self.deepth)
         self.flow_send_request(payload)
 
-    # 生成：请求 LLM 生成或修正脚本（有历次记录则据此修正）。
+    # 生成：请求 LLM 生成或修正脚本。
     def _request_generate(self) -> None:
         from Context.Context.AELLMPayload import AELLMPayload, llm_generate
-        target = self.input.get_target() if self.input is not None else ""
-        system_content = f"目标：{target}\n脚本类型：{self.type}"
-        if self.attempts:
-            history = "\n".join(att.to_history_message(i) for i, att in enumerate(self.attempts))
-            system_content += f"\n历次执行记录（脚本/结果/验证）：\n{history}"
         out_schema = self.generateFlowOutput(AERoleExecuteFunction.receive_generate, {"script": llm_generate("可执行的脚本文本")})
         gen_temp = min(0.2 + len(self.attempts) * 0.2, 0.8)
         payload = AELLMPayload(out_schema=out_schema, deepth=self.deepth, temperature=gen_temp)
-        payload.add_system_message(system_content)
         payload.add_user_message(
             f"请用 {self.type} 编写一个可独立执行的脚本，使其执行后在 stdout 产出目标结果。"
             "严格输出 JSON，含：\n  - script：纯代码\n\n"
@@ -283,9 +253,7 @@ class AERoleExecute(AERole):
             "reason": llm_generate("不达标原因；达标留空"),
         })
         payload = AELLMPayload(out_schema=out_schema, deepth=self.deepth, temperature=0.3)
-        payload.add_system_message(
-            f"目标：{self.input.get_target() or ''}\n程序输出：\n{stdout}"
-        )
+        payload.add_system_message(f"程序输出：\n{stdout}")
         payload.add_user_message(
             "请根据目标，评判程序输出是否达成目标，输出 JSON，含：\n"
             "  - score：0 到 100 的整数分值（100 为完全符合）\n"
