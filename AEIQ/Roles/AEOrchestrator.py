@@ -19,7 +19,7 @@ from WorkFlows.FlowWork.AEFlowOutput import AEFlowOutput, AE_OUT_DATA
 from Context.Context.AELLMPayload import AELLMPayload, llm_generate
 from Tools.Excutor.AERuntimeExcutor import AEFunctional
 from Roles.RoleBase.AERoleType import AEConentRole, AE_ROLE, AEAction
-from Roles.RoleBase.AEFlowContext import ActionResult
+from WorkFlows.FlowWork.AEFlowContext import ActionResult
 from Roles.capability.AERoleClarify import AERoleClarify
 from Roles.capability.AERoleOptimize import AERoleOptimize
 from Roles.capability.AERoleGather import AERoleGather
@@ -51,6 +51,8 @@ class AEOrchestrator(AERoleClarify, AERoleOptimize, AERoleGather, AERoleExecute,
 
     # 已发起的决策轮数（每个 action 后 LLM 决定下一步的计数；温度递增与防循环用）
     decision_round: int = 0
+    # action 规则与范围描述（由 LLM 在启动时生成，供决策时拼装动作清单）
+    _action_catalog: Dict[str, str] = {}
 
     def on_flow_start(self, flowInput: Optional[AEFlowInput] = None) -> bool:
         if not super().on_flow_start(flowInput):
@@ -61,6 +63,7 @@ class AEOrchestrator(AERoleClarify, AERoleOptimize, AERoleGather, AERoleExecute,
                 AEFlowCompletEvent.error,
             )
             return False
+        self._action_catalog = {}
         if self.born_action:
             self._execute_born_action()
         else:
@@ -131,8 +134,8 @@ class AEOrchestrator(AERoleClarify, AERoleOptimize, AERoleGather, AERoleExecute,
         for action in AEAction:
             desc = str(data.get(action.value, "") or "").strip()
             if desc:
-                self.flow_context.set_action(action.value, desc)
-        received = self.flow_context.get_action_count()
+                self._action_catalog[action.value] = desc
+        received = len(self._action_catalog)
         expected = len(AEAction)
         if received < expected:
             logger.warning("[%s][d=%s] action catalog 不完整：收到 %d/%d，重新生成",
@@ -205,7 +208,7 @@ class AEOrchestrator(AERoleClarify, AERoleOptimize, AERoleGather, AERoleExecute,
         if system_parts:
             payload.add_system_message("".join(system_parts))
         # SYSTEM: 可用动作清单
-        payload.add_system_message(self._action_catalog())
+        payload.add_system_message(self._action_catalog_text())
         # USER: 当前目标
         target = self.input.get_target() if self.input is not None else ""
         payload.add_user_message(
@@ -213,11 +216,11 @@ class AEOrchestrator(AERoleClarify, AERoleOptimize, AERoleGather, AERoleExecute,
             "依据当前上下文，选择能达成该目标的下一步动作。"
         )
 
-    def _action_catalog(self) -> str:
-        """动作清单（action catalog 由 LLM 在 on_flow_start 时生成，存 flow_context）。"""
+    def _action_catalog_text(self) -> str:
+        """动作清单（action catalog 由 LLM 在 on_flow_start 时生成）。"""
         lines = []
         for action in AEAction:
-            desc = self.flow_context.get_action_description(action.value)
+            desc = self._action_catalog.get(action.value, "")
             lines.append(f"- {action.value}：{desc}")
         return "\n".join(lines)
 
@@ -236,12 +239,12 @@ class AEOrchestrator(AERoleClarify, AERoleOptimize, AERoleGather, AERoleExecute,
             self.flow_context.record_llm_request(user_content)
         super().flow_send_request(payload)
 
-    # 覆写 flow_receive_response：记录 LLM 回复后交 super 路由
-    def flow_receive_response(self, out_schema: "Optional[dict]") -> None:
+    # 覆写 _flow_receive_response：记录 LLM 回复后交 super 路由
+    def _flow_receive_response(self, out_schema: "Optional[dict]") -> None:
         inner = out_schema.get(AE_OUT_DATA) if isinstance(out_schema, dict) else None
         if inner is not None:
             self.flow_context.record_llm_response(str(inner))
-        super().flow_receive_response(out_schema)
+        super()._flow_receive_response(out_schema)
 
     # ==================== 子 flow 创建（gather_context / decompose 统一调用） ====================
 

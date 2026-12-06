@@ -13,7 +13,7 @@ from WorkFlows.FlowWork.AEFlowInfo import AE_CONTENT, AE_IDENT
 from WorkFlows.FlowWork.AEFlowDelegate import AEFlowCompletEvent
 from Tools.Excutor.AERuntimeExcutor import AEFunctional
 from Roles.RoleBase.AERole import AERole
-from Roles.RoleBase.AEFlowContext import ActionResult
+from WorkFlows.FlowWork.AEFlowContext import ActionResult
 
 logger = logging.getLogger(__name__)
 

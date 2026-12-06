@@ -13,7 +13,7 @@ from Context.Context.AELLMPayload import AELLMPayload, llm_generate
 from Tools.Excutor.AERuntimeExcutor import AEFunctional
 from Roles.RoleBase.AERoleType import AEConentRole, AE_ROLE
 from Roles.RoleBase.AERole import AERole
-from Roles.RoleBase.AEFlowContext import ActionResult
+from WorkFlows.FlowWork.AEFlowContext import ActionResult
 
 logger = logging.getLogger(__name__)
 

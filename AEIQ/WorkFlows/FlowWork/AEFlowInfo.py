@@ -67,7 +67,7 @@ class AEFlowInfo:
         return self._ident
 
     # 返回本 flow 的 AEFlowOutput，schema 结构为 {ident, funcationkey, out_data}。
-    # functional: 功能性方法名，直接用于注册临时处理方法；回包由 flow_receive_response 按 AE_funcationkey 路由到对应方法。
+    # functional: 功能性方法名，直接用于注册临时处理方法；回包由 _flow_receive_response 按 AE_funcationkey 路由到对应方法。
     # out_data：complete 阶段为 self.output.out_schema（本 flow 输出结构）；其余阶段由调用方 set_out_data 设置。
     def generateFlowOutput(self, functional: AEFunctional) -> AEFlowOutput:
         if functional == AEFunctional.receive_summarize_result and self.output is not None:

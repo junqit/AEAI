@@ -1,14 +1,14 @@
 """AEFlowContext - 步骤结论上下文。
 
 记录两部分：
-1. action_results：当前 flow 各 action 的结论（clarify/optimize/gather/verify/execute）。
-2. subflow_results：子 flow 的目标与结果（子 flow 完成时记录）。
+1. subflow_results：子 flow 的目标与结果（子 flow 完成时记录）。
+2. llm_history：历次 LLM 交互（USER 问题 + LLM 回复）。
 
 请求 LLM 时（flow_send_request）添加的是 subflow_results（子 flow 目标与结果）作为背景。
 """
 import time
 from dataclasses import dataclass, field
-from typing import Dict, List
+from typing import List
 
 
 @dataclass
@@ -63,7 +63,6 @@ class AEFlowContext:
     """步骤结论上下文：记录 action 决策结论与 subflow 目标/结果（私有字段，经方法访问）。"""
 
     _subflow_results: List[AEStepResult] = field(default_factory=list)
-    _action_catalog: Dict[str, str] = field(default_factory=dict)
     _llm_history: List[AELLMExchange] = field(default_factory=list)
 
     # ==================== 状态查询 ====================
@@ -76,19 +75,7 @@ class AEFlowContext:
         """返回子 flow 的结果列表（仅 result，不含目标）。"""
         return [s.result for s in self._subflow_results if s.result]
 
-    def get_action_description(self, action: str) -> str:
-        """获取单个 action 的规则与范围描述。"""
-        return self._action_catalog.get(action, "")
-
-    def get_action_count(self) -> int:
-        """获取已收到的 action 个数。"""
-        return len(self._action_catalog)
-
     # ==================== 写入方法 ====================
-
-    def set_action(self, action: str, description: str) -> None:
-        """添加/更新单个 action 的规则与范围描述。"""
-        self._action_catalog[action] = description
 
     def record_subflow_result(self, flow) -> None:
         """记录一个子 flow 的目标与结果（接收 flow，按 target 去重）。"""

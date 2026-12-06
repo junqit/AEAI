@@ -38,8 +38,8 @@ class AEFlowCompletEvent(str, Enum):
 class AEFlowDelegate(Protocol):
     """Flow 委托协议：Flow 内部信息向外流转的出口"""
 
-    # 添加子 flow
-    def add_flow(self, flow: 'AEFlowInterface') -> None:
+    # 添加子 flow；返回是否成功
+    def add_flow(self, flow: 'AEFlowInterface') -> bool:
         ...
 
     # 发送请求载荷（无返回值）
@@ -97,16 +97,16 @@ class AEFlowDelegateImpl(AEFlowDelegate):
         # 未获取到：不处理
         return False
 
-    # 添加子 flow：delegate 设为本 flow，层级与保存交 AESubFlowManager 处理
-    def add_flow(self, sub_flow) -> None:
+    # 添加子 flow：delegate 设为本 flow，层级与保存交 AESubFlowManager 处理；返回是否成功
+    def add_flow(self, sub_flow) -> bool:
         sub_flow.set_delegate(self)
-
+        result = self.sub_flow_manager.add_flow(sub_flow, self.deepth + 1)
         logger.info(
             "%s add_flow %s",
             self.flow_description(),
             sub_flow.flow_description(),
         )
-        self.sub_flow_manager.add_flow(sub_flow, self.deepth + 1)
+        return result
 
     # ==================== 协议方法实现（AEFlowDelegate）====================
 

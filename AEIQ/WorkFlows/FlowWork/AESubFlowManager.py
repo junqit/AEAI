@@ -23,10 +23,11 @@ class AESubFlowManager:
     def __init__(self):
         self._flows: Dict[str, "AEFlowInterface"] = {}
 
-    # 添加子 flow：设 deepth、按 ident 存入
-    def add_flow(self, sub_flow: "AEFlowInterface", deepth: int) -> None:
+    # 添加子 flow：设 deepth、按 ident 存入；返回是否成功
+    def add_flow(self, sub_flow: "AEFlowInterface", deepth: int) -> bool:
         sub_flow.deepth = deepth
         self._flows[sub_flow.ident] = sub_flow
+        return True
 
     # ==================== 子 flow 查询 ====================
 

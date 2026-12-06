@@ -7,7 +7,7 @@ from typing import Optional
 
 from WorkFlows.FlowWork.AEFlow import AEFlow
 from Roles.RoleBase.AERoleType import AERoleParamInfo, AEAction
-from Roles.RoleBase.AEFlowContext import AEFlowContext
+from WorkFlows.FlowWork.AEFlowContext import AEFlowContext
 
 logger = logging.getLogger(__name__)
 

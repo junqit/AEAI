@@ -1,6 +1,8 @@
 import uuid
 import hashlib
+import json
 import logging
+from pathlib import Path
 from concurrent.futures import ThreadPoolExecutor
 from typing import Dict, Optional, TYPE_CHECKING
 
@@ -32,6 +34,17 @@ class AEBaseContext:
         self._executor = ThreadPoolExecutor(max_workers=4, thread_name_prefix="chat-flow")
 
     # ==================== 私有方法 ====================
+
+    # chat 清理时把 flow 树存为 JSON
+    @staticmethod
+    def _save_chat_tree(chat) -> None:
+        tree = chat.flow_complete_info()
+        out_dir = Path(__file__).parent.parent.parent / "ChatTrees"
+        out_dir.mkdir(parents=True, exist_ok=True)
+        out_path = out_dir / f"{chat.ident}.json"
+        with open(out_path, "w", encoding="utf-8") as f:
+            json.dump(tree, f, ensure_ascii=False, indent=2)
+        logger.info("[Context] chat flow 树已存储: %s", out_path)
 
     @staticmethod
     def _generate_ident(context_type: AEContextType, space: str = "") -> str:
@@ -81,6 +94,8 @@ class AEBaseContext:
         if chat is None:
             logger.warning("[Context] complete 但 _chat_map 未找到 chat(ident=%s)", flowOutput.ident)
             return False
+        # chat 清理前，把 flow 树存档
+        self._save_chat_tree(chat)
         self._chat_map.pop(flowOutput.ident, None)
         reply = flowOutput.outResult or ""
         logger.info("[Context] chat 完成: %s", reply[:100])
@@ -93,9 +108,9 @@ class AEBaseContext:
         self.send_response(rsp)
         return True
 
-    # 添加子 flow
-    def add_flow(self, flow) -> None:
-        pass
+    # 添加子 flow（Context 不管理子 flow，返回 False）
+    def add_flow(self, flow) -> bool:
+        return False
 
     # 转发 LLM 请求，用 context.ident 包装 out_schema
     def flow_send_request(self, payload: "AELLMPayload") -> None:
