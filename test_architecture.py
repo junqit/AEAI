@@ -21,7 +21,7 @@ def test_layer_architecture():
 
     # 1. 导入模块（不需要 pydantic）
     print("\n1. 导入网络层...")
-    from AEIQ.Network.Socket.socket_server import SocketServer, get_socket_server
+    from AEIQ.Network.Socket.socket_server import get_socket_server
     print("   ✅ SocketServer 导入成功")
 
     print("\n2. 创建网络层实例...")

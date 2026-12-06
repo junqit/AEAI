@@ -5,7 +5,6 @@ Gemini 本地模型类
 """
 from typing import Optional, List, Dict, Any, Callable
 import logging
-import re
 from mlx_lm import load, generate
 from mlx_lm.sample_utils import make_sampler
 

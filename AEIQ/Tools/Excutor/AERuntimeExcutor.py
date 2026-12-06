@@ -57,15 +57,12 @@ class AERuntimeExcutor:
     def add_temporary(self, funcident: str, method: str, target) -> None:
         self._temporary[funcident] = _Entry(self.method_call(method), target)
 
-    # 移除默认注册
     def remove_default(self, funcident: str) -> None:
         self._default.pop(funcident, None)
 
-    # 移除临时注册（未执行也会清除）
     def remove_temporary(self, funcident: str) -> None:
         self._temporary.pop(funcident, None)
 
-    # 清空全部临时注册
     def clear_temporary(self) -> None:
         self._temporary.clear()
 

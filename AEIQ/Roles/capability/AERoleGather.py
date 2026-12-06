@@ -8,10 +8,8 @@
 """
 import logging
 
-from WorkFlows.FlowWork.AEFlowInfo import AE_CONTENT
 from Context.Context.AELLMPayload import AELLMPayload, llm_generate
 from Tools.Excutor.AERuntimeExcutor import AEFunctional
-from Roles.RoleBase.AERoleType import AEConentRole, AE_ROLE
 from Roles.RoleBase.AERole import AERole
 from WorkFlows.FlowWork.AEFlowContext import ActionResult
 
@@ -28,19 +26,10 @@ class AERoleGather(AERole):
 
     # 以决策原因为依据，请求 LLM 生成获取必要背景信息的单一目标（无需则留空）
     def requestContextNeeded(self, action_result: ActionResult) -> None:
-        flow_out = self.generateFlowOutput(AERoleGatherFunction.receiveContextNeeded)
-        flow_out.set_out_data({
+        out_schema = self.generateFlowOutput(AERoleGatherFunction.receiveContextNeeded, {
             "target": llm_generate("获取必要背景信息的单一明确目标（prompt）；无需则留空"),
         })
-        payload = AELLMPayload(out_schema=flow_out.out_schema, deepth=self.deepth, temperature=0.3)
-        # SYSTEM 放角色身份（title+responsibility，不含铁律）
-        system_parts = []
-        if self.title:
-            system_parts.append(f"身份：{self.title}")
-        if self.responsibility:
-            system_parts.append(f"能力范围：{self.responsibility}")
-        if system_parts:
-            payload.add_system_message("".join(system_parts))
+        payload = AELLMPayload(out_schema=out_schema, deepth=self.deepth, temperature=0.3)
         payload.add_user_message(
             "根据【决策原因】，生成一个系统可自行完成的单一目标以获取必要背景信息。\n"
             "要求：\n"

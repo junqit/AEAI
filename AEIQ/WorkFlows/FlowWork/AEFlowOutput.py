@@ -3,7 +3,6 @@ AEFlowOutput - Flow 输出数据。
 
 持有 ident（必传，complete 回程路由用）与 out_schema（输出数据 map，不含 ident）。
 """
-from typing import Any
 
 # out_schema 内输出数据嵌套层的字段名
 AE_OUT_DATA = "out_data"
@@ -16,11 +15,3 @@ class AEFlowOutput:
         self.ident: str = ident
         self.out_schema: dict = out_schema or {}
         self.outResult: str = outResult
-
-    # 向 out_schema 首层添加参数
-    def add_param(self, key: str, value: Any) -> None:
-        self.out_schema[key] = value
-
-    # 替换 out_schema 内的输出数据字段
-    def set_out_data(self, out_data: dict) -> None:
-        self.out_schema[AE_OUT_DATA] = out_data

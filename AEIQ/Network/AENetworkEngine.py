@@ -198,13 +198,6 @@ class AENetworkEngine:
         self._enqueue_package(AEDataType.DATA, request.to_bytes())
         return await future
 
-    def send_nowait(self, request: AENetReq) -> None:
-        """发送请求不等待（fire-and-forget）。requestId 缺省时自动生成。"""
-        if self.state != AESocketState.CONNECTED:
-            raise AESocketError(AESocketError.NOT_CONNECTED, "未连接，发送失败")
-        self._ensure_request_id(request)
-        self._enqueue_package(AEDataType.DATA, request.to_bytes())
-
     def _ensure_request_id(self, request: AENetReq) -> None:
         if request.req is None:
             request.req = AENetReqInfo()

@@ -42,7 +42,6 @@ class AESocketServer:
         )
 
 
-    @property
     def socket_manager(self) -> AESocketManager:
         return self._socket_manager
 

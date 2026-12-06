@@ -5,10 +5,7 @@ content / ident 必传（构造后只读）；goal 经 set/get 方法维护；st
 内部参数（_parameter / _state / _ident / _goal）外部不可直接修改，统一经 get/set 方法访问。
 """
 from enum import Enum
-from typing import Dict, Any, Optional, TYPE_CHECKING
-
-if TYPE_CHECKING:
-    from Roles.RoleBase.AERoleType import AEFlowRole
+from typing import Dict, Any
 
 
 class AEFlowStatus(Enum):
@@ -30,14 +27,13 @@ class AEFlowInput:
     内部参数（_parameter / _state / _ident / _goal）外部不可直接修改，统一经 get/set 方法访问。
     """
 
-    def __init__(self, content: str, ident: str, role: Optional["AEFlowRole"] = None):
+    def __init__(self, content: str, ident: str):
         self._parameter: Dict[str, Any] = {}
         if content:
             self._parameter[AE_CONTENT] = content
-        self._state: AEFlowStatus = AEFlowStatus.start
         self._ident: str = ident
         self._goal: str = ""
-        self._role: Optional["AEFlowRole"] = role
+        self._target_reason: str = ""
 
     # 返回 content，无则空串
     def get_content(self) -> str:
@@ -60,18 +56,10 @@ class AEFlowInput:
     def set_goal(self, goal: str) -> None:
         self._goal = goal
 
-    # 返回生命周期状态
-    def get_state(self) -> AEFlowStatus:
-        return self._state
+    # 返回目标原因
+    def get_target_reason(self) -> str:
+        return self._target_reason
 
-    # 设置生命周期状态
-    def set_state(self, state: AEFlowStatus) -> None:
-        self._state = state
-
-    # 返回创建时指定的角色
-    def get_role(self) -> Optional["AEFlowRole"]:
-        return self._role
-
-    # 设置角色
-    def set_role(self, role) -> None:
-        self._role = role
+    # 设置目标原因
+    def set_target_reason(self, reason: str) -> None:
+        self._target_reason = reason

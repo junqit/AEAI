@@ -19,7 +19,7 @@ sys.path.insert(0, str(Path(__file__).parent))
 # 添加父目录(Service/)到路径，使共享包 common 可被导入
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from fastapi import FastAPI, Request, HTTPException, status
+from fastapi import FastAPI, Request, status
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 import uvicorn
@@ -28,7 +28,6 @@ from contextlib import asynccontextmanager
 from config import config
 from AELlmManager import get_ae_llm_manager, cleanup_ae_llm_manager
 from routes import register_routes
-from auth import verify_api_key
 
 # 生命周期管理
 @asynccontextmanager

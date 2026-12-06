@@ -43,10 +43,6 @@ class AEDirectoryContext(AEBaseContext):
         self._scripts_cache = scripts
         return scripts
 
-    def refresh_scripts(self):
-        """外部触发重新扫描脚本信息"""
-        self._scripts_cache = None
-
     @staticmethod
     def _subprocess_env() -> dict:
         """subprocess 环境变量，禁用 brew 自动更新等阻塞行为"""

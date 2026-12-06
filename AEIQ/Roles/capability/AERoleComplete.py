@@ -9,7 +9,6 @@ import logging
 from WorkFlows.FlowWork.AEFlowInfo import AE_IDENT, AE_CONTENT
 from Context.Context.AELLMPayload import AELLMPayload, llm_generate
 from Tools.Excutor.AERuntimeExcutor import AEFunctional
-from Roles.RoleBase.AERoleType import AEConentRole, AE_ROLE
 from Roles.RoleBase.AERole import AERole
 from WorkFlows.FlowWork.AEFlowContext import ActionResult
 
@@ -32,14 +31,10 @@ class AERoleComplete(AERole):
         """输出最终结果到 flow.output。LLM 判定 complete：发 LLM 汇总（llm_history + subflow 结果），synthesis 空兜底。"""
         # 发 LLM 汇总历次交互 + subflow 结果（flow_send_request 自动加 llm_history + subflow_results 到消息）
         # synthesis 空 input.goal 兜底在 receive_complete_synthesis
-        flow_out = self.generateFlowOutput(AERoleCompleteFunction.receive_complete_synthesis)
-        flow_out.set_out_data({
+        out_schema = self.generateFlowOutput(AERoleCompleteFunction.receive_complete_synthesis, {
             "synthesis": llm_generate("综合历次 LLM 交互与所有子任务结果，给出最终结论"),
         })
-        payload = AELLMPayload(out_schema=flow_out.out_schema, deepth=self.deepth, temperature=0.5)
-        role_brief = self.role_brief()
-        if role_brief:
-            payload.add_system_message(role_brief)
+        payload = AELLMPayload(out_schema=out_schema, deepth=self.deepth, temperature=0.5)
         payload.add_user_message("请综合以上所有信息，给出完整、连贯、直接回答目标的最终结论。")
         logger.info("[%s][d=%s] 请求 LLM 汇总（llm_history + subflow 结果）", self.title, self.deepth)
         self.flow_send_request(payload)

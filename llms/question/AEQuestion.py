@@ -55,7 +55,3 @@ class AEQuestion:
         piece = cumulative[len(prev):] if cumulative.startswith(prev) else cumulative
         self.append_delta(piece)
 
-    def reset_stream_content(self) -> None:
-        """重置累计拼接的 think/delta 内容（复用同一 question 重新生成前调用）。"""
-        self.think_content = ""
-        self.delta_content = ""

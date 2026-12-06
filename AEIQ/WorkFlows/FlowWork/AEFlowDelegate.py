@@ -28,10 +28,9 @@ logger = logging.getLogger(__name__)
 
 
 class AEFlowCompletEvent(str, Enum):
-    """Flow 完成事件（delegate.receive_flow_input 传入）：区分完成后的后续动作"""
-    start = "start"            # 完成回到默认（普通完成）
-    receive_flow_input = "receive_flow_input"        # 完成并启动下一个 flow
-    error = "error"                # 完成但出现错误
+    """Flow 完成事件：区分完成后的后续动作"""
+    start = "start"            # 普通完成
+    error = "error"            # 完成但出现错误
 
 
 @runtime_checkable
@@ -68,10 +67,6 @@ class AEFlowDelegateImpl(AEFlowDelegate):
         if flowInput is not None:
             self.input = flowInput
         return True
-
-    # processing 阶段默认暂不处理，子类覆写
-    def on_flow_processing(self, flowInput) -> bool:
-        return False
 
     # 接收 flow 完成通知，按 ident 路由
     def receive_flow_complete(self, flowOutput: 'AEFlowOutput') -> bool:
@@ -110,19 +105,15 @@ class AEFlowDelegateImpl(AEFlowDelegate):
 
     # ==================== 协议方法实现（AEFlowDelegate）====================
 
-    # 发送请求载荷；发起方置 deepth 触发上级串联，用 ident 包装 out_schema 向上转发
+    # 发送请求载荷；中间转发层加本级目标作为发起方的上下文约束，用 ident 包装 out_schema 向上转发
     def flow_send_request(self, payload) -> None:
         if self.delegate is None:
             raise RuntimeError("AEFlow delegate 未设置，无法发送请求")
-        # goal 为空时用 content 兜底（没优化目标的层，content 即当前层在处理的任务）
-        goal = ""
-        if self.input is not None:
-            goal = self.input.get_target()
-        if payload.deepth is None:
-            payload.deepth = self.deepth
-            payload.add_system_message(f"当前目标上下文为第 {self.deepth} 级，请仅回答本级任务", 0)
-        elif goal:
-            payload.add_system_message(f"第 {self.deepth} 级目标：{goal}。此目标不作为问题，只是对第 {self.deepth + 1} 级目标上下文的约束", 0)
+        # 中间转发层（非发起方）加本级目标作为发起方的上下文约束
+        if payload.deepth != self.deepth:
+            goal = self.input.get_target() if self.input is not None else ""
+            if goal:
+                payload.add_system_message(f"第 {self.deepth} 级目标：{goal}。此目标不作为问题，只是对第 {payload.deepth} 级目标上下文的约束", 0)
         payload.out_schema = {
             AE_IDENT: self.ident,
             AE_OUT_DATA: payload.out_schema,

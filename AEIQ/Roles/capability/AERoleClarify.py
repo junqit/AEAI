@@ -2,10 +2,9 @@
 角色信息属性（role / title / responsibility）由基类持有。"""
 import logging
 
-from WorkFlows.FlowWork.AEFlowInfo import AE_TITLE, AE_RESPONSIBILITY, AE_CONTENT
+from WorkFlows.FlowWork.AEFlowInfo import AE_TITLE, AE_RESPONSIBILITY
 from Context.Context.AELLMPayload import AELLMPayload, llm_generate
 from Tools.Excutor.AERuntimeExcutor import AEFunctional
-from Roles.RoleBase.AERoleType import AEConentRole, AE_ROLE
 from Roles.RoleBase.AERole import AERole
 from WorkFlows.FlowWork.AEFlowContext import ActionResult
 
@@ -22,12 +21,11 @@ class AERoleClarify(AERole):
 
     # 请求 LLM 生成 title / responsibility（一次请求），回包经 receiveRoleInfomation 写入
     def requestRoleInformation(self, action_result: ActionResult) -> None:
-        flow_out = self.generateFlowOutput(AERoleClarifyFunction.receiveRoleInfomation)
-        flow_out.set_out_data({
+        out_schema = self.generateFlowOutput(AERoleClarifyFunction.receiveRoleInfomation, {
             AE_TITLE: llm_generate("准确匹配该问题所需的解决角色名称"),
             AE_RESPONSIBILITY: llm_generate("该角色解决此问题的能力范围，明确能做什么、如何解决及职责边界，不含问题本身"),
         })
-        payload = AELLMPayload(out_schema=flow_out.out_schema, deepth=self.deepth, temperature=0.3)
+        payload = AELLMPayload(out_schema=out_schema, deepth=self.deepth, temperature=0.3)
         payload.add_system_message(
             "生成角色信息，包含两个字段：\n"
             "- title（工作名称）：准确匹配问题所需的解决角色名称\n"

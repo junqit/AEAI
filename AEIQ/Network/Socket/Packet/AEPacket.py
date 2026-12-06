@@ -100,11 +100,9 @@ class AEPacketHeader(BaseModel):
         """取 DataType 高 4 位（标志位）。"""
         return self.data_type & 0xF0
 
-    @property
     def is_compressed(self) -> bool:
         return (self.flags & AEFlag.COMPRESSED) != 0
 
-    @property
     def is_encrypted(self) -> bool:
         return (self.flags & AEFlag.ENCRYPTED) != 0
 
@@ -113,7 +111,6 @@ class AEPacketHeader(BaseModel):
         """末包：packetSeq == LAST_PACKET_SEQ(255)。"""
         return self.packet_seq == LAST_PACKET_SEQ
 
-    @property
     def is_single_packet(self) -> bool:
         return self.unique_id == UNIQUE_ID_SENTINEL
 

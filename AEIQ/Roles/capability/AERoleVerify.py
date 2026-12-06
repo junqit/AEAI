@@ -6,10 +6,8 @@
 """
 import logging
 
-from WorkFlows.FlowWork.AEFlowInfo import AE_CONTENT
 from Context.Context.AELLMPayload import AELLMPayload, llm_generate
 from Tools.Excutor.AERuntimeExcutor import AEFunctional
-from Roles.RoleBase.AERoleType import AEConentRole, AE_ROLE
 from Roles.RoleBase.AERole import AERole
 from WorkFlows.FlowWork.AEFlowContext import ActionResult
 
@@ -35,23 +33,17 @@ class AERoleVerify(AERole):
 
     # 验证子任务完成/有效/覆盖原目标，请求 LLM 产出 PASS/FAIL + 缺口（汇总前闸门）
     def requestVerify(self) -> None:
-        flow_out = self.generateFlowOutput(AERoleVerifyFunction.receive_verify)
-        flow_out.set_out_data({
+        out_schema = self.generateFlowOutput(AERoleVerifyFunction.receive_verify, {
             "passed": llm_generate("验证是否通过：PASS 或 FAIL"),
             "gaps": llm_generate("若 FAIL，列出缺口与补缺方案；若 PASS 留空"),
         })
-        payload = AELLMPayload(out_schema=flow_out.out_schema, deepth=self.deepth, temperature=0.2)
-        role_brief = self.role_brief()
-        if role_brief:
-            payload.add_system_message(role_brief)
+        payload = AELLMPayload(out_schema=out_schema, deepth=self.deepth, temperature=0.2)
         payload.add_user_message("请验证子任务结果是否完整覆盖目标，输出 PASS/FAIL 与缺口。")
         self.flow_send_request(payload)
 
     # 接收验证结论，写入 flow_context（passed/verification）；返回是否通过
     def receive_verify(self, data: dict) -> bool:
         passed_str = ""
-        gaps = ""
         if isinstance(data, dict):
             passed_str = str(data.get("passed", "") or "").strip().upper()
-            gaps = str(data.get("gaps", "") or "").strip()
         return passed_str.startswith("PASS")

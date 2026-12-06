@@ -97,8 +97,6 @@ class AEUserContext:
     async def _do_llm(self, payload) -> None:
         """在 loop 上 await async LLM，回复到达后回填信封并 dispatch 驱动 flow（与请求同在一个异步线程）。"""
         from ..Context.AELLMClient import send_llm_request
-        from Roles.RoleBase.AERoleType import AEConentRole, AE_ROLE
-        from WorkFlows.FlowWork.AEFlowInfo import AE_CONTENT
         # system 要求：所有回答必须基于当前用户的实际环境与所提供的数据，不得臆想与瞎说
         payload.add_system_message(
             "所有回答必须基于当前用户的实际环境与所提供的上下文、数据：\n"

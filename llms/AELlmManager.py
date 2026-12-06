@@ -7,12 +7,10 @@ import os
 import logging
 from typing import Optional, Callable, Dict, Any
 from question.AEQuestion import AELLMType, AEQuestion
-from AEAiLevel import AEAiLevel
 from llm_providers import (
     AEClaudeProvider,
     AEChatGPTProvider,
     AEDeepSeekProvider,
-    AEGeminiProvider,
     AEZhipuProvider,
     AEQwenProvider
 )
@@ -159,13 +157,6 @@ class AELlmManager:
             "available": True,
             "providers": providers_status
         }
-
-    def cleanup_provider(self, llm_type: AELLMType):
-        """清理指定 Provider 的资源"""
-        provider = self.providers.get(llm_type)
-        if provider:
-            provider.cleanup()
-
 
 # 全局单例实例
 _manager_instance = None

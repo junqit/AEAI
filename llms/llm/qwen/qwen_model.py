@@ -9,7 +9,7 @@ from requests.adapters import HTTPAdapter
 from urllib3.util.retry import Retry
 
 from AEAiLevel import AEAiLevel
-from common.llm_utils import extract_message_text, fire_progress
+from common.llm_utils import fire_progress
 
 logger = logging.getLogger(__name__)
 

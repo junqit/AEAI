@@ -42,13 +42,6 @@ class AECloudFile(ABC):
 
     # ---- 复合：子节点 ----
 
-    def add_child(self, child: "AECloudFile") -> "AECloudFile":
-        self.children.append(child)
-        return child
-
-    def child_count(self) -> int:
-        return len(self.children)
-
     # ---- 路径辅助 ----
 
     @staticmethod

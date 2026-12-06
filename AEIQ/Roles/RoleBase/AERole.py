@@ -7,7 +7,6 @@ from typing import Optional
 
 from WorkFlows.FlowWork.AEFlow import AEFlow
 from Roles.RoleBase.AERoleType import AERoleParamInfo, AEAction
-from WorkFlows.FlowWork.AEFlowContext import AEFlowContext
 
 logger = logging.getLogger(__name__)
 
@@ -25,28 +24,5 @@ class AERole(AEFlow):
         # 创建本 flow 的 action（action subFlow 由父 flow 选 action 创建并设 born_action；
         # decompose 子任务无 born_action，独立自主决策；根 flow 为 None）
         self.born_action: Optional[AEAction] = None
-        # 决策辅助上下文（中间结论：background/action_history/errors/synthesis/verification/sub_task_results）
-        self.flow_context = AEFlowContext()
-
-    # 打印基础信息：角色描述、deepth、title/responsibility、问题与任务
-    def print_info(self) -> None:
-        role_desc = ""
-        if self.role is not None:
-            role_desc = f"{self.role.role.value}（{self.role.title}：{self.role.responsibility}）"
-        inp = self.input
-        question = inp.get_content() if inp is not None else ""
-        goal = inp.get_goal() if inp is not None else ""
-        deepth = self.deepth
-        logger.info(
-            "[%s][d=%s] 基础信息:\n"
-            "========================================\n"
-            "  角色描述: %s\n"
-            "  deepth: %s\n"
-            "  title: %s\n"
-            "  responsibility: %s\n"
-            "  问题: %s\n"
-            "  明确的任务: %s\n"
-            "========================================",
-            self.title, deepth,
-            role_desc, deepth, self.title, self.responsibility, question, goal,
-        )
+        # 父 flow 选择 born_action 时的决策原因（随 action 交给本 flow，如 gather_context 依据它生成背景目标）
+        self.born_reason: str = ""

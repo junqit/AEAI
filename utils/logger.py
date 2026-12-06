@@ -6,8 +6,7 @@
 import logging
 import sys
 import time
-from datetime import datetime
-from typing import Optional, Dict, Any
+from typing import Optional, Dict
 import uuid
 import json
 from pathlib import Path
@@ -77,10 +76,6 @@ class TraceLogger:
     def set_trace_id(self, trace_id: str):
         """设置追踪ID"""
         self._trace_id = trace_id
-
-    def get_trace_id(self) -> Optional[str]:
-        """获取追踪ID"""
-        return self._trace_id
 
     def _format_message(self, message: str, **kwargs) -> str:
         """格式化日志消息"""

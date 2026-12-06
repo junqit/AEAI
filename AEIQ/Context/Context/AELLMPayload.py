@@ -2,7 +2,6 @@ import json
 import re
 import logging
 from dataclasses import dataclass, field
-from enum import Enum
 from typing import List, Dict, Any, Optional
 
 from common.aellm_enums import AELLMType, AEAiLevel
@@ -31,13 +30,13 @@ def is_llm_placeholder(value: Any) -> bool:
 class AELLMPayload:
     # LLM 必须严格按该结构输出（始终存在）
     out_schema: Dict[str, Any]
+    deepth: int
     llm_type: AELLMType = AELLMType.QWEN
     level: AEAiLevel = AEAiLevel.default
-    deepth: int
     temperature: float = 0.7
     _system: List[str] = field(default_factory=list)
     _context: List[str] = field(default_factory=list)
-    _user: List[str] = field(default_factory=list)
+    _user: str = ""
 
     def __post_init__(self):
         if not (0.0 <= self.temperature <= 1.0):
@@ -57,12 +56,13 @@ class AELLMPayload:
         else:
             self._context.insert(index, content)
 
-    def add_user_message(self, content: str, index: Optional[int] = None) -> None:
-        """添加 user 消息；index 为空加到队尾，否则插入指定位置。"""
-        if index is None:
-            self._user.append(content)
-        else:
-            self._user.insert(index, content)
+    def add_user_message(self, content: str) -> None:
+        """拼接 user 消息。"""
+        self._user = self._user + content if self._user else content
+
+    def get_user_message(self) -> str:
+        """返回 user 消息。"""
+        return self._user
 
     @property
     def messages(self) -> List[Dict[str, str]]:
@@ -72,8 +72,8 @@ class AELLMPayload:
             result.append({AE_ROLE: AEConentRole.SYSTEM.value, AE_CONTENT: s})
         for c in self._context:
             result.append({AE_ROLE: AEConentRole.SYSTEM.value, AE_CONTENT: c})
-        for u in self._user:
-            result.append({AE_ROLE: AEConentRole.USER.value, AE_CONTENT: u})
+        if self._user:
+            result.append({AE_ROLE: AEConentRole.USER.value, AE_CONTENT: self._user})
         return result
 
     # 取出 out_schema 最内层 llm_out 内容，按 AE_CONTENT 收敛，隐去 ident

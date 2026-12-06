@@ -134,16 +134,15 @@ class AERoleExecute(AERole):
             logger.warning("[%s][d=%s] 脚本尝试达上限 %d，强制完成", self.title, self.deepth, self.MAX_ATTEMPTS)
             self._complete()
             return
-        flow_out = self.generateFlowOutput(AERoleExecuteFunction.receive_script_step)
         available_steps = " / ".join(
             s.value for s in AEScriptStep
             if not (s == AEScriptStep.detect_env and self.env_detected)
         )
-        flow_out.set_out_data({
+        out_schema = self.generateFlowOutput(AERoleExecuteFunction.receive_script_step, {
             "step": llm_generate(f"下一步：{available_steps}"),
             "reason": llm_generate("选择该步骤的原因"),
         })
-        payload = AELLMPayload(out_schema=flow_out.out_schema, deepth=self.deepth, temperature=0.3)
+        payload = AELLMPayload(out_schema=out_schema, deepth=self.deepth, temperature=0.3)
         self._build_script_decision_messages(payload)
         logger.info("[%s][d=%s] 请求 LLM 决策脚本执行下一步", self.title, self.deepth)
         self.flow_send_request(payload)
@@ -151,13 +150,6 @@ class AERoleExecute(AERole):
     # 构建决策消息：角色身份 + 脚本执行上下文（目标/类型/历次）+ 子动作清单 + 指令。
     def _build_script_decision_messages(self, payload) -> None:
         # SYSTEM: 角色身份
-        system_parts = []
-        if self.title:
-            system_parts.append(f"身份：{self.title}")
-        if self.responsibility:
-            system_parts.append(f"能力范围：{self.responsibility}")
-        if system_parts:
-            payload.add_system_message("".join(system_parts))
         # SYSTEM: 脚本执行上下文（目标 + 已选类型 + 历次执行记录）
         target = self.input.get_target() if self.input is not None else ""
         context_parts = [f"目标：{target}"]
@@ -240,12 +232,11 @@ class AERoleExecute(AERole):
     def _request_select_type(self) -> None:
         from Context.Context.AELLMPayload import AELLMPayload, llm_generate
         target = self.input.get_target() if self.input is not None else ""
-        flow_out = self.generateFlowOutput(AERoleExecuteFunction.receive_select_type)
-        flow_out.set_out_data({
+        out_schema = self.generateFlowOutput(AERoleExecuteFunction.receive_select_type, {
             "type": llm_generate("python / shell / ruby 之一"),
             "reason": llm_generate("简短理由"),
         })
-        payload = AELLMPayload(out_schema=flow_out.out_schema, deepth=self.deepth, temperature=0.3)
+        payload = AELLMPayload(out_schema=out_schema, deepth=self.deepth, temperature=0.3)
         payload.add_system_message(f"目标：{target}")
         payload.add_user_message(
             "请根据目标与环境，选择最匹配的脚本类型，输出 JSON，含：\n"
@@ -263,10 +254,9 @@ class AERoleExecute(AERole):
         if self.attempts:
             history = "\n".join(att.to_history_message(i) for i, att in enumerate(self.attempts))
             system_content += f"\n历次执行记录（脚本/结果/验证）：\n{history}"
-        flow_out = self.generateFlowOutput(AERoleExecuteFunction.receive_generate)
-        flow_out.set_out_data({"script": llm_generate("可执行的脚本文本")})
+        out_schema = self.generateFlowOutput(AERoleExecuteFunction.receive_generate, {"script": llm_generate("可执行的脚本文本")})
         gen_temp = min(0.2 + len(self.attempts) * 0.2, 0.8)
-        payload = AELLMPayload(out_schema=flow_out.out_schema, deepth=self.deepth, temperature=gen_temp)
+        payload = AELLMPayload(out_schema=out_schema, deepth=self.deepth, temperature=gen_temp)
         payload.add_system_message(system_content)
         payload.add_user_message(
             f"请用 {self.type} 编写一个可独立执行的脚本，使其执行后在 stdout 产出目标结果。"
@@ -288,12 +278,11 @@ class AERoleExecute(AERole):
             return
         att = self.attempts[-1]
         stdout = att.error if att.error else att.stdout
-        flow_out = self.generateFlowOutput(AERoleExecuteFunction.receive_verify)
-        flow_out.set_out_data({
+        out_schema = self.generateFlowOutput(AERoleExecuteFunction.receive_verify, {
             "score": llm_generate("0-100 整数分值"),
             "reason": llm_generate("不达标原因；达标留空"),
         })
-        payload = AELLMPayload(out_schema=flow_out.out_schema, deepth=self.deepth, temperature=0.3)
+        payload = AELLMPayload(out_schema=out_schema, deepth=self.deepth, temperature=0.3)
         payload.add_system_message(
             f"目标：{self.input.get_target() or ''}\n程序输出：\n{stdout}"
         )

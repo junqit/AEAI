@@ -10,7 +10,7 @@ AECapability - LLM 能力协议（Protocol，非父类）。
 参数清单用于规范调用方构建请求时的参数组装。
 """
 from dataclasses import dataclass, field
-from typing import List, Set, Dict, Any, Optional
+from typing import List, Set, Any, Optional
 from enum import Enum
 from common.aellm_enums import AELLMType, AEQuestionType
 
@@ -87,51 +87,12 @@ class AECapability:
 
     # ==================== 匹配方法（供 RAG / 路由调用） ====================
 
-    def matches(self, question_type: AEQuestionType = None,
-                modality: AEModality = None,
-                keyword: str = None) -> bool:
-        """是否匹配触发条件（question_type / modality / keyword 任一命中即匹配）。"""
-        if question_type is not None and question_type in self.trigger_question_types:
-            return True
-        if modality is not None and modality in self.trigger_modalities:
-            return True
-        if keyword is not None and any(keyword in kw for kw in self.trigger_keywords):
-            return True
-        return False
-
-    def get_required_params(self) -> List[AEParamSpec]:
-        """返回必选参数列表。"""
-        return [p for p in self.params if p.required]
-
-    def get_optional_params(self) -> List[AEParamSpec]:
-        """返回可选参数列表。"""
-        return [p for p in self.params if not p.required]
-
     def get_param(self, name: str) -> Optional[AEParamSpec]:
         """按名称取参数规范。"""
         for p in self.params:
             if p.name == name:
                 return p
         return None
-
-    def validate_param(self, name: str, value: Any) -> bool:
-        """校验参数值是否合法（类型 + 范围）。"""
-        spec = self.get_param(name)
-        if spec is None:
-            return False
-        if value is None:
-            return not spec.required
-        # 类型校验
-        type_map = {"str": str, "int": int, "float": (int, float), "bool": bool, "list": list, "dict": dict}
-        expected = type_map.get(spec.param_type)
-        if expected and not isinstance(value, expected):
-            return False
-        # 范围校验
-        if spec.min_value is not None and isinstance(value, (int, float)) and value < spec.min_value:
-            return False
-        if spec.max_value is not None and isinstance(value, (int, float)) and value > spec.max_value:
-            return False
-        return True
 
     def to_dict(self) -> dict:
         return {

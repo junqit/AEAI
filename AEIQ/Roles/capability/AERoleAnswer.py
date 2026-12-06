@@ -8,7 +8,6 @@ AERoleAnswer - LLM 作答能力 mixin。
 import logging
 
 from Context.Context.AELLMPayload import AELLMPayload
-from Roles.RoleBase.AERoleType import AEConentRole, AE_ROLE
 from WorkFlows.FlowWork.AEFlowInfo import AE_CONTENT, AE_IDENT
 from WorkFlows.FlowWork.AEFlowDelegate import AEFlowCompletEvent
 from Tools.Excutor.AERuntimeExcutor import AEFunctional
@@ -35,11 +34,8 @@ class AERoleAnswer(AERole):
                 AEFlowCompletEvent.error,
             )
             return False
-        flow_out = self.generateFlowOutput(AEFunctional.receive_summarize_result)
-        payload = AELLMPayload(out_schema=flow_out.out_schema, deepth=self.deepth, temperature=0.7)
-        role_brief = self.role_brief()
-        if role_brief:
-            payload.add_system_message(role_brief)
+        out_schema = self.generateFlowOutput(AEFunctional.receive_summarize_result, self.output.out_schema)
+        payload = AELLMPayload(out_schema=out_schema, deepth=self.deepth, temperature=0.7)
         payload.add_user_message(f"{answer_target}\n请直接回答上述问题")
         self.flow_send_request(payload)
         return True

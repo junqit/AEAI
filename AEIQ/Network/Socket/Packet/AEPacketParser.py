@@ -163,7 +163,6 @@ class AEPacketParser:
         if pool.is_complete():
             assembled = pool.assemble()
             data_type_value = pool.data_type_value
-            last_seq = pool.last_seq
             # 清理
             self._packet_pools.pop(unique_id, None)
             self._dispatch_by_type(data_type_value, assembled)

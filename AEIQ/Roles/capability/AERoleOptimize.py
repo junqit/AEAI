@@ -11,7 +11,6 @@ import logging
 from WorkFlows.FlowWork.AEFlowInfo import AE_CONTENT
 from Context.Context.AELLMPayload import AELLMPayload, llm_generate
 from Tools.Excutor.AERuntimeExcutor import AEFunctional
-from Roles.RoleBase.AERoleType import AEConentRole, AE_ROLE
 from Roles.RoleBase.AERole import AERole
 from WorkFlows.FlowWork.AEFlowContext import ActionResult
 
@@ -30,12 +29,8 @@ class AERoleOptimize(AERole):
 
     # 第一步：基于工作名称与工作能力生成通用角色 prompt（不含问题）
     def requestOptimizeInput(self, action_result: ActionResult) -> None:
-        flow_out = self.generateFlowOutput(AERoleOptimizeFunction.receivePromptTemplate)
-        flow_out.set_out_data({AE_CONTENT: llm_generate("角色 prompt 模板")})
-        payload = AELLMPayload(out_schema=flow_out.out_schema, deepth=self.deepth, temperature=0.3)
-        role_brief = self.role_brief()
-        if len(role_brief) > 0:
-            payload.add_system_message(role_brief)
+        out_schema = self.generateFlowOutput(AERoleOptimizeFunction.receivePromptTemplate, {AE_CONTENT: llm_generate("角色 prompt 模板")})
+        payload = AELLMPayload(out_schema=out_schema, deepth=self.deepth, temperature=0.3)
         payload.add_user_message(
             "基于当前工作名称与工作能力，生成一个通用的角色 prompt 模板。\n"
             "该 prompt 模板将用于后续把问题做成可完成的目标，保证能准确、完整回答输出。\n"
@@ -62,17 +57,8 @@ class AERoleOptimize(AERole):
             if self.input is not None:
                 self.input.set_goal("")
             return
-        # SYSTEM 放角色身份（title+responsibility，不含铁律以避与"不回答"冲突）；prompt 模板作 USER 内数据
-        flow_out = self.generateFlowOutput(AERoleOptimizeFunction.receiveOptimizeInput)
-        flow_out.set_out_data({AE_CONTENT: llm_generate("可完成的目标")})
-        payload = AELLMPayload(out_schema=flow_out.out_schema, deepth=self.deepth, temperature=0.3)
-        system_parts = []
-        if self.title:
-            system_parts.append(f"身份：{self.title}")
-        if self.responsibility:
-            system_parts.append(f"能力范围：{self.responsibility}")
-        if system_parts:
-            payload.add_system_message("".join(system_parts))
+        out_schema = self.generateFlowOutput(AERoleOptimizeFunction.receiveOptimizeInput, {AE_CONTENT: llm_generate("可完成的目标")})
+        payload = AELLMPayload(out_schema=out_schema, deepth=self.deepth, temperature=0.3)
         user_parts = [
             "将【问题】转化为可完成的目标。",
             "要求：\n"

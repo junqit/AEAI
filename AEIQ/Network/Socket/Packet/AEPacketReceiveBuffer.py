@@ -77,9 +77,6 @@ class AEPacketReceiveBuffer:
 
         self._packet_pools.clear()
 
-    def set_callback(self, callback: PacketReceivedCallback) -> None:
-        self._on_packet_received = callback
-
     def receive(self, data: bytes, client_addr: tuple) -> None:
         """收到数据即入队并通知解析线程，立即返回。"""
         self._receive_queue.put_nowait((data, client_addr))
@@ -156,7 +153,6 @@ class AEPacketReceiveBuffer:
         if pool.is_complete():
             assembled = pool.assemble()
             data_type_value = pool.data_type_value
-            last_seq = pool.last_seq
             # 清理
             self._packet_pools.pop(unique_id, None)
             self._dispatch_by_type(data_type_value, assembled, client_addr)

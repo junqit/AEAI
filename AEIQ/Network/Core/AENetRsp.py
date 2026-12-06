@@ -30,11 +30,6 @@ class AENetRspCode(IntEnum):
     unknown = -1
 
 
-class AENetRspResult(BaseModel):
-    """响应结果"""
-    data: Optional[Dict[str, Any]] = None
-
-
 class AENetRsp(BaseModel):
     """网络响应数据"""
     code: int = AENetRspCode.success

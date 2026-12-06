@@ -16,6 +16,7 @@ from .AEFlowDelegate import AEFlowDelegateImpl
 from .AEFlowInterface import AEFlowInterfaceImpl
 from .AEFlowInput import AEFlowInput
 from .AEFlowOutput import AEFlowOutput
+from .AEFlowContext import AEFlowContext
 from .AESubFlowManager import AESubFlowManager
 from Tools.Excutor.AERuntimeExcutor import AEFunctional
 from Tools.Excutor import AERuntimeExcutor
@@ -25,7 +26,6 @@ logger = logging.getLogger(__name__)
 
 if TYPE_CHECKING:
     from .AEFlowDelegate import AEFlowDelegate
-    from .AEFlowInterface import AEFlowInterface
 
 
 class AEFlow(AEFlowInfo, AEFlowDelegateImpl, AEFlowInterfaceImpl):
@@ -36,9 +36,18 @@ class AEFlow(AEFlowInfo, AEFlowDelegateImpl, AEFlowInterfaceImpl):
         self.delegate: "Optional[AEFlowDelegate]" = None
         # 子 flow 管理器：保存子 flow，负责添加
         self.sub_flow_manager = AESubFlowManager()
+        # 步骤结论上下文：记录子 flow 结果与 LLM 交互历史
+        self.flow_context = AEFlowContext()
         self.excutor = AERuntimeExcutor()
 
     # ==================== 接口实现 ====================
+
+    # 子 flow 完成通知：记录子 flow 结果到 flow_context，其余交 super 路由
+    def receive_flow_complete(self, flowOutput) -> bool:
+        sub_flow = self.sub_flow_manager.get_flow(flowOutput.ident)
+        if sub_flow is not None:
+            self.flow_context.record_subflow_result(sub_flow)
+        return super().receive_flow_complete(flowOutput)
 
     # 注入 delegate（弱引用）
     def set_delegate(self, delegate: "AEFlowDelegate") -> None:

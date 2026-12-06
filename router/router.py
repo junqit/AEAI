@@ -4,7 +4,7 @@
 """
 
 import re
-from typing import Optional, List, Tuple
+from typing import Optional
 import sys
 import os
 
@@ -168,7 +168,6 @@ class Router:
         """
         self.logger.start("_rule_route-规则路由", query=query[:50])
         self.logger.step("步骤1", "转换查询为小写")
-        query_lower = query.lower()
 
         self.logger.step("步骤2", "检查计算类规则")
         # 检查计算类

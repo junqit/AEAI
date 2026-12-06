@@ -3,7 +3,6 @@ Claude API 模型类
 封装 Claude API 的调用、配置和资源管理
 """
 import requests
-import json
 import logging
 from typing import Optional, List, Dict, Any, Callable
 

@@ -19,10 +19,6 @@ class AECloudFileRead(AECloudFile, ABC):
         ...
 
     @abstractmethod
-    def find(self, key: str) -> List["AECloudFile"]:
-        """查找：按 key 搜索文件"""
-        ...
-
     @abstractmethod
     def download(self, local_path: str) -> str:
         """下载：下载本文件内容到 local_path"""

@@ -71,10 +71,6 @@ class AEFlowContext:
         """是否已有子 flow 结果。"""
         return bool(self._subflow_results)
 
-    def get_subflow_results(self) -> list:
-        """返回子 flow 的结果列表（仅 result，不含目标）。"""
-        return [s.result for s in self._subflow_results if s.result]
-
     # ==================== 写入方法 ====================
 
     def record_subflow_result(self, flow) -> None:
