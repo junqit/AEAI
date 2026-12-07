@@ -22,28 +22,22 @@ class AERoleVerifyFunction(AEFunctional):
 class AERoleVerify(AERole):
     """验证能力 mixin：子任务完成后验证其齐备/有效/覆盖原目标，产出 PASS/FAIL + 缺口（中间结论，写入 flow_context）。"""
 
-    # verify 动作（汇总前闸门）：校验后请求验证（无子任务结果则回退决策）
+    # verify 动作：根据当前目标请求 LLM 验证结果是否达成，产出 PASS/FAIL + 原因
     def do_verify(self, action_result: ActionResult) -> None:
-        if not self.flow_context.has_subflow_results():
-            logger.info("[%s][d=%s] verify 无步骤结论，回退决策（建议先 decompose）",
-                        self.title, self.deepth)
-            self._orchestrate()
-            return
-        self.requestVerify()
-
-    # 验证子任务完成/有效/覆盖原目标，请求 LLM 产出 PASS/FAIL + 缺口（汇总前闸门）
-    def requestVerify(self) -> None:
         out_schema = self.generateFlowOutput(AERoleVerifyFunction.receive_verify, {
             "passed": llm_generate("验证是否通过：PASS 或 FAIL"),
-            "gaps": llm_generate("若 FAIL，列出缺口与补缺方案；若 PASS 留空"),
+            "reason": llm_generate("验证结论的原因：通过或不通过的理由"),
         })
         payload = AELLMPayload(out_schema=out_schema, deepth=self.deepth, temperature=0.2)
-        payload.add_user_message("请验证子任务结果是否完整覆盖目标，输出 PASS/FAIL 与缺口。")
+        payload.add_user_message("请根据当前目标，验证已有结果是否完整达成目标，输出 PASS/FAIL 与原因。")
         self.flow_send_request(payload)
 
-    # 接收验证结论，写入 flow_context（passed/verification）；返回是否通过
+    # 接收验证结论，flow_complete 直接返回结果（PASS/FAIL + 原因）
     def receive_verify(self, data: dict) -> bool:
         passed_str = ""
+        reason = ""
         if isinstance(data, dict):
             passed_str = str(data.get("passed", "") or "").strip().upper()
-        return passed_str.startswith("PASS")
+            reason = str(data.get("reason", "") or "").strip()
+        self.flow_complete(f"{'PASS' if passed_str.startswith('PASS') else 'FAIL'}: {reason}")
+        return True

@@ -27,7 +27,7 @@ class AERoleComplete(AERole):
     回包直接 flow_complete（不回 _orchestrate）；synthesis 空 input.goal 兜底。
     """
 
-    def requestComplete(self, action_result: ActionResult) -> None:
+    def do_complete(self, action_result: ActionResult) -> None:
         """输出最终结果到 flow.output。LLM 判定 complete：发 LLM 汇总（llm_history + subflow 结果），synthesis 空兜底。"""
         # 发 LLM 汇总历次交互 + subflow 结果（flow_send_request 自动加 llm_history + subflow_results 到消息）
         # synthesis 空 input.goal 兜底在 receive_complete_synthesis

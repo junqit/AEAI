@@ -2,7 +2,7 @@
 AERoleOptimize - 目标生成能力 mixin。
 
 提供目标生成的两步 LLM 请求方法：
-  requestOptimizeInput → receivePromptTemplate：以 role_brief 作系统提示，生成角色 prompt 模板；
+  do_optimize → receivePromptTemplate：以 role_brief 作系统提示，生成角色 prompt 模板；
   _requestGoalFormation → receiveOptimizeInput：综合工作名称/能力范围/prompt 模板，把问题做成
   可完成的目标（必须能准确、完整回答输出），存入 self.input.goal（不完成 flow）。
 """
@@ -25,11 +25,11 @@ class AERoleOptimizeFunction(AEFunctional):
 
 
 class AERoleOptimize(AERole):
-    """目标生成能力 mixin：目标生成相关 LLM 请求方法（requestOptimizeInput / receiveOptimizeInput）。
+    """目标生成能力 mixin：目标生成相关 LLM 请求方法（do_optimize / receiveOptimizeInput）。
     goal（可完成的目标）由 input 持有（self.input.goal）。"""
 
     # 第一步：基于工作名称与工作能力生成通用角色 prompt（不含问题）
-    def requestOptimizeInput(self, action_result: ActionResult) -> None:
+    def do_optimize(self, action_result: ActionResult) -> None:
         out_schema = self.generateFlowOutput(AERoleOptimizeFunction.receivePromptTemplate, {AE_CONTENT: llm_generate("角色 prompt 模板")})
         payload = AELLMPayload(out_schema=out_schema, deepth=self.deepth, temperature=0.3)
         payload.add_user_message(

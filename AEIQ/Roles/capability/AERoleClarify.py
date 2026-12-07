@@ -20,7 +20,7 @@ class AERoleClarify(AERole):
     """角色信息能力 mixin：一次请求生成 title / responsibility。"""
 
     # 请求 LLM 生成 title / responsibility（一次请求），回包经 receiveRoleInfomation 写入
-    def requestRoleInformation(self, action_result: ActionResult) -> None:
+    def do_clarify(self, action_result: ActionResult) -> None:
         out_schema = self.generateFlowOutput(AERoleClarifyFunction.receiveRoleInfomation, {
             AE_TITLE: llm_generate("准确匹配该问题所需的解决角色名称"),
             AE_RESPONSIBILITY: llm_generate("该角色解决此问题的能力范围，明确能做什么、如何解决及职责边界，不含问题本身"),

@@ -44,7 +44,7 @@ class AEOrchestrator(AERoleClarify, AERoleOptimize, AERoleGather, AERoleExecute,
                      AERoleBase):
     """LLM 驱动的自主决策编排器：LLM 理解问题 → 自主选能力 → 执行 → 结果回写 → 继续决策。
 
-    替代 AERoleExcutor 的硬编码链路（on_flow_start→requestRoleInformation→...→flow_complete），
+    替代 AERoleExcutor 的硬编码链路（on_flow_start→do_clarify→...→flow_complete），
     改为 LLM 看上下文全貌自主决定下一步。现有能力 mixin 作为 action handler 按需调用。
     flow 自身状态（title/responsibility/input.goal 等）直接读取，不经 AEFlowContext 中转。
     """
@@ -73,11 +73,11 @@ class AEOrchestrator(AERoleClarify, AERoleOptimize, AERoleGather, AERoleExecute,
         logger.info("[%s][d=%s] subFlow 直接执行 action: %s", self.title, self.deepth, action.value)
         result = ActionResult(action=action.value, reason="")
         if action == AEAction.clarify_role:
-            self.requestRoleInformation(result)
+            self.do_clarify(result)
         elif action == AEAction.optimize_goal:
-            self.requestOptimizeInput(result)
+            self.do_optimize(result)
         elif action == AEAction.gather_context:
-            self.requestContextNeeded(result)
+            self.do_gather(result)
         elif action == AEAction.execute_script:
             self.do_execute(result)
         elif action == AEAction.decompose:
@@ -85,7 +85,7 @@ class AEOrchestrator(AERoleClarify, AERoleOptimize, AERoleGather, AERoleExecute,
         elif action == AEAction.verify:
             self.do_verify(result)
         elif action == AEAction.answer:
-            self.requestLLMAnswer(result)
+            self.do_answer(result)
         else:
             self._orchestrate()
 
@@ -180,9 +180,9 @@ class AEOrchestrator(AERoleClarify, AERoleOptimize, AERoleGather, AERoleExecute,
             return True
 
         if action == AEAction.complete:
-            self.requestComplete(result)
+            self.do_complete(result)
         elif action == AEAction.answer:
-            self.requestLLMAnswer(result)
+            self.do_answer(result)
         else:
             # 派 subFlow 执行 action：target 由子 flow 在 on_flow_start 据 inputReason 生成，此处传空
             sub = self._create_subflow("", result.reason)
@@ -264,13 +264,5 @@ class AEOrchestrator(AERoleClarify, AERoleOptimize, AERoleGather, AERoleExecute,
         result = super().receiveOptimizeInput(data)
         if not result:
             logger.warning("[%s][d=%s] 目标优化失败", self.title, self.deepth)
-        self._orchestrate()
-        return True
-
-    def receive_verify(self, data: dict) -> bool:
-        """验证回包：super 判定 passed；_orchestrate。"""
-        result = super().receive_verify(data)
-        if not result:
-            logger.warning("[%s][d=%s] 验证未通过", self.title, self.deepth)
         self._orchestrate()
         return True

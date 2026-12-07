@@ -1,7 +1,7 @@
 """
 AERoleAnswer - LLM 作答能力 mixin。
 
-仅提供 LLM 直接作答能力（requestLLMAnswer）；前置链路（角色信息/问题优化/角色选择/任务拆解）
+仅提供 LLM 直接作答能力（do_answer）；前置链路（角色信息/问题优化/角色选择/任务拆解）
 与 flow 编排由宿主 AEOrchestrator 承担。作为 mixin 混入 AEOrchestrator，回包方法落在宿主实例上
 （AEFlow 回包按方法名派发，经宿主 self 解析）。回包经基类 receive_summarize_result 完成本 flow。
 """
@@ -18,10 +18,10 @@ logger = logging.getLogger(__name__)
 
 
 class AERoleAnswer(AERole):
-    """LLM 作答能力 mixin：仅 requestLLMAnswer。前置链路与编排由宿主（AEOrchestrator）承担。"""
+    """LLM 作答能力 mixin：仅 do_answer。前置链路与编排由宿主（AEOrchestrator）承担。"""
 
     # 请求 LLM 作答；无可作答问题则错误完成闭环。
-    def requestLLMAnswer(self, action_result: ActionResult) -> bool:
+    def do_answer(self, action_result: ActionResult) -> bool:
         # 优先用优化后的 goal，没有则用原始问题 content
         answer_target = ""
         if self.input is not None:
