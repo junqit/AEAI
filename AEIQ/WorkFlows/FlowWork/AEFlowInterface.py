@@ -46,7 +46,7 @@ class AEFlowInterfaceImpl(AEFlowInterface):
 
     # ==================== Public 接口 ====================
 
-    # 接收回包，按 ident 路由：命中自身交 _flow_receive_response，命中子 flow 转发；返回是否成功路由
+    # 接收回包，按 ident 路由：命中自身交 flow_receive_response，命中子 flow 转发；返回是否成功路由
     def receive_response(self, data: dict) -> bool:
         logger.info("[FLOW] %s receive_response: self.ident=%s data.ident=%s",
                     type(self).__name__, self.ident, data.get(AE_IDENT) if isinstance(data, dict) else None)
@@ -61,12 +61,16 @@ class AEFlowInterfaceImpl(AEFlowInterface):
         ident = data.get(AE_IDENT)
 
         if ident == self.ident:
-            return self._flow_receive_response(data)
+            return self.flow_receive_response(data)
 
         sub = self.sub_flow_manager.get_flow(ident)
         if sub is not None:
             return sub.receive_response(data.get(AE_OUT_DATA))
 
+        logger.warning(
+            "[FLOW] %s receive_response 返回 False: data.ident=%s 非本 flow(%s) 且不在子 flow 中",
+            type(self).__name__, ident, self.ident,
+        )
         return False
 
     # 置 complete、赋值 outResult，通知父 flow
@@ -95,8 +99,8 @@ class AEFlowInterfaceImpl(AEFlowInterface):
 
     # ==================== Private 内部方法 ====================
 
-    # 按 out_schema 内 funcationkey 从 excutor 取方法执行；返回是否成功路由
-    def _flow_receive_response(self, out_schema: "Optional[dict]") -> bool:
+    # 按 out_schema 内 funcationkey 从 excutor 取方法执行；返回是否成功路由（公开模板方法，子类可覆写，须 return super()）
+    def flow_receive_response(self, out_schema: "Optional[dict]") -> bool:
         if not isinstance(out_schema, dict):
             logger.error(
                 "[d=%s] out_schema 非 map，以错误完成本 flow 避免卡死: %r",
@@ -106,7 +110,7 @@ class AEFlowInterfaceImpl(AEFlowInterface):
             return False
         command = out_schema.get(AE_funcationkey)
         inner = out_schema.get(AE_OUT_DATA)
-        logger.info("[FLOW] %s _flow_receive_response: ident=%s command=%s keys=%s",
+        logger.info("[FLOW] %s flow_receive_response: ident=%s command=%s keys=%s",
                     type(self).__name__, self.ident, command, list(out_schema.keys()) if isinstance(out_schema, dict) else None)
         if not self.excutor.contains(command):
             logger.error(

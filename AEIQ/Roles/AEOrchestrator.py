@@ -189,10 +189,11 @@ class AEOrchestrator(AERoleClarify, AERoleOptimize, AERoleGather, AERoleExecute,
 
         if action == AEAction.complete:
             self.requestComplete(result)
+        elif action == AEAction.answer:
+            self.requestLLMAnswer(result)
         else:
-            # 派 subFlow 执行 action（subFlow born_action = action，on_flow_start 直接执行该 action）
-            target = self.input.get_target() if self.input is not None else ""
-            sub = self._create_subflow(target, result.reason)
+            # 派 subFlow 执行 action：target 由子 flow 在 on_flow_start 据 inputReason 生成，此处传空
+            sub = self._create_subflow("", result.reason)
             sub.born_action = action
             sub.on_flow_start()
         return True
@@ -231,12 +232,12 @@ class AEOrchestrator(AERoleClarify, AERoleOptimize, AERoleGather, AERoleExecute,
                 self.flow_context.record_llm_request(user_content)
         super().flow_send_request(payload)
 
-    # 覆写 _flow_receive_response：记录 LLM 回复后交 super 路由
-    def _flow_receive_response(self, out_schema: "Optional[dict]") -> None:
+    # 覆写 flow_receive_response：记录 LLM 回复到 flow_context 后交 super 路由，并返回 super 的路由结果
+    def flow_receive_response(self, out_schema: "Optional[dict]") -> bool:
         inner = out_schema.get(AE_OUT_DATA) if isinstance(out_schema, dict) else None
         if inner is not None:
             self.flow_context.record_llm_response(str(inner))
-        super()._flow_receive_response(out_schema)
+        return super().flow_receive_response(out_schema)
 
     # ==================== 子 flow 创建（gather_context / decompose 统一调用） ====================
 

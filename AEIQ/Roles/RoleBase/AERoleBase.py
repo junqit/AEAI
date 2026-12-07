@@ -41,22 +41,11 @@ class AERoleBase(AERole):
             return ""
         return "".join(parts)
 
-    # 在基类 info 上补 role/deepth/delegate 信息，供树形呈现
+    # 在基类 info 上补 role/deepth，供树形呈现（delegate 信息不在此向上取，避免 context 无 title 等属性差异）
     def flow_complete_info(self) -> dict:
         info = super().flow_complete_info()
         role = self.role
         if role is not None:
             info["role"] = role.value
         info["deepth"] = self.deepth
-        delegate = self.delegate
-        dep_info = None
-        if delegate is not None:
-            try:
-                dep_info = {
-                    "ident": delegate.ident,
-                    "title": delegate.title or "",
-                }
-            except ReferenceError:  # weakref 已失效
-                dep_info = None
-        info["dep"] = dep_info
         return info

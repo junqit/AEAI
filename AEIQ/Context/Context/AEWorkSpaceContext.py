@@ -42,7 +42,8 @@ class AEWorkSpaceContext(AEBaseContext):
         if not isinstance(out_schema, dict):
             logger.error(f"[WorkSpace] chat 内层 out_schema 非 map: {out_schema!r}")
             return
+        target_ident = out_schema.get(AE_IDENT) if isinstance(out_schema, dict) else None
         if chat.receive_response(out_schema):
-            logger.info("[WorkSpace] chat 回包已路由: ident=%s", chat_ident)
+            logger.info("[WorkSpace] chat 回包已路由: chat_ident=%s target_ident=%s", chat_ident, target_ident)
         else:
-            logger.warning("[WorkSpace] chat 回包未命中任何 flow，忽略: ident=%s", chat_ident)
+            logger.warning("[WorkSpace] chat 回包未命中任何 flow，忽略: chat_ident=%s target_ident=%s", chat_ident, target_ident)

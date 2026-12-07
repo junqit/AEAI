@@ -67,7 +67,7 @@ class AEFlowInfo:
         return self._ident
 
     # 生成 out_schema（AELLMPayload 的输出模板），结构为 {ident, funcationkey, out_data}。
-    # functional: 功能性方法名，直接用于注册临时处理方法；回包由 _flow_receive_response 按 AE_funcationkey 路由到对应方法。
+    # functional: 功能性方法名，直接用于注册临时处理方法；回包由 flow_receive_response 按 AE_funcationkey 路由到对应方法。
     # out_data: LLM 要填充的字段模板；不传则为空 dict。
     def generateFlowOutput(self, functional: AEFunctional, out_data: dict = None) -> dict:
         funcationkey = self.registerFunctional(functional)

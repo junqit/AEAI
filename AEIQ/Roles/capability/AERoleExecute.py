@@ -130,13 +130,11 @@ class AERoleExecute(AERole):
     # 验证：请求 LLM 评判执行结果（0-100）。
     def _request_verify(self) -> None:
         from Context.Context.AELLMPayload import AELLMPayload, llm_generate
-        stdout = self._error if self._error else self._stdout
         out_schema = self.generateFlowOutput(AERoleExecuteFunction.receive_script_verify, {
             "score": llm_generate("0-100 整数分值"),
             "reason": llm_generate("不达标原因；达标留空"),
         })
         payload = AELLMPayload(out_schema=out_schema, deepth=self.deepth, temperature=0.3)
-        payload.add_system_message(f"程序输出：\n{stdout}")
         payload.add_user_message(
             "请根据目标，评判程序输出是否达成目标，输出 JSON，含：\n"
             "  - score：0 到 100 的整数分值（100 为完全符合）\n"
@@ -201,6 +199,9 @@ class AERoleExecute(AERole):
         except Exception as e:
             self._error = str(e)
             logger.error("[%s][d=%s] 脚本执行失败(type=%s): %s", self.title, self.deepth, self.type, self._error)
+        # script + 执行结果作为一次完整 LLM response 记入 flowContext.llm_history（验证方经历史上下文可见）
+        output = self._error if self._error else self._stdout
+        self.flow_context.record_llm_response(f"{script}\n程序输出：\n{output}")
         self._request_verify()
 
     # 以执行结果完成本 flow。

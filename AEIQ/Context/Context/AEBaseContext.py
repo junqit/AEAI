@@ -90,6 +90,8 @@ class AEBaseContext:
 
     # 收到完成的 flow 输出后转为 reply 发送响应
     def receive_flow_complete(self, flowOutput: AEFlowOutput) -> bool:
+        logger.info("[Context] receive_flow_complete 入口: flowOutput.ident=%s source_ident=%s",
+                    flowOutput.ident, getattr(flowOutput, "source_ident", None))
         chat = self._chat_map.get(flowOutput.ident)
         if chat is None:
             logger.warning("[Context] complete 但 _chat_map 未找到 chat(ident=%s)", flowOutput.ident)

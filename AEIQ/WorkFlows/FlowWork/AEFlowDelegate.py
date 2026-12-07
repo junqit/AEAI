@@ -116,9 +116,10 @@ class AEFlowDelegateImpl(AEFlowDelegate):
         goal = self.input.get_target() if self.input is not None else ""
         if goal:
             if payload.deepth == self.deepth:
-                payload.add_system_message(f"第 {self.deepth} 级目标：{goal}", 0)
+                suffix = ""
             else:
-                payload.add_system_message(f"第 {self.deepth} 级目标：{goal}。此目标不作为问题，只是对第 {payload.deepth} 级目标上下文的约束", 0)
+                suffix = f"。此目标不作为问题，只是对第 {payload.deepth} 级目标上下文的约束"
+            payload.add_system_message(f"第 {self.deepth} 级目标：{goal}{suffix}", 0)
         payload.out_schema = {
             AE_IDENT: self.ident,
             AE_OUT_DATA: payload.out_schema,
