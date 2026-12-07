@@ -65,7 +65,8 @@ class AEOrchestrator(AERoleClarify, AERoleOptimize, AERoleGather, AERoleExecute,
             return False
         self._action_catalog = {}
         if self.born_action:
-            self._execute_born_action()
+            # 先根据 inputReason 生成目标写入 input.goal，回包后再 _execute_born_action
+            self.requestTargetFromReason()
         else:
             self._init_action_catalog()
         return True
@@ -97,7 +98,7 @@ class AEOrchestrator(AERoleClarify, AERoleOptimize, AERoleGather, AERoleExecute,
     # action 固定功能描述（做什么，不针对问题）
     ACTION_DESCRIPTIONS = {
         AEAction.clarify_role: "界定角色身份（title）与职责范围（responsibility）",
-        AEAction.optimize_goal: "将原始问题转化为清晰、可执行、可验证的目标与验收标准",
+        AEAction.optimize_goal: "将原始问题转化为清晰、可执行、可验证的目标；原问题或目标不清晰时也可使用",
         AEAction.gather_context: "判定目标是否需要前置背景信息，需要则生成可独立完成的获取任务，不需要则跳过；目标本身可程序化直接完成的数据不在此获取",
         AEAction.execute_script: "编写并运行 python / shell / ruby 脚本完成可程序化执行的工作（查询、计算、调用 API、处理数据、转换文件等），产出 stdout",
         AEAction.decompose: "将目标拆解为互不重叠、合起来完整覆盖目标的最小可独立执行子任务",
@@ -150,6 +151,10 @@ class AEOrchestrator(AERoleClarify, AERoleOptimize, AERoleGather, AERoleExecute,
 
     def _orchestrate(self) -> None:
         """请求 LLM 决策：看上下文全貌 + 可用动作，选择下一步。"""
+        import traceback
+        caller = traceback.extract_stack()[-2]
+        logger.info("[FLOW] _orchestrate called: ident=%s deepth=%s caller=%s:%s",
+                    self.ident, self.deepth, caller.name, caller.lineno)
         decision_temp = min(0.3 + self.decision_round * 0.2, 0.9)
         out_schema = self.generateFlowOutput(AEOrchestratorFunction.receive_orchestrate, {
             "action": llm_generate("选择的动作名"),
@@ -195,12 +200,12 @@ class AEOrchestrator(AERoleClarify, AERoleOptimize, AERoleGather, AERoleExecute,
     # ==================== 决策消息构建 ====================
 
     def _build_decision_messages(self, payload: "AELLMPayload") -> None:
-        """构建 LLM 决策消息到 payload：可用动作（含描述）+ 当前目标 + 指令。"""
-        action_list = "\n".join(f"- {a.value}：{self.ACTION_DESCRIPTIONS[a]}" for a in AEAction)
+        """构建 LLM 决策消息到 payload：可用动作 + 当前目标 + 指令。"""
+        action_names = " / ".join(a.value for a in AEAction)
         target = self.input.get_target() if self.input is not None else ""
         payload.add_user_message(
             f"当前目标：{target}\n\n"
-            f"可用动作（只能从以下选择，不得自创）：\n{action_list}\n\n"
+            f"可用动作（只能从以下选择，不得自创）：{action_names}\n\n"
             "依据当前上下文，选择能达成该目标的下一步动作。"
         )
 
@@ -208,6 +213,8 @@ class AEOrchestrator(AERoleClarify, AERoleOptimize, AERoleGather, AERoleExecute,
 
     def flow_send_request(self, payload: "AELLMPayload") -> None:
         """发送 LLM 请求前加子 flow 结论作为上下文；发起方加角色身份与历次 LLM 交互；super 层层调用。"""
+        logger.info("[FLOW] AEOrchestrator.flow_send_request: ident=%s deepth=%s payload.deepth=%s is_originator=%s",
+                    self.ident, self.deepth, payload.deepth, payload.deepth == self.deepth)
         context = self.flow_context.get_subflow_context()
         if context:
             payload.add_context_message(context)

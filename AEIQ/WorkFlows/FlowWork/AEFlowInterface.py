@@ -48,6 +48,8 @@ class AEFlowInterfaceImpl(AEFlowInterface):
 
     # 接收回包，按 ident 路由：命中自身交 _flow_receive_response，命中子 flow 转发；返回是否成功路由
     def receive_response(self, data: dict) -> bool:
+        logger.info("[FLOW] %s receive_response: self.ident=%s data.ident=%s",
+                    type(self).__name__, self.ident, data.get(AE_IDENT) if isinstance(data, dict) else None)
         if not isinstance(data, dict):
             logger.error(
                 "[d=%s] 收到的数据非 map，无法解析，以错误完成本 flow 闭环: %r",
@@ -78,7 +80,10 @@ class AEFlowInterfaceImpl(AEFlowInterface):
         self.status = AEFlowStatus.complete
         answer = out_schema.get(AE_CONTENT, "") if isinstance(out_schema, dict) else ""
         self.output.outResult = answer
-        self.output.ident = self.ident
+        self.output.source_ident = self.ident  # 记录返回本 output 的 flow（区别于 ident 路由目标）
+        logger.info("[FLOW] %s flow_complete: ident=%s output.ident=%s delegate=%s",
+                    type(self).__name__, self.ident, self.output.ident,
+                    self.delegate.ident if self.delegate is not None else None)
         if self.delegate is not None:
             self.delegate.receive_flow_complete(self.output)
         return True
@@ -101,6 +106,8 @@ class AEFlowInterfaceImpl(AEFlowInterface):
             return False
         command = out_schema.get(AE_funcationkey)
         inner = out_schema.get(AE_OUT_DATA)
+        logger.info("[FLOW] %s _flow_receive_response: ident=%s command=%s keys=%s",
+                    type(self).__name__, self.ident, command, list(out_schema.keys()) if isinstance(out_schema, dict) else None)
         if not self.excutor.contains(command):
             logger.error(
                 "[d=%s] out_schema 内 funcationkey=%r 无效或缺失，以错误完成本 flow 避免卡死: %r",

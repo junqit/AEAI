@@ -44,7 +44,7 @@ class AEFlow(AEFlowInfo, AEFlowDelegateImpl, AEFlowInterfaceImpl):
 
     # 子 flow 完成通知：记录子 flow 结果到 flow_context，其余交 super 路由
     def receive_flow_complete(self, flowOutput) -> bool:
-        sub_flow = self.sub_flow_manager.get_flow(flowOutput.ident)
+        sub_flow = self.sub_flow_manager.get_flow(flowOutput.source_ident)
         if sub_flow is not None:
             self.flow_context.record_subflow_result(sub_flow)
         return super().receive_flow_complete(flowOutput)

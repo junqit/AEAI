@@ -70,10 +70,13 @@ class AEFlowDelegateImpl(AEFlowDelegate):
 
     # 接收 flow 完成通知，按 ident 路由
     def receive_flow_complete(self, flowOutput: 'AEFlowOutput') -> bool:
+        logger.info("[FLOW] %s delegate.receive_flow_complete: self.ident=%s flowOutput.ident=%s match=%s",
+                    type(self).__name__, self.ident, flowOutput.ident, flowOutput.ident == self.ident)
         # 结果是本 flow 要处理的：父处理（全完成 summarize / 未全完成 nextFlow）
         if flowOutput.ident == self.ident:
             flows = self.sub_flow_manager.all_flows()
             if self.sub_flow_manager.is_all_complete():
+                logger.info("[FLOW] %s on_sub_flows_complete: ident=%s deepth=%s", type(self).__name__, self.ident, self.deepth)
                 self.on_sub_flows_complete()
             else:
                 logger.info("[%s][d=%s] 子 flow 未全部完成: %d/%d",
@@ -109,10 +112,12 @@ class AEFlowDelegateImpl(AEFlowDelegate):
     def flow_send_request(self, payload) -> None:
         if self.delegate is None:
             raise RuntimeError("AEFlow delegate 未设置，无法发送请求")
-        # 中间转发层（非发起方）加本级目标作为发起方的上下文约束
-        if payload.deepth != self.deepth:
-            goal = self.input.get_target() if self.input is not None else ""
-            if goal:
+        # 每层加本级目标：发起方作本次请求目标，中间转发层作发起方上下文约束
+        goal = self.input.get_target() if self.input is not None else ""
+        if goal:
+            if payload.deepth == self.deepth:
+                payload.add_system_message(f"第 {self.deepth} 级目标：{goal}", 0)
+            else:
                 payload.add_system_message(f"第 {self.deepth} 级目标：{goal}。此目标不作为问题，只是对第 {payload.deepth} 级目标上下文的约束", 0)
         payload.out_schema = {
             AE_IDENT: self.ident,
