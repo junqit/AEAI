@@ -89,16 +89,13 @@ class AERoleOptimize(AERole):
         out_schema = self.generateFlowOutput(AERoleOptimizeFunction.receiveTargetFromReason, {AE_CONTENT: llm_generate("根据决策原因生成的单一明确可执行目标")})
         payload = AELLMPayload(out_schema=out_schema, deepth=self.deepth, temperature=0.3)
         payload.add_user_message(
-            "根据以下决策原因，生成本次动作要完成的具体、单一、可执行目标。\n"
-            "要求：\n"
-            "- 目标须可由系统自行完成（脚本/API/推理），不得是疑问或要求用户交互；\n"
-            "- 目标须服务于决策原因所述方向，准确、明确、可验证；\n"
-            "- 仅输出目标本身，不解释、不回答。\n\n"
+            f"根据【决策原因】，生成当前目标的一个子目标——必须是子目标，且是一个明确的单体任务。不得是或包含动作名称（如 gather_context/execute_script/answer 等），只描述要达成什么；可由系统自行完成（不得向用户提问或要求交互）；仅输出目标本身。\n"
+            "\n"
             f"【决策原因】\n{reason}"
         )
         self.flow_send_request(payload)
 
-    # 接收生成的目标，存入 input.goal；随后执行 born_action（host 为 AEOrchestrator，仅 born_action 路径触发）
+    # 接收生成的目标，存入 input.goal；随后执行 born_action
     def receiveTargetFromReason(self, data: dict) -> bool:
         goal = data.get(AE_CONTENT) if isinstance(data, dict) else None
         if goal is None and isinstance(data, str):

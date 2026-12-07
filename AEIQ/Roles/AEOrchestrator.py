@@ -206,8 +206,9 @@ class AEOrchestrator(AERoleClarify, AERoleOptimize, AERoleGather, AERoleExecute,
 
     def flow_send_request(self, payload: "AELLMPayload") -> None:
         """发送 LLM 请求前加子 flow 结论作为上下文；发起方加角色身份与历次 LLM 交互；super 层层调用。"""
-        logger.info("[FLOW] AEOrchestrator.flow_send_request: ident=%s deepth=%s payload.deepth=%s is_originator=%s",
-                    self.ident, self.deepth, payload.deepth, payload.deepth == self.deepth)
+        if payload.deepth == self.deepth:
+            logger.info("[FLOW] AEOrchestrator.flow_send_request: ident=%s deepth=%s is_originator=True",
+                        self.ident, self.deepth)
         context = self.flow_context.get_subflow_context()
         if context:
             payload.add_context_message(context)
@@ -249,14 +250,6 @@ class AEOrchestrator(AERoleClarify, AERoleOptimize, AERoleGather, AERoleExecute,
         self._orchestrate()
 
     # ==================== 能力回包 → _orchestrate 由 LLM 确认下一步 ====================
-
-    def receiveContextNeeded(self, data: dict) -> bool:
-        """背景确认回包：无 target → flow_complete；有 target → super 派发子 flow。"""
-        target = str(data.get("target", "") or "").strip() if isinstance(data, dict) else ""
-        if not target:
-            self.flow_complete("")
-            return True
-        return super().receiveContextNeeded(data)
 
     def receiveRoleInfomation(self, data: dict) -> bool:
         """角色信息回包：super 写入 title/responsibility；_orchestrate。"""
