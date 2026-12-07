@@ -31,28 +31,17 @@ class AERoleGather(AERole):
         })
         payload = AELLMPayload(out_schema=out_schema, deepth=self.deepth, temperature=0.3)
         payload.add_user_message(
-            "根据【决策原因】，生成一个系统可自行完成的单一目标以获取必要背景信息。\n"
-            "要求：\n"
-            "- 生成的 target 必须是【总目标】的子项（服务于总目标的分解或前置条件），不得脱离总目标\n"
-            "- target 仅用于获取执行目标所需的前置参数或外部前提（目标之外的信息），须更小、更具体\n"
-            "- target 必须是系统可自行完成的目标（通过脚本/API/技术手段获取），不得是疑问、提问或要求用户交互\n"
-            "- 涉及用户上下文信息时，用技术手段获取，除需用户授权的权限问题外\n"
-            "- 若目标本身已可通过脚本/API 程序化直接完成（如查询数据、调用接口、计算），不得将其本体数据当作背景再派生子任务，target 留空交由 execute_script 直接执行\n"
-            "- 若问题所需信息已完整准确，target 留空\n"
+            f"根据【决策原因】，生成【第 {self.deepth - 1} 级目标】下的一个子目标（二级任务），用于获取其必需的前置信息。target 须更小更具体、系统可自行完成；不是完成上一级目标本身的任务；无需前置信息则留空。\n"
             "\n"
-            "【总目标】\n" + (self.input.get_target() if self.input is not None else "") + "\n\n"
             "【决策原因】\n" + action_result.reason
         )
         self.flow_send_request(payload)
 
-    # 接收背景确认；target 有值则派发子 flow，无值直接推进
+    # 接收背景确认；target 有值则派发子 flow（无 target 由 Orchestrator 覆写 flow_complete）
     def receiveContextNeeded(self, data: dict) -> bool:
         target = ""
         if isinstance(data, dict):
             target = str(data.get("target", "") or "").strip()
-        logger.info("[%s][d=%s] 背景确认需求判定: target=%s", self.title, self.deepth, target)
-        if not target:
-            return False  # 无 target，不需要背景确认；由 Orchestrator 覆写判断后 _orchestrate
         sub = self._create_subflow(target)
         sub.on_flow_start()
         logger.info("[%s][d=%s] 已派发背景确认子 flow", self.title, self.deepth)

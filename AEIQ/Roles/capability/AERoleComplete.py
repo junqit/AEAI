@@ -52,8 +52,5 @@ class AERoleComplete(AERole):
             synthesis = self.input.get_target() if self.input is not None else ""
         else:
             logger.info("[%s][d=%s] LLM 汇总完成，输出结果", self.title, self.deepth)
-        self.flow_complete(
-            {AE_IDENT: self.delegate.ident if self.delegate is not None else self.ident,
-             AE_CONTENT: synthesis},
-        )
+        self.flow_complete(synthesis)
         return True

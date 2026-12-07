@@ -140,4 +140,4 @@ class AEFlowDelegateImpl(AEFlowDelegate):
             r = f.output.outResult or ""
             if r:
                 results.append(r)
-        self.flow_complete({AE_IDENT: self.ident, AE_CONTENT: "\n".join(results)})
+        self.flow_complete("\n".join(results))

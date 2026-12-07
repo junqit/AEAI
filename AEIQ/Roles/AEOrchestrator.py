@@ -57,11 +57,7 @@ class AEOrchestrator(AERoleClarify, AERoleOptimize, AERoleGather, AERoleExecute,
     def on_flow_start(self, flowInput: Optional[AEFlowInput] = None) -> bool:
         if not super().on_flow_start(flowInput):
             logger.warning("[%s][d=%s] on_flow_start 失败：flow 已启动", self.title, self.deepth)
-            self.flow_complete(
-                {AE_IDENT: self.delegate.ident if self.delegate is not None else self.ident,
-                 AE_CONTENT: "flow 已启动，重复启动失败"},
-                AEFlowCompletEvent.error,
-            )
+            self.flow_complete("flow 已启动，重复启动失败", AEFlowCompletEvent.error)
             return False
         self._action_catalog = {}
         if self.born_action:
@@ -180,11 +176,7 @@ class AEOrchestrator(AERoleClarify, AERoleOptimize, AERoleGather, AERoleExecute,
             action = AEAction(result.action)
         except ValueError:
             logger.warning("[%s][d=%s] 未识别的动作 %s，error 终止", self.title, self.deepth, result.action)
-            self.flow_complete(
-                {AE_IDENT: self.delegate.ident if self.delegate is not None else self.ident,
-                 AE_CONTENT: f"未识别的动作：{result.action}"},
-                AEFlowCompletEvent.error,
-            )
+            self.flow_complete(f"未识别的动作：{result.action}", AEFlowCompletEvent.error)
             return True
 
         if action == AEAction.complete:
@@ -259,11 +251,12 @@ class AEOrchestrator(AERoleClarify, AERoleOptimize, AERoleGather, AERoleExecute,
     # ==================== 能力回包 → _orchestrate 由 LLM 确认下一步 ====================
 
     def receiveContextNeeded(self, data: dict) -> bool:
-        """背景确认回包：super 派发子 flow；无 target → _orchestrate。"""
-        result = super().receiveContextNeeded(data)
-        if not result:
-            self._orchestrate()
-        return True
+        """背景确认回包：无 target → flow_complete；有 target → super 派发子 flow。"""
+        target = str(data.get("target", "") or "").strip() if isinstance(data, dict) else ""
+        if not target:
+            self.flow_complete("")
+            return True
+        return super().receiveContextNeeded(data)
 
     def receiveRoleInfomation(self, data: dict) -> bool:
         """角色信息回包：super 写入 title/responsibility；_orchestrate。"""

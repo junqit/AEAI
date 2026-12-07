@@ -66,11 +66,7 @@ class AERoleDecompose(AERole):
                 first_child = child
         if first_child is None:
             logger.warning("[%s][d=%s] 任务拆解为空或无可派发任务，以错误完成本 flow 避免卡死", self.title, self.deepth)
-            self.flow_complete(
-                {AE_IDENT: self.delegate.ident if self.delegate is not None else self.ident,
-                 AE_CONTENT: "任务拆解为空或无可派发任务"},
-                AEFlowCompletEvent.error,
-            )
+            self.flow_complete("任务拆解为空或无可派发任务", AEFlowCompletEvent.error)
             return False
         # 串行：首个启动，余者由 receive_flow_complete 的 next_flow 逐个推进
         first_child.on_flow_start()

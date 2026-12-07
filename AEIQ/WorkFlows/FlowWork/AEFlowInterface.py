@@ -55,7 +55,7 @@ class AEFlowInterfaceImpl(AEFlowInterface):
                 "[d=%s] 收到的数据非 map，无法解析，以错误完成本 flow 闭环: %r",
                 self.deepth, data,
             )
-            self.flow_complete({AE_IDENT: self.ident, AE_CONTENT: "回包非 map，无法解析"}, AEFlowCompletEvent.error)
+            self.flow_complete("回包非 map，无法解析", AEFlowCompletEvent.error)
             return False
 
         ident = data.get(AE_IDENT)
@@ -74,15 +74,14 @@ class AEFlowInterfaceImpl(AEFlowInterface):
         return False
 
     # 置 complete、赋值 outResult，通知父 flow
-    def flow_complete(self, out_schema: "Optional[dict]", event: "AEFlowCompletEvent" = AEFlowCompletEvent.start) -> bool:
+    def flow_complete(self, answer: str, event: "AEFlowCompletEvent" = AEFlowCompletEvent.start) -> bool:
         if self.status == AEFlowStatus.complete:
             logger.error(
-                "[%s][d=%s] flow_complete 重复完成，忽略（幂等保护）: event=%s out_schema=%r",
-                type(self).__name__, self.deepth, event, out_schema,
+                "[%s][d=%s] flow_complete 重复完成，忽略（幂等保护）: event=%s answer=%r",
+                type(self).__name__, self.deepth, event, answer,
             )
             return True
         self.status = AEFlowStatus.complete
-        answer = out_schema.get(AE_CONTENT, "") if isinstance(out_schema, dict) else ""
         self.output.outResult = answer
         self.output.source_ident = self.ident  # 记录返回本 output 的 flow（区别于 ident 路由目标）
         logger.info("[FLOW] %s flow_complete: ident=%s output.ident=%s delegate=%s",
@@ -106,7 +105,7 @@ class AEFlowInterfaceImpl(AEFlowInterface):
                 "[d=%s] out_schema 非 map，以错误完成本 flow 避免卡死: %r",
                 self.deepth, out_schema,
             )
-            self.flow_complete({AE_IDENT: self.ident, AE_CONTENT: "回包非 map，无法处理"}, AEFlowCompletEvent.error)
+            self.flow_complete("回包非 map，无法处理", AEFlowCompletEvent.error)
             return False
         command = out_schema.get(AE_funcationkey)
         inner = out_schema.get(AE_OUT_DATA)
@@ -117,7 +116,7 @@ class AEFlowInterfaceImpl(AEFlowInterface):
                 "[d=%s] out_schema 内 funcationkey=%r 无效或缺失，以错误完成本 flow 避免卡死: %r",
                 self.deepth, command, out_schema,
             )
-            self.flow_complete({AE_IDENT: self.ident, AE_CONTENT: "回包 funcationkey 无效，无法路由处理"}, AEFlowCompletEvent.error)
+            self.flow_complete("回包 funcationkey 无效，无法路由处理", AEFlowCompletEvent.error)
             return False
         self.excutor.exec(command, inner)
         return True

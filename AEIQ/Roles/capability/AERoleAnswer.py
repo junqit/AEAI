@@ -28,11 +28,7 @@ class AERoleAnswer(AERole):
             answer_target = self.input.get_target()
         if not answer_target:
             logger.warning("[%s][d=%s] 无可作答问题，以错误完成本 flow 避免卡死", self.title, self.deepth)
-            self.flow_complete(
-                {AE_IDENT: self.delegate.ident if self.delegate is not None else self.ident,
-                 AE_CONTENT: "无可作答问题"},
-                AEFlowCompletEvent.error,
-            )
+            self.flow_complete("无可作答问题", AEFlowCompletEvent.error)
             return False
         out_schema = self.generateFlowOutput(AEFunctional.receive_summarize_result, self.output.out_schema)
         payload = AELLMPayload(out_schema=out_schema, deepth=self.deepth, temperature=0.7)
@@ -47,8 +43,5 @@ class AERoleAnswer(AERole):
             answer = data.get(AE_CONTENT, "") or ""
         elif isinstance(data, str):
             answer = data
-        self.flow_complete(
-            {AE_IDENT: self.delegate.ident if self.delegate is not None else self.ident,
-             AE_CONTENT: answer},
-        )
+        self.flow_complete(answer)
         return True

@@ -209,14 +209,9 @@ class AERoleExecute(AERole):
         results = self._stdout if self._stdout else ""
         if not results:
             logger.warning("[%s][d=%s] 脚本未通过验证，以错误完成", self.title, self.deepth)
-            self.flow_complete(
-                {AE_IDENT: self.delegate.ident if self.delegate is not None else self.ident,
-                 AE_CONTENT: "脚本执行未通过验证"},
-                AEFlowCompletEvent.error,
-            )
+            self.flow_complete("脚本执行未通过验证", AEFlowCompletEvent.error)
             return
-        delegate_ident = self.delegate.ident if self.delegate is not None else self.ident
-        self.flow_complete({AE_IDENT: delegate_ident, AE_CONTENT: results})
+        self.flow_complete(results)
 
     # 容错解析 0-100 整数分值；失败返回 0
     @staticmethod
