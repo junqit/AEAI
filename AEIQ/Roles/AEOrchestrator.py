@@ -20,15 +20,15 @@ from Context.Context.AELLMPayload import AELLMPayload, llm_generate
 from Tools.Excutor.AERuntimeExcutor import AEFunctional
 from Roles.RoleBase.AERoleType import AEAction
 from WorkFlows.FlowWork.AEFlowContext import ActionResult
-from Roles.capability.AERoleClarify import AERoleClarify
-from Roles.capability.AERoleOptimize import AERoleOptimize
-from Roles.capability.AERoleGather import AERoleGather
-from Roles.capability.AERoleVerify import AERoleVerify
-from Roles.capability.AERoleComplete import AERoleComplete
+from Roles.capability.clarify.AERoleClarify import AERoleClarify
+from Roles.capability.optimize.AERoleOptimize import AERoleOptimize
+from Roles.capability.gather.AERoleGather import AERoleGather
+from Roles.capability.verify.AERoleVerify import AERoleVerify
+from Roles.capability.complete.AERoleComplete import AERoleComplete
 from Roles.RoleBase.AERoleBase import AERoleBase
-from Roles.capability.AERoleDecompose import AERoleDecompose
-from Roles.capability.AERoleAnswer import AERoleAnswer
-from Roles.capability.AERoleExecute import AERoleExecute
+from Roles.capability.decompose.AERoleDecompose import AERoleDecompose
+from Roles.capability.answer.AERoleAnswer import AERoleAnswer
+from Roles.capability.execute.AERoleExecute import AERoleExecute
 
 logger = logging.getLogger(__name__)
 
