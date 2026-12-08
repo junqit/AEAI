@@ -202,8 +202,8 @@ class AEOrchestrator(AERoleClarify, AERoleOptimize, AERoleGather, AERoleExecute,
 
     # ==================== LLM 请求：统一加角色身份与上下文 ====================
 
-    def flow_send_request(self, payload: "AELLMPayload") -> None:
-        """发送 LLM 请求前加子 flow 结论作为上下文；发起方加角色身份与历次 LLM 交互；super 层层调用。"""
+    def flow_send_request(self, payload: "AELLMPayload", include_llm_history: bool = True) -> None:
+        """发送 LLM 请求前加子 flow 结论作为上下文；发起方加角色身份与（可选）历次 LLM 交互；super 层层调用。"""
         if payload.deepth == self.deepth:
             logger.info("[FLOW] AEOrchestrator.flow_send_request: ident=%s deepth=%s is_originator=True",
                         self.ident, self.deepth)
@@ -215,9 +215,10 @@ class AEOrchestrator(AERoleClarify, AERoleOptimize, AERoleGather, AERoleExecute,
             role_brief = self.role_brief()
             if role_brief:
                 payload.add_system_message(role_brief, 0)
-            llm_history = self.flow_context.get_llm_history()
-            if llm_history:
-                payload.add_context_message(f"历次 LLM 交互：\n{llm_history}")
+            if include_llm_history:
+                llm_history = self.flow_context.get_llm_history()
+                if llm_history:
+                    payload.add_context_message(f"历次 LLM 交互：\n{llm_history}")
             user_content = payload.get_user_message()
             if user_content:
                 self.flow_context.record_llm_request(user_content)

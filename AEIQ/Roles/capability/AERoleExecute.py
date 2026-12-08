@@ -136,7 +136,7 @@ class AERoleExecute(AERole):
             )
         payload.add_user_message(user_msg)
         logger.info("[%s][d=%s] 请求 LLM 生成 %s 脚本（第 %d 次）", self.title, self.deepth, self.type, self._attempts + 1)
-        self.flow_send_request(payload)
+        self.flow_send_request(payload, include_llm_history=False)
 
     # 验证：请求 LLM 评判执行结果（0-100）。
     def _request_verify(self) -> None:
