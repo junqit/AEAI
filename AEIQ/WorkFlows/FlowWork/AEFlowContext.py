@@ -27,7 +27,7 @@ class AEStepResult:
         if self.action:
             parts.append(f"[{self.action}]")
         if self.target:
-            parts.append(f"目标：{self.target}")
+            parts.append(f"任务：{self.target}")
         if self.result:
             parts.append(f"结果：{self.result}")
         return "\n".join(parts)

@@ -89,7 +89,7 @@ class AERoleOptimize(AERole):
         out_schema = self.generateFlowOutput(AERoleOptimizeFunction.receiveTargetFromReason, {AE_CONTENT: llm_generate("根据决策原因生成的单一明确可执行目标")})
         payload = AELLMPayload(out_schema=out_schema, deepth=self.deepth, temperature=0.3)
         payload.add_user_message(
-            f"根据【决策原因】，生成当前目标的一个子目标——必须是子目标，且是一个明确的单体任务。不得是或包含动作名称（如 gather_context/execute_script/answer 等），只描述要达成什么；可由系统自行完成（不得向用户提问或要求交互）；仅输出目标本身。\n"
+            f"根据【决策原因】，生成当前目标的一个子目标——必须是子目标，且是一个明确的单体任务。目标任务由当前系统完成，不要询问用户。仅输出目标本身。\n"
             "\n"
             f"【决策原因】\n{reason}"
         )

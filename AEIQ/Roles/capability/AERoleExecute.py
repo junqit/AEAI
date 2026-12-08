@@ -48,6 +48,8 @@ class AERoleExecute(AERole):
     # 当前执行结果
     _stdout: str = ""
     _error: str = ""
+    _attempts: int = 0
+    _verify_reason: str = ""
 
     # ==================== 流程入口 ====================
 
@@ -103,19 +105,20 @@ class AERoleExecute(AERole):
         })
         payload = AELLMPayload(out_schema=out_schema, deepth=self.deepth, temperature=0.3)
         payload.add_user_message(
-            "请根据目标与环境，选择最匹配的脚本类型，输出 JSON，含：\n"
+            f"环境信息：\n{self.env_info}\n\n"
+            "请根据当前目标与环境，选择最匹配的脚本类型，输出 JSON，含：\n"
             "  - type：在 python / shell / ruby 中选择匹配的一种\n"
             "  - reason：简短说明为何该类型匹配"
         )
         logger.info("[%s][d=%s] 请求 LLM 选脚本类型", self.title, self.deepth)
         self.flow_send_request(payload)
 
-    # 生成：请求 LLM 生成或修正脚本。
+    # 生成：请求 LLM 生成或修正脚本（重试时带上次失败原因 + 程序输出）。
     def _request_generate(self) -> None:
         from Context.Context.AELLMPayload import AELLMPayload, llm_generate
         out_schema = self.generateFlowOutput(AERoleExecuteFunction.receive_generate, {"script": llm_generate("可执行的脚本文本")})
         payload = AELLMPayload(out_schema=out_schema, deepth=self.deepth, temperature=0.4)
-        payload.add_user_message(
+        user_msg = (
             f"请用 {self.type} 编写一个可独立执行的脚本，使其执行后在 stdout 产出目标结果。"
             "严格输出 JSON，含：\n  - script：纯代码\n\n"
             "要求：\n"
@@ -124,7 +127,15 @@ class AERoleExecute(AERole):
             "- 可无人值守执行，禁止交互输入，参数硬编码或环境变量\n"
             "- stdout 只输出最终结果"
         )
-        logger.info("[%s][d=%s] 请求 LLM 生成 %s 脚本", self.title, self.deepth, self.type)
+        if self._attempts > 0:
+            last_output = self._error if self._error else self._stdout
+            user_msg += (
+                f"\n\n—— 第 {self._attempts} 次尝试未通过验证，请修正脚本 ——\n"
+                f"上次程序输出：\n{last_output[:2000]}\n"
+                f"验证失败原因：{self._verify_reason}"
+            )
+        payload.add_user_message(user_msg)
+        logger.info("[%s][d=%s] 请求 LLM 生成 %s 脚本（第 %d 次）", self.title, self.deepth, self.type, self._attempts + 1)
         self.flow_send_request(payload)
 
     # 验证：请求 LLM 评判执行结果（0-100）。
@@ -136,7 +147,7 @@ class AERoleExecute(AERole):
         })
         payload = AELLMPayload(out_schema=out_schema, deepth=self.deepth, temperature=0.3)
         payload.add_user_message(
-            "请根据目标，评判程序输出是否达成目标，输出 JSON，含：\n"
+            "请根据当前目标，评判程序输出是否达成当前目标，输出 JSON，含：\n"
             "  - score：0 到 100 的整数分值（100 为完全符合）\n"
             "  - reason：若不达标，给出原因；达标则留空\n"
             "须通读全部程序输出综合判断，不得只看开头即下结论。"
@@ -182,6 +193,8 @@ class AERoleExecute(AERole):
         if score >= self.PASS_SCORE:
             self._complete()
         else:
+            self._verify_reason = str(data.get("reason", "") or "").strip()
+            self._attempts += 1
             self._request_generate()
         return True
 
