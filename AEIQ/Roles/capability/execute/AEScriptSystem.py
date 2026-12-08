@@ -15,7 +15,7 @@ logger = logging.getLogger(__name__)
 _SCRIPT_RUNTIMES = {
     "python": ["pip", "list", "--format=freeze"],
     "ruby": ["gem", "list"],
-    "zsh": None,
+    "zsh": ["brew", "list", "--versions"],
 }
 
 
@@ -62,8 +62,10 @@ class AEScriptSystem:
         libs: List[str] = []
         pkg_cmd = _SCRIPT_RUNTIMES.get(name)
         if pkg_cmd and shutil.which(pkg_cmd[0]):
+            # zsh 用 brew list --versions，其他用各自包管理器
+            cmd = pkg_cmd if name != "zsh" else ["brew", "list", "--versions"]
             try:
-                result = subprocess.run(pkg_cmd, capture_output=True, text=True, timeout=15)
+                result = subprocess.run(cmd, capture_output=True, text=True, timeout=15)
                 if result.returncode == 0:
                     libs = [l.strip() for l in result.stdout.strip().splitlines() if l.strip()]
             except Exception:
