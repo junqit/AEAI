@@ -49,8 +49,7 @@ class AEOrchestrator(AERoleClarify, AERoleOptimize, AERoleGather, AERoleExecute,
     flow 自身状态（title/responsibility/input.goal 等）直接读取，不经 AEFlowContext 中转。
     """
 
-    # 已发起的决策轮数（每个 action 后 LLM 决定下一步的计数；温度递增与防循环用）
-    decision_round: int = 0
+    # action 规则与范围描述（由 LLM 在启动时生成）
     # action 规则与范围描述（由 LLM 在启动时生成）
     _action_catalog: Dict[str, str] = {}
 
@@ -147,22 +146,17 @@ class AEOrchestrator(AERoleClarify, AERoleOptimize, AERoleGather, AERoleExecute,
 
     def _orchestrate(self) -> None:
         """请求 LLM 决策：看上下文全貌 + 可用动作，选择下一步。"""
-        decision_temp = min(0.3 + self.decision_round * 0.2, 0.9)
         out_schema = self.generateFlowOutput(AEOrchestratorFunction.receive_orchestrate, {
             "action": llm_generate("选择的动作名"),
             "reason": llm_generate("选择该动作的原因"),
         })
-        payload = AELLMPayload(out_schema=out_schema, deepth=self.deepth, temperature=decision_temp)
+        payload = AELLMPayload(out_schema=out_schema, deepth=self.deepth, temperature=0.3)
         self._build_decision_messages(payload)
-        logger.info("[%s][d=%s] 编排决策第 %d 轮（temperature=%.1f）",
-                    self.title, self.deepth, self.decision_round + 1, decision_temp)
-        self.decision_round += 1
         self.flow_send_request(payload)
 
     def receive_orchestrate(self, data: dict) -> bool:
         """LLM 决策回包：执行选定的动作。"""
-        self.decision_round = 0  # 每次收到重置，下轮决策从 0 开始
-        result = ActionResult.from_data(data)  # 整体解析 action + target + reason
+        result = ActionResult.from_data(data)
 
         logger.info("[%s][d=%s] LLM 决策: action=%s, reason=%s",
                     self.title, self.deepth, result.action, result.reason[:80])
