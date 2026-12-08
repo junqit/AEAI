@@ -17,6 +17,15 @@ class AEScriptStep:
     _reason: str = ""
     _attempts: int = 0
 
+    def __init__(self, script: str = "", stdout: str = "", error: str = "",
+                 score: int = 0, reason: str = "", attempts: int = 0):
+        self._script = script
+        self._stdout = stdout
+        self._error = error
+        self._score = score
+        self._reason = reason
+        self._attempts = attempts
+
     @property
     def script(self) -> str:
         return self._script

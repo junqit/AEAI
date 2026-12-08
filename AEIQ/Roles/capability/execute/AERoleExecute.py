@@ -143,6 +143,7 @@ class AERoleExecute(AERole):
 
     # 生成回包：执行脚本后请求验证。
     def receive_generate(self, data: dict) -> bool:
+        logger.info("[%s][d=%s] receive_generate 收到回包", self.title, self.deepth)
         script = data.get("script") if isinstance(data, dict) else None
         if script is None and isinstance(data, str):
             script = data
