@@ -37,7 +37,7 @@ class AERoleDecompose(AERole):
             payload.add_system_message(self.role.workflow_rule)
         payload.add_user_message(
             f"问题/目标：{question}\n\n"
-            f"请将上述问题拆解为最小颗粒度的串行任务，输出 JSON 数组填入 tasks 字段，"
+            f"请将上述问题拆解为最小颗粒度的串行任务，填入 tasks 字段，"
             f"每项含 goal 与 expected_output，按串行顺序排列。"
         )
         self.flow_send_request(payload)

@@ -106,7 +106,7 @@ class AERoleExecute(AERole):
         payload = AELLMPayload(out_schema=out_schema, deepth=self.deepth, temperature=0.3)
         payload.add_user_message(
             f"环境信息：\n{self.env_info}\n\n"
-            "请根据当前目标与环境，选择最匹配的脚本类型，输出 JSON，含：\n"
+            "请根据当前目标与环境，选择最匹配的脚本类型，含以下字段：\n"
             "  - type：在 python / shell / ruby 中选择匹配的一种\n"
             "  - reason：简短说明为何该类型匹配"
         )
@@ -120,7 +120,7 @@ class AERoleExecute(AERole):
         payload = AELLMPayload(out_schema=out_schema, deepth=self.deepth, temperature=0.4)
         user_msg = (
             f"请用 {self.type} 编写一个可独立执行的脚本，使其执行后在 stdout 产出目标结果。"
-            "严格输出 JSON，含：\n  - script：纯代码\n\n"
+            "严格按以下结构输出，含：\n  - script：纯代码\n\n"
             "要求：\n"
             "- 切实解决目标，不得拒绝或用占位符绕过\n"
             "- 不得捏造数据，所需数据须真实获取或计算\n"
@@ -147,7 +147,7 @@ class AERoleExecute(AERole):
         })
         payload = AELLMPayload(out_schema=out_schema, deepth=self.deepth, temperature=0.3)
         payload.add_user_message(
-            "请根据当前目标，评判程序输出是否达成当前目标，输出 JSON，含：\n"
+            "请根据当前目标，评判程序输出是否达成当前目标，含以下字段：\n"
             "  - score：0 到 100 的整数分值（100 为完全符合）\n"
             "  - reason：若不达标，给出原因；达标则留空\n"
             "须通读全部程序输出综合判断，不得只看开头即下结论。"
