@@ -61,7 +61,7 @@ class AERoleExecute(AERole):
 
     # 探测环境：委托 AEScriptSystem 获取系统+脚本+库信息，完成后选脚本类型。
     def _detect_env(self) -> None:
-        self.env_info = AEScriptSystem.get_env_info()
+        self.env_info = AEScriptSystem().get_env_info()
         self.env_detected = True
         logger.info("[%s][d=%s] 环境探测完成", self.title, self.deepth)
         self._request_select_type()
