@@ -147,10 +147,6 @@ class AEOrchestrator(AERoleClarify, AERoleOptimize, AERoleGather, AERoleExecute,
 
     def _orchestrate(self) -> None:
         """请求 LLM 决策：看上下文全貌 + 可用动作，选择下一步。"""
-        import traceback
-        caller = traceback.extract_stack()[-2]
-        logger.info("[FLOW] _orchestrate called: ident=%s deepth=%s caller=%s:%s",
-                    self.ident, self.deepth, caller.name, caller.lineno)
         decision_temp = min(0.3 + self.decision_round * 0.2, 0.9)
         out_schema = self.generateFlowOutput(AEOrchestratorFunction.receive_orchestrate, {
             "action": llm_generate("选择的动作名"),
