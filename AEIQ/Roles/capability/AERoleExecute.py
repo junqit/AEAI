@@ -50,6 +50,8 @@ class AERoleExecute(AERole):
     _error: str = ""
     _attempts: int = 0
     _verify_reason: str = ""
+    _last_script: str = ""
+    _last_score: int = 0
 
     # ==================== 流程入口 ====================
 
@@ -131,8 +133,9 @@ class AERoleExecute(AERole):
             last_output = self._error if self._error else self._stdout
             user_msg += (
                 f"\n\n—— 第 {self._attempts} 次尝试未通过验证，请修正脚本 ——\n"
-                f"上次程序输出：\n{last_output[:2000]}\n"
-                f"验证失败原因：{self._verify_reason}"
+                f"上次脚本：\n{self._last_script}\n"
+                f"上次程序输出：\n{last_output}\n"
+                f"验证结果：score={self._last_score}，原因：{self._verify_reason}"
             )
         payload.add_user_message(user_msg)
         logger.info("[%s][d=%s] 请求 LLM 生成 %s 脚本（第 %d 次）", self.title, self.deepth, self.type, self._attempts + 1)
@@ -181,6 +184,7 @@ class AERoleExecute(AERole):
             logger.warning("[%s][d=%s] 生成脚本为空，重新生成", self.title, self.deepth)
             self._request_generate()
             return True
+        self._last_script = script
         self._run_script(script)
         return True
 
@@ -194,6 +198,7 @@ class AERoleExecute(AERole):
             self._complete()
         else:
             self._verify_reason = str(data.get("reason", "") or "").strip()
+            self._last_score = score
             self._attempts += 1
             self._request_generate()
         return True
