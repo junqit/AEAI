@@ -138,11 +138,11 @@ class AEScriptSystem:
         info = self._runtimes.get(name)
         return info["libs"] if info else []
 
-    # 完整环境信息（系统 + 可写目录 + 能力 + 运行时 + 已装库）
+    # 完整环境信息（系统 + 可写目录 + 支持能力 + 不支持能力 + 运行时 + 已装库）
     def get_env_info(self) -> str:
         parts = [self._system_info, f"可写目录: {self._work_dir}"]
-        parts.append("可用能力: " + "、".join(_SYSTEM_CAPABILITIES))
-        parts.append("不可用能力: " + "、".join(_SYSTEM_UNAVAILABLE))
+        parts.append("当前系统支持: " + "、".join(_SYSTEM_CAPABILITIES))
+        parts.append("当前系统不支持: " + "、".join(_SYSTEM_UNAVAILABLE))
         for name, info in self._runtimes.items():
             if not info["installed"]:
                 parts.append(f"{name}: 未安装")
