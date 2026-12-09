@@ -98,12 +98,11 @@ class AEUserContext:
         """在 loop 上 await async LLM，回复到达后回填信封并 dispatch 驱动 flow（与请求同在一个异步线程）。"""
         from ..Context.AELLMClient import send_llm_request
         # system 铁律 + 系统能力，prepend 到最前
-        from Roles.capability.execute.AEScriptSystem import _SYSTEM_CAPABILITIES, _SYSTEM_UNAVAILABLE
+        from Roles.capability.execute.AEScriptSystem import _SYSTEM_UNAVAILABLE
         payload.add_system_message(
             "不得编造、臆测或凭空生成未经验证的信息。"
             "涉及外部数据时须通过脚本获取（系统可执行脚本：网络访问、API调用、文件读写、数据处理等）。"
             "脚本无法获取的，明确说明信息不足。\n"
-            f"当前系统支持: {'、'.join(_SYSTEM_CAPABILITIES)}\n"
             f"当前系统不支持: {'、'.join(_SYSTEM_UNAVAILABLE)}",
             0,
         )
