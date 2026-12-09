@@ -47,6 +47,7 @@ class AERoleExecute(AERole):
     type: str = ""
     env_info: str = ""
     env_detected: bool = False
+    _attempts: int = 0
     _current_step: AEScriptStep = field(default_factory=AEScriptStep)
 
     # ==================== 流程入口 ====================
@@ -56,6 +57,7 @@ class AERoleExecute(AERole):
         self.type = ""
         self.env_info = ""
         self.env_detected = False
+        self._attempts = 0
         self._current_step = AEScriptStep()
         self._detect_env()
 
@@ -99,13 +101,13 @@ class AERoleExecute(AERole):
             "- 可无人值守执行，禁止交互输入，参数硬编码或环境变量\n"
             "- stdout 只输出最终结果"
         )
-        if self._current_step.attempts > 0:
+        if self._attempts > 0:
             user_msg += (
-                f"\n\n—— 第 {self._current_step.attempts} 次尝试未通过验证，请修正脚本 ——\n"
+                f"\n\n—— 第 {self._attempts} 次尝试未通过验证，请修正脚本 ——\n"
                 f"{self._current_step.to_prompt()}"
             )
         payload.add_user_message(user_msg)
-        logger.info("[%s][d=%s] 请求 LLM 生成 %s 脚本（第 %d 次）", self.title, self.deepth, self.type, self._current_step.attempts + 1)
+        logger.info("[%s][d=%s] 请求 LLM 生成 %s 脚本（第 %d 次）", self.title, self.deepth, self.type, self._attempts + 1)
         self.flow_send_request(payload, include_llm_history=False)
 
     # 验证：请求 LLM 评判执行结果（0-100）。
@@ -117,7 +119,7 @@ class AERoleExecute(AERole):
         })
         payload = AELLMPayload(out_schema=out_schema, deepth=self.deepth, temperature=0.3)
         payload.add_user_message(
-            f"程序输出：\n{self._current_step.output}\n\n"
+            f"{self._current_step.to_prompt()}\n\n"
             "请根据当前目标，评判程序输出是否达成当前目标，含以下字段：\n"
             "  - score：0 到 100 的整数分值（100 为完全符合）\n"
             "  - reason：若不达标，给出原因；达标则留空\n"
@@ -165,6 +167,7 @@ class AERoleExecute(AERole):
         if self._current_step.passed:
             self._complete()
         else:
+            self._attempts += 1
             self._request_generate()
         return True
 

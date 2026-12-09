@@ -15,16 +15,14 @@ class AEScriptStep:
     _error: str = ""
     _score: int = 0
     _reason: str = ""
-    _attempts: int = 0
 
     def __init__(self, script: str = "", stdout: str = "", error: str = "",
-                 score: int = 0, reason: str = "", attempts: int = 0):
+                 score: int = 0, reason: str = ""):
         self._script = script
         self._stdout = stdout
         self._error = error
         self._score = score
         self._reason = reason
-        self._attempts = attempts
 
     @property
     def script(self) -> str:
@@ -59,10 +57,6 @@ class AEScriptStep:
         return self._reason
 
     @property
-    def attempts(self) -> int:
-        return self._attempts
-
-    @property
     def output(self) -> str:
         """执行结果（error 优先，无则 stdout）。"""
         return self._error if self._error else self._stdout
@@ -79,7 +73,6 @@ class AEScriptStep:
             data = {}
         self._score = self._parse_score(data.get("score"))
         self._reason = str(data.get("reason", "") or "").strip()
-        self._attempts += 1
 
     # 容错解析 0-100 整数分值；失败返回 0
     @staticmethod
@@ -106,4 +99,4 @@ class AEScriptStep:
             parts.append(f"分数：{self._score}")
         if self._reason:
             parts.append(f"原因：{self._reason}")
-        return "\n".join(parts)
+        return "\n\n".join(parts)
