@@ -123,7 +123,7 @@ class AERoleExecute(AERole):
             "须通读全部程序输出综合判断，不得只看开头即下结论。"
         )
         logger.info("[%s][d=%s] 请求 LLM 验证脚本执行结果", self.title, self.deepth)
-        self.flow_send_request(payload)
+        self.flow_send_request(payload, include_llm_history=False)
 
     # ==================== 各步骤回包 ====================
 
