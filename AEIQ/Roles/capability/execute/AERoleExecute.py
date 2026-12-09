@@ -93,12 +93,14 @@ class AERoleExecute(AERole):
         out_schema = self.generateFlowOutput(AERoleExecuteFunction.receive_generate, {"script": llm_generate("可执行的脚本文本")})
         payload = AELLMPayload(out_schema=out_schema, deepth=self.deepth, temperature=0.4)
         user_msg = (
+            f"环境信息：\n{self.env_info}\n\n"
             f"请用 {self.type} 编写一个可独立执行的脚本，使其执行后在 stdout 产出目标结果。"
             "严格按以下结构输出，含：\n  - script：纯代码\n\n"
             "要求：\n"
             "- 切实解决目标，不得拒绝或用占位符绕过\n"
             "- 不得捏造数据，所需数据须真实获取或计算\n"
             "- 可无人值守执行，禁止交互输入，参数硬编码或环境变量\n"
+            "- 如需写文件，必须写入环境信息中的可写目录\n"
             "- stdout 只输出最终结果"
         )
         if self._attempts > 0:
