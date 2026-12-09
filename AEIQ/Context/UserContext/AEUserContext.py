@@ -103,7 +103,7 @@ class AEUserContext:
             "不得编造、臆测或凭空生成未经验证的信息。"
             "涉及外部数据时须通过脚本获取（系统可执行脚本：网络访问、API调用、文件读写、数据处理等）。"
             "脚本无法获取的，明确说明信息不足。\n"
-            f"当前系统不支持: {'、'.join(_SYSTEM_UNAVAILABLE)}",
+            f"当前系统不支持的硬件能力: {'、'.join(_SYSTEM_UNAVAILABLE)}",
             0,
         )
         envelope = await send_llm_request(payload)
