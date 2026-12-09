@@ -5,7 +5,7 @@ AERoleBase - 角色 Flow 基类。
 """
 import logging
 
-from Roles.RoleBase.AERoleType import get_role_iron_law
+from Roles.RoleBase.AERoleType import AERoleParamInfo
 from Roles.RoleBase.AERole import AERole
 
 logger = logging.getLogger(__name__)
@@ -27,16 +27,13 @@ class AERoleBase(AERole):
         parts.append(super().flow_description())
         return "".join(parts)
 
-    # 组装身份与能力范围描述，末尾追加角色铁律
+    # 组装身份与能力范围描述
     def role_brief(self) -> str:
         parts = []
         if len(self.title) > 0:
             parts.append(f"身份：{self.title}")
         if len(self.responsibility) > 0:
             parts.append(f"能力范围：{self.responsibility}")
-        iron_law = get_role_iron_law(self.role.role if self.role is not None else None)
-        if iron_law:
-            parts.append(iron_law)
         if len(parts) == 0:
             return ""
         return "".join(parts)
