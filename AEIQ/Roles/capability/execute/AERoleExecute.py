@@ -117,6 +117,7 @@ class AERoleExecute(AERole):
         })
         payload = AELLMPayload(out_schema=out_schema, deepth=self.deepth, temperature=0.3)
         payload.add_user_message(
+            f"程序输出：\n{self._current_step.output}\n\n"
             "请根据当前目标，评判程序输出是否达成当前目标，含以下字段：\n"
             "  - score：0 到 100 的整数分值（100 为完全符合）\n"
             "  - reason：若不达标，给出原因；达标则留空\n"
