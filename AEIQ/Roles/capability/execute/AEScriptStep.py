@@ -102,7 +102,8 @@ class AEScriptStep:
             parts.append(f"脚本：\n{self._script}")
         if self.output:
             parts.append(f"执行结果：\n{self.output}")
-        parts.append(f"分数：{self._score}")
+        if self._score > 0:
+            parts.append(f"分数：{self._score}")
         if self._reason:
             parts.append(f"原因：{self._reason}")
         return "\n".join(parts)
