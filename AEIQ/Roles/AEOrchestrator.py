@@ -94,7 +94,7 @@ class AEOrchestrator(AERoleClarify, AERoleOptimize, AERoleGather, AERoleExecute,
         """请求 LLM 决策：看上下文全貌 + 可用动作，选择下一步。"""
         out_schema = self.generateFlowOutput(AEOrchestratorFunction.receive_orchestrate, {
             "action": llm_generate("选择的动作名"),
-            "reason": llm_generate("原因"),
+            "reason": llm_generate("选择该动作的原因，不含动作名"),
         })
         payload = AELLMPayload(out_schema=out_schema, deepth=self.deepth, temperature=0.3)
         self._build_decision_messages(payload)
