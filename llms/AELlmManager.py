@@ -45,7 +45,7 @@ class AELlmManager:
         self._init_providers()
 
         # 从环境变量获取默认 LLM 类型（直接用枚举值反查，无需维护字符串映射表）
-        default_llm = os.getenv("DEFAULT_LLM_TYPE", "claude").lower()
+        default_llm = os.getenv("DEFAULT_LLM_TYPE", "zhipu").lower()
         try:
             self.llm_type = AELLMType(default_llm)
         except ValueError:
