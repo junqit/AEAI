@@ -18,6 +18,28 @@ _SCRIPT_RUNTIMES = {
     "zsh": ["brew", "list", "--versions"],
 }
 
+# 系统支持的能力（脚本可调用的）
+_SYSTEM_CAPABILITIES = [
+    "网络访问（HTTP/HTTPS 请求、API 调用、网页爬虫、文件下载）",
+    "文件读写（限于可写目录）",
+    "系统命令执行（subprocess，调用系统工具）",
+    "数据处理（JSON/XML/CSV 解析、计算、转换）",
+]
+
+# 系统不支持的能力（脚本无法调用的，需要明确告知 LLM）
+_SYSTEM_UNAVAILABLE = [
+    "GPS 定位（无法获取精确地理位置，只能通过 IP 定位粗略位置）",
+    "蓝牙（无法访问蓝牙设备）",
+    "摄像头（无法拍照或录像）",
+    "传感器（加速度计、陀螺仪、温度、湿度等均不可用）",
+    "短信/电话（无法发送短信或拨打电话）",
+    "NFC（无法读取 NFC 标签）",
+    "指纹/面容识别（无法访问生物识别）",
+    "USB 设备（无法直接访问 USB 硬件）",
+    "系统通知（无法发送系统推送通知）",
+    "剪贴板（无法读写系统剪贴板）",
+]
+
 
 class AEScriptSystem:
     """系统环境探测（单例）：系统信息 + 脚本运行时版本 + 已装库。首次探测后缓存。"""
@@ -89,6 +111,14 @@ class AEScriptSystem:
     def get_work_dir(self) -> str:
         return self._work_dir
 
+    # 系统支持的能力列表
+    def get_capabilities(self) -> List[str]:
+        return _SYSTEM_CAPABILITIES
+
+    # 系统不支持的能力列表
+    def get_unavailable(self) -> List[str]:
+        return _SYSTEM_UNAVAILABLE
+
     # 所有已安装的脚本运行时名称列表
     def get_installed_runtimes(self) -> List[str]:
         return [name for name, info in self._runtimes.items() if info["installed"]]
@@ -108,9 +138,11 @@ class AEScriptSystem:
         info = self._runtimes.get(name)
         return info["libs"] if info else []
 
-    # 完整环境信息（系统 + 可写目录 + 所有运行时 + 已装库）
+    # 完整环境信息（系统 + 可写目录 + 能力 + 运行时 + 已装库）
     def get_env_info(self) -> str:
         parts = [self._system_info, f"可写目录: {self._work_dir}"]
+        parts.append("可用能力: " + "、".join(_SYSTEM_CAPABILITIES))
+        parts.append("不可用能力: " + "、".join(_SYSTEM_UNAVAILABLE))
         for name, info in self._runtimes.items():
             if not info["installed"]:
                 parts.append(f"{name}: 未安装")
