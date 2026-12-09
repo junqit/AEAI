@@ -37,6 +37,7 @@ class AEScriptSystem:
 
     def _detect(self) -> None:
         self._system_info: str = self._detect_system_info()
+        self._work_dir: str = self._detect_work_dir()
         self._runtimes: Dict[str, dict] = {}
         for name in _SCRIPT_RUNTIMES:
             self._runtimes[name] = self._detect_runtime(name)
@@ -46,6 +47,12 @@ class AEScriptSystem:
     @staticmethod
     def _detect_system_info() -> str:
         return f"OS: {platform.system()} {platform.release()} ({platform.machine()})"
+
+    # 探测脚本可写目录
+    @staticmethod
+    def _detect_work_dir() -> str:
+        from Tools.Scrips.AEScriptRunner import SCRIPT_WORK_DIR
+        return SCRIPT_WORK_DIR
 
     # 探测单个脚本运行时：版本、路径、已装库
     @staticmethod
@@ -78,6 +85,10 @@ class AEScriptSystem:
     def get_system_info(self) -> str:
         return self._system_info
 
+    # 脚本可写目录
+    def get_work_dir(self) -> str:
+        return self._work_dir
+
     # 所有已安装的脚本运行时名称列表
     def get_installed_runtimes(self) -> List[str]:
         return [name for name, info in self._runtimes.items() if info["installed"]]
@@ -97,9 +108,9 @@ class AEScriptSystem:
         info = self._runtimes.get(name)
         return info["libs"] if info else []
 
-    # 完整环境信息（系统 + 所有运行时 + 已装库）
+    # 完整环境信息（系统 + 可写目录 + 所有运行时 + 已装库）
     def get_env_info(self) -> str:
-        parts = [self._system_info]
+        parts = [self._system_info, f"可写目录: {self._work_dir}"]
         for name, info in self._runtimes.items():
             if not info["installed"]:
                 parts.append(f"{name}: 未安装")

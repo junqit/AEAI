@@ -4,28 +4,32 @@ AEScriptRunner - 脚本执行器：python / shell / ruby 三种。
 每种执行器以对应解释器运行脚本文本，返回 stdout。
 执行器本身不持有脚本，仅负责执行；由外部按脚本类型选用。
 
-权限：在 macOS(Darwin) 下用 sandbox-exec 包裹脚本，强制"全只读"——禁止任何文件写入
-（含创建/修改/删除/重命名），允许读、网络与进程执行；非 macOS 暂无原生只读沙箱，
-仅依赖 prompt 级只读约束（会打印警告）。
+权限：在 macOS(Darwin) 下用 sandbox-exec 包裹脚本，禁止写入工程目录，
+仅允许写入指定的临时可写目录（SCRIPT_WORK_DIR）；允许读、网络与进程执行；
+非 macOS 暂无原生沙箱，仅依赖 prompt 级约束（会打印警告）。
 """
 import logging
+import os
 import platform
 import subprocess
+import tempfile
 from typing import Dict, Type, Optional
 
 from Roles.capability.execute.AERoleExecute import AEScriptType
 
 logger = logging.getLogger(__name__)
 
-# macOS sandbox-exec 全只读 profile：默认允许一切，仅拒绝所有文件写入类操作
-# （file-write* 覆盖 file-write / file-write-data / file-write-unlink / file-write-rename 等）
-# 例外：/dev/null 是丢弃池而非真实文件，脚本常见的 2>/dev/null、>/dev/null 静默输出需放开，
-# 否则沙箱会以 Operation not permitted 拒绝并导致脚本失败。
-_READ_ONLY_SANDBOX_PROFILE = (
+# 脚本可写目录（每次进程启动时创建一个固定临时目录）
+SCRIPT_WORK_DIR = tempfile.mkdtemp(prefix="ae_script_")
+
+# macOS sandbox-exec profile：默认允许一切，拒绝所有文件写入，
+# 例外：/dev/null（静默输出）+ SCRIPT_WORK_DIR（脚本可写目录）
+_SANDBOX_PROFILE = (
     "(version 1)\n"
     "(allow default)\n"
     "(deny file-write*)\n"
     '(allow file-write* (literal "/dev/null"))\n'
+    f'(allow file-write* (subpath "{SCRIPT_WORK_DIR}"))\n'
 )
 
 # 平台/沙箱不可用告警只打印一次，避免每次执行刷屏
@@ -43,7 +47,7 @@ class AEScriptRunner:
     def _build_command(self, script_content: str) -> list:
         cmd = [self.interpreter, self.flag, script_content]
         if platform.system() == "Darwin":
-            return ["sandbox-exec", "-p", _READ_ONLY_SANDBOX_PROFILE, *cmd]
+            return ["sandbox-exec", "-p", _SANDBOX_PROFILE, *cmd]
         global _sandbox_unavailable_warned
         if not _sandbox_unavailable_warned:
             logger.warning(
@@ -59,6 +63,7 @@ class AEScriptRunner:
         if not self.interpreter or not self.flag:
             raise RuntimeError(f"{type(self).__name__} 未配置 interpreter/flag")
         command = self._build_command(script_content)
+        env = {**os.environ, "SCRIPT_WORK_DIR": SCRIPT_WORK_DIR}
         try:
             result = subprocess.run(
                 command,
@@ -66,6 +71,7 @@ class AEScriptRunner:
                 text=True,
                 timeout=timeout,
                 stdin=subprocess.DEVNULL,
+                env=env,
             )
         except FileNotFoundError:
             # sandbox-exec 不存在等：回退到无沙箱执行并告警（只读未强制）
@@ -81,6 +87,7 @@ class AEScriptRunner:
                 text=True,
                 timeout=timeout,
                 stdin=subprocess.DEVNULL,
+                env=env,
             )
         if result.returncode != 0:
             logger.info("[%s] 脚本执行结果: 失败 returncode=%d", self.interpreter, result.returncode)
