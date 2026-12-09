@@ -54,7 +54,7 @@ class AEOrchestrator(AERoleClarify, AERoleOptimize, AERoleGather, AERoleExecute,
             logger.warning("[%s][d=%s] on_flow_start 失败：flow 已启动", self.title, self.deepth)
             self.flow_complete("flow 已启动，重复启动失败", AEFlowCompletEvent.error)
             return False
-        if self.born_action.has_action:
+        if self.born_action is not None and self.born_action.has_action:
             self._execute_born_action()
         else:
             self.request_action_catalog(self._on_catalog_ready)
