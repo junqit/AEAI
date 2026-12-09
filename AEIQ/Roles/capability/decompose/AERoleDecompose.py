@@ -25,7 +25,6 @@ class AERoleDecompose(AERole):
 
     # 据问题与角色能力拆解为最小颗粒度串行任务。
     def requestWorkflow(self) -> None:
-        question = (self.input.get_target() if self.input is not None else "")
         out_schema = self.generateFlowOutput(AERoleDecomposeFunction.receiveWorkflow, {
             "tasks": [{
                 "goal": llm_generate("该最小颗粒度任务的目标"),
@@ -36,9 +35,8 @@ class AERoleDecompose(AERole):
         if self.role is not None and self.role.workflow_rule:
             payload.add_system_message(self.role.workflow_rule)
         payload.add_user_message(
-            f"问题/目标：{question}\n\n"
-            f"请将上述问题拆解为最小颗粒度的串行任务，填入 tasks 字段，"
-            f"每项含 goal 与 expected_output，按串行顺序排列。"
+            "请根据当前目标，拆解为最小颗粒度的串行任务，填入 tasks 字段，"
+            "每项含 goal 与 expected_output，按串行顺序排列。"
         )
         self.flow_send_request(payload)
 

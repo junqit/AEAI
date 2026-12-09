@@ -34,21 +34,18 @@ class AERoleCatalog(AERole):
 
     # 生成 action catalog：LLM 根据当前目标 + action 固定功能，生成每个 action 的规则与范围
     def _init_action_catalog(self) -> None:
-        target = self.input.get_target() if self.input is not None else ""
         action_list = "\n".join(f"- {a.value}：{self.ACTION_DESCRIPTIONS[a]}" for a in AEAction)
         catalog = {a.value: llm_generate(f"{a.value} 针对当前目标的规则与范围") for a in AEAction}
         out_schema = self.generateFlowOutput(AERoleCatalogFunction.receive_action_catalog, catalog)
         payload = AELLMPayload(out_schema=out_schema, deepth=self.deepth, temperature=0.3)
-        payload.add_system_message(
-            "根据目标，为每个动作生成针对性的规则与范围描述，包含：\n"
+        payload.add_user_message(
+            "请根据当前目标，为每个动作生成针对性的规则与范围描述，包含：\n"
             "- 可以做什么：该动作在当前目标下能执行的具体操作\n"
             "- 不可以做什么：该动作的职责边界与禁止事项\n"
             "- 选择规则：什么情况下应该选择该动作\n"
             "要求：必须为以下所有动作生成描述，不得遗漏任何一个。\n"
-            "每个动作的固定功能如下：\n"
-            f"{action_list}"
+            f"每个动作的固定功能如下：\n{action_list}"
         )
-        payload.add_user_message(f"目标：{target}")
         logger.info("[%s][d=%s] 生成 action catalog", self.title, self.deepth)
         self.flow_send_request(payload)
 
