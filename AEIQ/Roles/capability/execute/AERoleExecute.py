@@ -93,6 +93,7 @@ class AERoleExecute(AERole):
         out_schema = self.generateFlowOutput(AERoleExecuteFunction.receive_generate, {"script": llm_generate("可执行的脚本文本")})
         payload = AELLMPayload(out_schema=out_schema, deepth=self.deepth, temperature=0.4)
         user_msg = (
+            f"{AEScriptSystem().get_system_info()}\n"
             f"可写目录：{AEScriptSystem().get_work_dir()}\n\n"
             f"请用 {self.type} 编写一个可独立执行的脚本，使其执行后在 stdout 产出目标结果。"
             "严格按以下结构输出，含：\n  - script：纯代码\n\n"

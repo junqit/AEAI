@@ -20,7 +20,8 @@ from Roles.capability.execute.AERoleExecute import AEScriptType
 logger = logging.getLogger(__name__)
 
 # 脚本可写目录（每次进程启动时创建一个固定临时目录）
-SCRIPT_WORK_DIR = tempfile.mkdtemp(prefix="ae_script_")
+# 用 realpath 解析 symlink（macOS /tmp → /private/tmp），sandbox subpath 需要真实路径
+SCRIPT_WORK_DIR = os.path.realpath(tempfile.mkdtemp(prefix="ae_script_"))
 
 # macOS sandbox-exec profile：默认允许一切，拒绝所有文件写入，
 # 例外：/dev/null（静默输出）+ SCRIPT_WORK_DIR（脚本可写目录）
