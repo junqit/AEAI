@@ -54,6 +54,14 @@ class AERoleExecute(AERole):
 
     # 流程入口：初始化后探测环境。
     def do_execute(self, action_result: ActionResult) -> None:
+        self.requestTargetFromReason(self._execute_with_target)
+
+    # target 就绪后：成功则探测环境，失败 error 终止
+    def _execute_with_target(self, success: bool) -> None:
+        if not success:
+            logger.warning("[%s][d=%s] 根因生成目标失败", self.title, self.deepth)
+            self.flow_complete("目标生成失败", AEFlowCompletEvent.error)
+            return
         self.type = ""
         self.env_info = ""
         self.env_detected = False

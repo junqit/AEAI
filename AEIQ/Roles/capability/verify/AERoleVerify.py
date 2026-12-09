@@ -10,6 +10,7 @@ from Context.Context.AELLMPayload import AELLMPayload, llm_generate
 from Tools.Excutor.AERuntimeExcutor import AEFunctional
 from Roles.RoleBase.AERole import AERole
 from WorkFlows.FlowWork.AEFlowContext import ActionResult
+from WorkFlows.FlowWork.AEFlowDelegate import AEFlowCompletEvent
 
 logger = logging.getLogger(__name__)
 
@@ -24,6 +25,14 @@ class AERoleVerify(AERole):
 
     # verify 动作：根据当前目标请求 LLM 验证结果是否达成，产出 PASS/FAIL + 原因
     def do_verify(self, action_result: ActionResult) -> None:
+        self.requestTargetFromReason(self._verify_with_target)
+
+    # target 就绪后：成功则请求 LLM 验证，失败 error 终止
+    def _verify_with_target(self, success: bool) -> None:
+        if not success:
+            logger.warning("[%s][d=%s] 根因生成目标失败", self.title, self.deepth)
+            self.flow_complete("目标生成失败", AEFlowCompletEvent.error)
+            return
         out_schema = self.generateFlowOutput(AERoleVerifyFunction.receive_verify, {
             "passed": llm_generate("验证是否通过：PASS 或 FAIL"),
             "reason": llm_generate("验证结论的原因：通过或不通过的理由"),

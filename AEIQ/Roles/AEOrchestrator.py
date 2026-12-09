@@ -19,6 +19,7 @@ from WorkFlows.FlowWork.AEFlowOutput import AEFlowOutput, AE_OUT_DATA
 from Context.Context.AELLMPayload import AELLMPayload, llm_generate
 from Tools.Excutor.AERuntimeExcutor import AEFunctional
 from Roles.RoleBase.AERoleType import AEAction
+from Roles.RoleBase.AEActionInfo import AEActionInfo
 from WorkFlows.FlowWork.AEFlowContext import ActionResult
 from Roles.capability.clarify.AERoleClarify import AERoleClarify
 from Roles.capability.optimize.AERoleOptimize import AERoleOptimize
@@ -48,20 +49,15 @@ class AEOrchestrator(AERoleClarify, AERoleOptimize, AERoleGather, AERoleExecute,
     flow 自身状态（title/responsibility/input.goal 等）直接读取，不经 AEFlowContext 中转。
     """
 
-    # action 规则与范围描述（由 LLM 在启动时生成）
-    # action 规则与范围描述（由 LLM 在启动时生成）
-    _action_catalog: Dict[str, str] = {}
-
     def on_flow_start(self, flowInput: Optional[AEFlowInput] = None) -> bool:
         if not super().on_flow_start(flowInput):
             logger.warning("[%s][d=%s] on_flow_start 失败：flow 已启动", self.title, self.deepth)
             self.flow_complete("flow 已启动，重复启动失败", AEFlowCompletEvent.error)
             return False
-        self._action_catalog = {}
-        if self.born_action:
-            self.requestTargetFromReason()
+        if self.born_action.has_action:
+            self._execute_born_action()
         else:
-            self._init_action_catalog(self._on_catalog_ready)
+            self.request_action_catalog(self._on_catalog_ready)
         return True
 
     # catalog 完成回调：成功则进入 _orchestrate 决策
@@ -71,7 +67,7 @@ class AEOrchestrator(AERoleClarify, AERoleOptimize, AERoleGather, AERoleExecute,
 
     # catalog 就绪后，有 born_action 则执行该 action，无则 _orchestrate 决策
     def _execute_born_action(self) -> None:
-        action = self.born_action
+        action = self.born_action.action
         logger.info("[%s][d=%s] subFlow 直接执行 action: %s", self.title, self.deepth, action.value)
         result = ActionResult(action=action.value, reason="")
         if action == AEAction.clarify_role:
@@ -124,8 +120,8 @@ class AEOrchestrator(AERoleClarify, AERoleOptimize, AERoleGather, AERoleExecute,
             self.do_answer(result)
         else:
             # 派 subFlow 执行 action：target 由子 flow 在 on_flow_start 据 inputReason 生成，此处传空
-            sub = self._create_subflow("", result.reason)
-            sub.born_action = action
+            sub = self._create_subflow("")
+            sub.born_action = AEActionInfo(action=action, reason=result.reason)
             sub.on_flow_start()
         return True
 
@@ -172,14 +168,13 @@ class AEOrchestrator(AERoleClarify, AERoleOptimize, AERoleGather, AERoleExecute,
 
     # ==================== 子 flow 创建（gather_context / decompose 统一调用） ====================
 
-    def _create_subflow(self, target: str, reason: str = ""):
+    def _create_subflow(self, target: str):
         """创建子 flow 处理独立目标（已 add_flow，未 on_flow_start，由调用方决定启动）。"""
         from Roles.AEOrchestrator import AEOrchestrator
         sub = AEOrchestrator(
             flowOutput=AEFlowOutput(ident=self.ident, out_schema={AE_CONTENT: llm_generate("子任务结论")}),
         )
         sub.update_flow_input(AEFlowInput(content=target, ident=sub.ident))
-        sub.input.set_target_reason(reason)
         self.add_flow(sub)
         return sub
 

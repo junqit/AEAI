@@ -73,6 +73,14 @@ class AERoleDecompose(AERole):
 
     # decompose 动作：从 input.get_target() 读取目标拆解，未给则请求 LLM 拆解
     def do_decompose(self, action_result: ActionResult) -> None:
+        self.requestTargetFromReason(self._decompose_with_target)
+
+    # target 就绪后：成功则按目标拆解子任务，失败 error 终止
+    def _decompose_with_target(self, success: bool) -> None:
+        if not success:
+            logger.warning("[%s][d=%s] 根因生成目标失败", self.title, self.deepth)
+            self.flow_complete("目标生成失败", AEFlowCompletEvent.error)
+            return
         target = self.input.get_target() if self.input is not None else ""
         subtasks = [s.strip() for s in target.split("\n") if s.strip()] if target else []
         if not subtasks:

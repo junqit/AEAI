@@ -21,7 +21,6 @@ class AERoleOptimizeFunction(AEFunctional):
     """任务生成回包功能性方法名。"""
     receiveOptimizeInput = "receiveOptimizeInput"      # 接收生成的目标，存入 input.goal
     receivePromptTemplate = "receivePromptTemplate"    # 接收角色 prompt 模板并触发目标生成
-    receiveTargetFromReason = "receiveTargetFromReason"  # 根据 inputReason 生成目标，存入 input.goal 后执行 born_action
 
 
 class AERoleOptimize(AERole):
@@ -81,27 +80,3 @@ class AERoleOptimize(AERole):
         if self.input is not None:
             self.input.set_goal(goal or "")
         return bool(self.input.get_goal() if self.input else "")
-
-    # 根据决策原因（inputReason）生成对应目标，存入 input.goal 后继续执行 born_action。
-    # 用于 born_action 子 flow 无 target（input.get_target() 为空）时兜底生成目标。
-    def requestTargetFromReason(self) -> None:
-        reason = self.input.get_target_reason() if self.input is not None else ""
-        out_schema = self.generateFlowOutput(AERoleOptimizeFunction.receiveTargetFromReason, {AE_CONTENT: llm_generate("根据决策原因生成的单一明确可执行目标")})
-        payload = AELLMPayload(out_schema=out_schema, deepth=self.deepth, temperature=0.3)
-        payload.add_user_message(
-            f"根据【决策原因】，生成当前目标的一个子目标——必须是子目标，且是一个明确的单体任务。目标任务由当前系统完成，不要询问用户。仅输出目标本身。\n"
-            "\n"
-            f"【决策原因】\n{reason}"
-        )
-        self.flow_send_request(payload)
-
-    # 接收生成的目标，存入 input.goal；随后执行 born_action
-    def receiveTargetFromReason(self, data: dict) -> bool:
-        goal = data.get(AE_CONTENT) if isinstance(data, dict) else None
-        if goal is None and isinstance(data, str):
-            goal = data
-        if self.input is not None:
-            self.input.set_goal(goal or "")
-        logger.info("[%s][d=%s] 根因生成目标: goal=%s", self.title, self.deepth, self.input.get_goal() if self.input else "")
-        self._execute_born_action()
-        return True

@@ -24,6 +24,14 @@ class AERoleGather(AERole):
 
     # gather_context：根据当前目标，请求 LLM 输出一个或多个需要完成的二级目标或任务
     def do_gather(self, action_result: ActionResult) -> None:
+        self.requestTargetFromReason(self._gather_with_target)
+
+    # target 就绪后：成功则请求 LLM 输出二级任务，失败 error 终止
+    def _gather_with_target(self, success: bool) -> None:
+        if not success:
+            logger.warning("[%s][d=%s] 根因生成目标失败", self.title, self.deepth)
+            self.flow_complete("目标生成失败", AEFlowCompletEvent.error)
+            return
         out_schema = self.generateFlowOutput(AERoleGatherFunction.receiveGatherTasks, {
             "tasks": [llm_generate("需要完成的二级目标或任务")],
         })

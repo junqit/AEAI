@@ -33,7 +33,6 @@ class AEFlowInput:
             self._parameter[AE_CONTENT] = content
         self._ident: str = ident
         self._goal: str = ""
-        self._target_reason: str = ""
 
     # 返回 content，无则空串
     def get_content(self) -> str:
@@ -55,11 +54,3 @@ class AEFlowInput:
     # 设置任务目标
     def set_goal(self, goal: str) -> None:
         self._goal = goal
-
-    # 返回目标原因
-    def get_target_reason(self) -> str:
-        return self._target_reason
-
-    # 设置目标原因
-    def set_target_reason(self, reason: str) -> None:
-        self._target_reason = reason
