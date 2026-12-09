@@ -25,7 +25,6 @@ from Roles.capability.optimize.AERoleOptimize import AERoleOptimize
 from Roles.capability.gather.AERoleGather import AERoleGather
 from Roles.capability.verify.AERoleVerify import AERoleVerify
 from Roles.capability.complete.AERoleComplete import AERoleComplete
-from Roles.capability.catalog.AERoleCatalog import AERoleCatalog
 from Roles.RoleBase.AERoleBase import AERoleBase
 from Roles.capability.decompose.AERoleDecompose import AERoleDecompose
 from Roles.capability.answer.AERoleAnswer import AERoleAnswer
@@ -41,7 +40,7 @@ class AEOrchestratorFunction(AEFunctional):
 
 class AEOrchestrator(AERoleClarify, AERoleOptimize, AERoleGather, AERoleExecute,
                      AERoleDecompose, AERoleVerify, AERoleComplete, AERoleAnswer,
-                     AERoleCatalog, AERoleBase):
+                     AERoleBase):
     """LLM 驱动的自主决策编排器：LLM 理解问题 → 自主选能力 → 执行 → 结果回写 → 继续决策。
 
     替代 AERoleExcutor 的硬编码链路（on_flow_start→do_clarify→...→flow_complete），
@@ -60,11 +59,15 @@ class AEOrchestrator(AERoleClarify, AERoleOptimize, AERoleGather, AERoleExecute,
             return False
         self._action_catalog = {}
         if self.born_action:
-            # 先根据 inputReason 生成目标写入 input.goal，回包后再 _execute_born_action
             self.requestTargetFromReason()
         else:
-            self._init_action_catalog()
+            self._init_action_catalog(self._on_catalog_ready)
         return True
+
+    # catalog 完成回调：成功则进入 _orchestrate 决策
+    def _on_catalog_ready(self, success: bool) -> None:
+        if success:
+            self._orchestrate()
 
     # catalog 就绪后，有 born_action 则执行该 action，无则 _orchestrate 决策
     def _execute_born_action(self) -> None:
