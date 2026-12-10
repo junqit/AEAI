@@ -111,8 +111,9 @@ class AERoleBase(AERole):
     # callback: catalog 完成后调用，参数为是否成功
     def request_action_catalog(self, callback: Callable[[bool], None] = None) -> None:
         self._catalog_callback = callback
-        if self._action_catalog:
-            logger.info("[%s][d=%s] action catalog 已存在，跳过生成", self.title, self.deepth)
+        # catalog 完整（所有 action 均有值）则跳过生成；空/不完整说明未生成，继续请求
+        if len(self._action_catalog) == len(AEAction):
+            logger.info("[%s][d=%s] action catalog 已就绪，跳过生成", self.title, self.deepth)
             if callback is not None:
                 callback(True)
             return

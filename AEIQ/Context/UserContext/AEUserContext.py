@@ -101,10 +101,15 @@ class AEUserContext:
         from Roles.capability.execute.AEScriptSystem import _SYSTEM_UNAVAILABLE
         payload.add_system_message(
             "不得编造、臆测或凭空生成未经验证的信息。"
-            "涉及外部数据时须通过脚本获取（系统可执行脚本：网络访问、API调用、文件读写、数据处理等）。"
+            "涉及外部数据时须通过脚本获取（运行系统可执行脚本：网络访问、API调用、文件读写、数据处理等）。"
             "脚本无法获取的，明确说明信息不足。\n"
-            f"当前系统不支持的硬件能力（必须通过脚本获取）: {'、'.join(_SYSTEM_UNAVAILABLE)}",
+            f"运行系统不支持的硬件能力（必须通过脚本获取）: {'、'.join(_SYSTEM_UNAVAILABLE)}",
             0,
+        )
+        payload.add_system_message(
+            "涉及用户当前环境的回答，须以用户实际客观环境（设备、位置、时间等可探测事实）为基准，"
+            "不得脱离用户真实环境臆测或编造。",
+            1,
         )
         envelope = await send_llm_request(payload)
         if envelope is None:

@@ -92,8 +92,16 @@ class AEOrchestrator(AERoleClarify, AERoleOptimize, AERoleGather, AERoleExecute,
 
     # ==================== 决策循环 ====================
 
+    # 先确保 action catalog 就绪（已就绪则幂等跳过），再发决策请求
     def _orchestrate(self) -> None:
-        """请求 LLM 决策：看上下文全貌 + 可用动作，选择下一步。"""
+        self.request_action_catalog(self._send_decision_request)
+
+    # catalog 就绪后发 LLM 决策请求：看上下文全貌 + 可用动作，选择下一步
+    def _send_decision_request(self, success: bool) -> None:
+        if not success:
+            logger.warning("[%s][d=%s] action catalog 生成失败，决策中止", self.title, self.deepth)
+            self.flow_complete("action catalog 生成失败", AEFlowCompletEvent.error)
+            return
         out_schema = self.generateFlowOutput(AEOrchestratorFunction.receive_orchestrate, {
             "action": llm_generate("选择的动作名"),
             "reason": llm_generate("选择该动作的原因，不含动作名"),
@@ -117,7 +125,7 @@ class AEOrchestrator(AERoleClarify, AERoleOptimize, AERoleGather, AERoleExecute,
             return True
 
         action = result.action
-        if action in (AEAction.complete, AEAction.answer):
+        if action in (AEAction.complete, AEAction.answer, AEAction.optimize_goal):
             self._execute_born_action(result)
         else:
             # 派 subFlow 执行 action：target 由子 flow 在 on_flow_start 据 inputReason 生成，此处传空
