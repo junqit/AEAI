@@ -8,7 +8,7 @@ import logging
 from Context.Context.AELLMPayload import AELLMPayload, llm_generate
 from Tools.Excutor.AERuntimeExcutor import AEFunctional
 from Roles.RoleBase.AERole import AERole
-from WorkFlows.FlowWork.AEFlowContext import ActionResult
+from Roles.RoleBase.AEActionInfo import AEActionInfo
 from WorkFlows.FlowWork.AEFlowDelegate import AEFlowCompletEvent
 
 logger = logging.getLogger(__name__)
@@ -23,7 +23,7 @@ class AERoleGather(AERole):
     """背景确认能力 mixin：根据当前目标生成二级任务（子目标），并行派发子 flow 执行。"""
 
     # gather_context：根据当前目标，请求 LLM 输出一个或多个需要完成的二级目标或任务
-    def do_gather(self, action_result: ActionResult) -> None:
+    def do_gather(self, action_result: AEActionInfo) -> None:
         self.requestTargetFromReason(self._gather_with_target)
 
     # target 就绪后：成功则请求 LLM 输出二级任务，失败 error 终止

@@ -33,23 +33,6 @@ class AEStepResult:
         return "\n".join(parts)
 
 
-@dataclass(frozen=True)
-class ActionResult:
-    """LLM 决策回包结论：action + reason（整体解析自决策回包 data，只读）。"""
-    action: str = ""
-    reason: str = ""
-
-    @classmethod
-    def from_data(cls, data) -> "ActionResult":
-        """从决策回包 data 整体解析 action/reason。"""
-        if not isinstance(data, dict):
-            data = {}
-        return cls(
-            action=str(data.get("action", "") or "").strip(),
-            reason=str(data.get("reason", "") or "").strip(),
-        )
-
-
 @dataclass
 class AELLMExchange:
     """单次 LLM 交互：USER 问题 + LLM 回复 + 时间戳。"""

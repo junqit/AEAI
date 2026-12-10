@@ -12,7 +12,7 @@ from WorkFlows.FlowWork.AEFlowDelegate import AEFlowCompletEvent
 from WorkFlows.FlowWork.AEFlowInfo import AE_IDENT, AE_CONTENT
 from Tools.Excutor.AERuntimeExcutor import AEFunctional
 from Roles.RoleBase.AERole import AERole
-from WorkFlows.FlowWork.AEFlowContext import ActionResult
+from Roles.RoleBase.AEActionInfo import AEActionInfo
 from Roles.capability.execute.AEScriptStep import AEScriptStep
 from Roles.capability.execute.AEScriptSystem import AEScriptSystem
 
@@ -53,7 +53,7 @@ class AERoleExecute(AERole):
     # ==================== 流程入口 ====================
 
     # 流程入口：初始化后探测环境。
-    def do_execute(self, action_result: ActionResult) -> None:
+    def do_execute(self, action_result: AEActionInfo) -> None:
         self.requestTargetFromReason(self._execute_with_target)
 
     # target 就绪后：成功则探测环境，失败 error 终止

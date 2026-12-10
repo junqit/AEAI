@@ -12,7 +12,6 @@ from WorkFlows.FlowWork.AEFlowInfo import AE_CONTENT, AE_IDENT
 from WorkFlows.FlowWork.AEFlowDelegate import AEFlowCompletEvent
 from Tools.Excutor.AERuntimeExcutor import AEFunctional
 from Roles.RoleBase.AERole import AERole
-from WorkFlows.FlowWork.AEFlowContext import ActionResult
 
 logger = logging.getLogger(__name__)
 
@@ -21,7 +20,7 @@ class AERoleAnswer(AERole):
     """LLM 作答能力 mixin：仅 do_answer。前置链路与编排由宿主（AEOrchestrator）承担。"""
 
     # 请求 LLM 作答；无可作答问题则错误完成闭环。
-    def do_answer(self, action_result: ActionResult) -> bool:
+    def do_answer(self) -> bool:
         if self.input is None or not self.input.get_target():
             logger.warning("[%s][d=%s] 无可作答问题，以错误完成本 flow 避免卡死", self.title, self.deepth)
             self.flow_complete("无可作答问题", AEFlowCompletEvent.error)

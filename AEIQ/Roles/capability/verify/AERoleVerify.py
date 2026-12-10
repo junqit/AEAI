@@ -9,7 +9,7 @@ import logging
 from Context.Context.AELLMPayload import AELLMPayload, llm_generate
 from Tools.Excutor.AERuntimeExcutor import AEFunctional
 from Roles.RoleBase.AERole import AERole
-from WorkFlows.FlowWork.AEFlowContext import ActionResult
+from Roles.RoleBase.AEActionInfo import AEActionInfo
 from WorkFlows.FlowWork.AEFlowDelegate import AEFlowCompletEvent
 
 logger = logging.getLogger(__name__)
@@ -24,7 +24,7 @@ class AERoleVerify(AERole):
     """验证能力 mixin：子任务完成后验证其齐备/有效/覆盖原目标，产出 PASS/FAIL + 缺口（中间结论，写入 flow_context）。"""
 
     # verify 动作：根据当前目标请求 LLM 验证结果是否达成，产出 PASS/FAIL + 原因
-    def do_verify(self, action_result: ActionResult) -> None:
+    def do_verify(self, action_result: AEActionInfo) -> None:
         self.requestTargetFromReason(self._verify_with_target)
 
     # target 就绪后：成功则请求 LLM 验证，失败 error 终止

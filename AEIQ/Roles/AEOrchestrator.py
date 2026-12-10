@@ -20,7 +20,6 @@ from Context.Context.AELLMPayload import AELLMPayload, llm_generate
 from Tools.Excutor.AERuntimeExcutor import AEFunctional
 from Roles.RoleBase.AERoleType import AEAction
 from Roles.RoleBase.AEActionInfo import AEActionInfo
-from WorkFlows.FlowWork.AEFlowContext import ActionResult
 from Roles.capability.clarify.AERoleClarify import AERoleClarify
 from Roles.capability.optimize.AERoleOptimize import AERoleOptimize
 from Roles.capability.gather.AERoleGather import AERoleGather
@@ -55,7 +54,7 @@ class AEOrchestrator(AERoleClarify, AERoleOptimize, AERoleGather, AERoleExecute,
             self.flow_complete("flow 已启动，重复启动失败", AEFlowCompletEvent.error)
             return False
         if self.born_action is not None and self.born_action.has_action:
-            self._execute_born_action()
+            self._execute_born_action(self.born_action)
         else:
             self.request_action_catalog(self._on_catalog_ready)
         return True
@@ -63,27 +62,31 @@ class AEOrchestrator(AERoleClarify, AERoleOptimize, AERoleGather, AERoleExecute,
     # catalog 完成回调：成功则进入 _orchestrate 决策
     def _on_catalog_ready(self, success: bool) -> None:
         if success:
+            logger.info("[%s][d=%s] action catalog 就绪，进入决策循环", self.title, self.deepth)
             self._orchestrate()
+        else:
+            logger.warning("[%s][d=%s] action catalog 生成失败，未进入决策", self.title, self.deepth)
 
     # catalog 就绪后，有 born_action 则执行该 action，无则 _orchestrate 决策
-    def _execute_born_action(self) -> None:
-        action = self.born_action.action
+    def _execute_born_action(self, action_info: AEActionInfo) -> None:
+        action = action_info.action
         logger.info("[%s][d=%s] subFlow 直接执行 action: %s", self.title, self.deepth, action.value)
-        result = ActionResult(action=action.value, reason="")
         if action == AEAction.clarify_role:
-            self.do_clarify(result)
+            self.do_clarify(action_info)
         elif action == AEAction.optimize_goal:
-            self.do_optimize(result)
+            self.do_optimize(action_info)
         elif action == AEAction.gather_context:
-            self.do_gather(result)
+            self.do_gather(action_info)
         elif action == AEAction.execute_script:
-            self.do_execute(result)
+            self.do_execute(action_info)
         elif action == AEAction.decompose:
-            self.do_decompose(result)
+            self.do_decompose(action_info)
         elif action == AEAction.verify:
-            self.do_verify(result)
+            self.do_verify(action_info)
+        elif action == AEAction.complete:
+            self.do_complete()
         elif action == AEAction.answer:
-            self.do_answer(result)
+            self.do_answer()
         else:
             self._orchestrate()
 
@@ -101,27 +104,25 @@ class AEOrchestrator(AERoleClarify, AERoleOptimize, AERoleGather, AERoleExecute,
 
     def receive_orchestrate(self, data: dict) -> bool:
         """LLM 决策回包：执行选定的动作。"""
-        result = ActionResult.from_data(data)
+        result = AEActionInfo.from_data(data)
 
         logger.info("[%s][d=%s] LLM 决策: action=%s, reason=%s",
                     self.title, self.deepth, result.action, result.reason[:80])
 
         # 按动作分发；无效 action 直接 error 终止，不重试（防循环）
-        try:
-            action = AEAction(result.action)
-        except ValueError:
-            logger.warning("[%s][d=%s] 未识别的动作 %s，error 终止", self.title, self.deepth, result.action)
-            self.flow_complete(f"未识别的动作：{result.action}", AEFlowCompletEvent.error)
+        if not result.has_action:
+            raw = str(data.get("action", "") or "").strip() if isinstance(data, dict) else ""
+            logger.warning("[%s][d=%s] 未识别的动作 %s，error 终止", self.title, self.deepth, raw)
+            self.flow_complete(f"未识别的动作：{raw}", AEFlowCompletEvent.error)
             return True
 
-        if action == AEAction.complete:
-            self.do_complete(result)
-        elif action == AEAction.answer:
-            self.do_answer(result)
+        action = result.action
+        if action in (AEAction.complete, AEAction.answer):
+            self._execute_born_action(result)
         else:
             # 派 subFlow 执行 action：target 由子 flow 在 on_flow_start 据 inputReason 生成，此处传空
             sub = self._create_subflow("")
-            sub.born_action = AEActionInfo(action=action, reason=result.reason)
+            sub.born_action = result
             sub.on_flow_start()
         return True
 

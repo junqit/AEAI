@@ -10,7 +10,7 @@ from WorkFlows.FlowWork.AEFlowDelegate import AEFlowCompletEvent
 from Context.Context.AELLMPayload import AELLMPayload, llm_generate
 from Tools.Excutor.AERuntimeExcutor import AEFunctional
 from Roles.RoleBase.AERole import AERole
-from WorkFlows.FlowWork.AEFlowContext import ActionResult
+from Roles.RoleBase.AEActionInfo import AEActionInfo
 
 logger = logging.getLogger(__name__)
 
@@ -72,7 +72,7 @@ class AERoleDecompose(AERole):
         return True
 
     # decompose 动作：从 input.get_target() 读取目标拆解，未给则请求 LLM 拆解
-    def do_decompose(self, action_result: ActionResult) -> None:
+    def do_decompose(self, action_result: AEActionInfo) -> None:
         self.requestTargetFromReason(self._decompose_with_target)
 
     # target 就绪后：成功则按目标拆解子任务，失败 error 终止
