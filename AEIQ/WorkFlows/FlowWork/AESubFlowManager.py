@@ -17,7 +17,7 @@ class AESubFlowManager:
     职责：
     1. 保存父 flow 下的全部子 flow
     2. 添加子 flow（设 deepth、按 ident 存入）
-    3. 按 ident 获取子 flow、获取下一个待启动的子 flow、返回全部子 flow、判断是否全部已完成
+    3. 按 ident 获取子 flow、返回全部子 flow、判断是否全部已完成
     """
 
     def __init__(self):
@@ -34,13 +34,6 @@ class AESubFlowManager:
     # 按 ident 获取子 flow，无则 None
     def get_flow(self, ident: str) -> Optional["AEFlowInterface"]:
         return self._flows.get(ident)
-
-    # 返回首个 default 状态的子 flow，无则 None
-    def next_flow(self) -> Optional["AEFlowInterface"]:
-        for flow in self._flows.values():
-            if flow.status == AEFlowStatus.default:
-                return flow
-        return None
 
     # 是否全部子 flow 都已完成
     def is_all_complete(self) -> bool:

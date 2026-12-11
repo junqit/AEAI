@@ -72,20 +72,17 @@ class AEFlowDelegateImpl(AEFlowDelegate):
     def receive_flow_complete(self, flowOutput: 'AEFlowOutput') -> bool:
         logger.info("[FLOW] %s delegate.receive_flow_complete: self.ident=%s flowOutput.ident=%s match=%s",
                     type(self).__name__, self.ident, flowOutput.ident, flowOutput.ident == self.ident)
-        # 结果是本 flow 要处理的：父处理（全完成 summarize / 未全完成 nextFlow）
+        # 结果是本 flow 要处理的：全完成则汇总，否则等待其余并行子 flow（subFlow 均并行启动，无串行推进）
         if flowOutput.ident == self.ident:
-            flows = self.sub_flow_manager.all_flows()
             if self.sub_flow_manager.is_all_complete():
                 logger.info("[FLOW] %s on_sub_flows_complete: ident=%s deepth=%s", type(self).__name__, self.ident, self.deepth)
                 self.on_sub_flows_complete()
             else:
+                flows = self.sub_flow_manager.all_flows()
                 logger.info("[%s][d=%s] 子 flow 未全部完成: %d/%d",
                             self.title, self.deepth,
                             sum(1 for f in flows if f.status == AEFlowStatus.complete),
                             len(flows))
-                next_flow = self.sub_flow_manager.next_flow()
-                if next_flow is not None:
-                    next_flow.on_flow_start()
             return True
 
         # 不是本 flow 要处理的：按 ident 获取子 flow，获取到则直接传递给它

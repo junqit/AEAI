@@ -98,15 +98,18 @@ class AERoleExecute(AERole):
     # 生成：请求 LLM 生成或修正脚本（重试时带上次失败原因 + 程序输出）。
     def _request_generate(self) -> None:
         from Context.Context.AELLMPayload import AELLMPayload, llm_generate
-        out_schema = self.generateFlowOutput(AERoleExecuteFunction.receive_generate, {"script": llm_generate("可执行的脚本文本")})
+        out_schema = self.generateFlowOutput(AERoleExecuteFunction.receive_generate, {
+            "script": llm_generate("可执行的脚本文本"),
+            "timeout": llm_generate("脚本最长执行秒数（整数），超时即终止"),
+        })
         payload = AELLMPayload(out_schema=out_schema, deepth=self.deepth, temperature=0.4)
         user_msg = (
             f"{AEScriptSystem().get_system_info()}\n"
             f"可写目录：{AEScriptSystem().get_work_dir()}\n\n"
-            f"请用 {self.type} 编写一个可独立执行的脚本，使其执行后在 stdout 产出目标结果。"
-            "严格按以下结构输出，含：\n  - script：纯代码\n\n"
+            f"请用 {self.type} 编写一个可独立执行的脚本，达成当前目标并在 stdout 产出其预期结果：\n\n"
+            "严格按以下结构输出，含：\n  - script：纯代码\n  - timeout：脚本最长执行秒数（整数），超时即终止\n\n"
             "要求：\n"
-            "- 切实解决目标，不得拒绝或用占位符绕过\n"
+            "- 切实解决当前目标，不得拒绝或用占位符绕过\n"
             "- 不得捏造数据，所需数据须真实获取或计算\n"
             "- 可无人值守执行，禁止交互输入，参数硬编码或环境变量\n"
             "- 如需写文件，必须写入上述可写目录\n"
@@ -165,9 +168,19 @@ class AERoleExecute(AERole):
             logger.warning("[%s][d=%s] 生成脚本为空，重新生成", self.title, self.deepth)
             self._request_generate()
             return True
+        timeout = self._parse_timeout(data.get("timeout") if isinstance(data, dict) else None)
         self._current_step = AEScriptStep(script=script)
-        self._run_script(script)
+        self._run_script(script, timeout)
         return True
+
+    # 解析 LLM 给出的超时秒数；非法/缺失回退 30，限制 1-600
+    @staticmethod
+    def _parse_timeout(value) -> float:
+        try:
+            n = int(value)
+        except (TypeError, ValueError):
+            return 30
+        return max(1, min(600, n))
 
     # 脚本验证回包：通过则直接完成，不通过则回到生成修正（与 AERoleVerify.receive_verify 区分命名）
     def receive_script_verify(self, data: dict) -> bool:
@@ -184,12 +197,18 @@ class AERoleExecute(AERole):
     # ==================== 执行与完成 ====================
 
     # 执行脚本；结果回填后请求验证。
-    def _run_script(self, script: str) -> None:
+    def _run_script(self, script: str, timeout: float = 30) -> None:
+        import subprocess
         from Tools.Scrips.AEScriptRunner import get_runner
         try:
             runner = get_runner(self.type)
-            self._current_step.stdout = runner.run(script)
-            logger.info("[%s][d=%s] 脚本执行成功(type=%s)", self.title, self.deepth, self.type)
+            self._current_step.stdout = runner.run(script, timeout=timeout)
+            logger.info("[%s][d=%s] 脚本执行成功(type=%s, timeout=%ss)", self.title, self.deepth, self.type, timeout)
+        except subprocess.TimeoutExpired as e:
+            partial = ((e.stdout or "") + (("\n-- stderr --\n" + (e.stderr or "")) if e.stderr else "")).strip()
+            self._current_step.error = f"脚本执行超时（{timeout}s）"
+            self._current_step.reason = (f"程序输出：\n{partial}\n" if partial else "") + f"脚本执行超时（{timeout}s）"
+            logger.error("[%s][d=%s] 脚本执行超时(type=%s, timeout=%ss)", self.title, self.deepth, self.type, timeout)
         except Exception as e:
             self._current_step.error = str(e)
             logger.error("[%s][d=%s] 脚本执行失败(type=%s): %s", self.title, self.deepth, self.type, self._current_step.error)

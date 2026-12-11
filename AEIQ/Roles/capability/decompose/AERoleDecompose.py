@@ -23,24 +23,27 @@ class AERoleDecomposeFunction(AEFunctional):
 class AERoleDecompose(AERole):
     """任务拆解 mixin：据已优化问题与当前角色能力范围，拆成多个任务。"""
 
-    # 据问题与角色能力拆解为最小颗粒度串行任务。
+    # 据当前目标拆解为并行、互不依赖的原子二级子任务。
     def requestWorkflow(self) -> None:
         out_schema = self.generateFlowOutput(AERoleDecomposeFunction.receiveWorkflow, {
             "tasks": [{
-                "goal": llm_generate("该最小颗粒度任务的目标"),
-                "expected_output": llm_generate("该任务需要输出的内容"),
+                "target": llm_generate("该原子性子任务的目标"),
+                "reason": llm_generate("生成该目标的原因"),
             }]
         })
         payload = AELLMPayload(out_schema=out_schema, deepth=self.deepth, temperature=0.3)
         if self.role is not None and self.role.workflow_rule:
             payload.add_system_message(self.role.workflow_rule)
         payload.add_user_message(
-            "请根据当前目标，拆解为最小颗粒度的串行任务，填入 tasks 字段，"
-            "每项含 goal 与 expected_output，按串行顺序排列。"
+            "根据当前目标拆解为二级子任务，填入 tasks 字段，每项含 goal 与 expected_output。"
+            "要求：\n"
+            "- 每个子任务须为原子性任务，可独立完成；\n"
+            "- 所有子任务并行、互不依赖，不得拆出有依赖关系的任务（有依赖的合并为一个）；\n"
+            "- 当目标涉及多个主体时，每个主体须拆为独立的子任务。"
         )
         self.flow_send_request(payload)
 
-    # 接收任务列表并派发；空则错误完成闭环。
+    # 接收任务列表并并行派发子 flow；空则错误完成闭环。
     def receiveWorkflow(self, data: dict) -> bool:
         tasks = data.get("tasks") if isinstance(data, dict) else None
         if tasks is None and isinstance(data, str):
@@ -48,54 +51,35 @@ class AERoleDecompose(AERole):
         elif not isinstance(tasks, list):
             tasks = []
         logger.info("[%s][d=%s] 拆解出 %d 个任务：", self.title, self.deepth, len(tasks))
-        first_child = None
+        started = 0
         for i, t in enumerate(tasks):
             if isinstance(t, dict):
-                goal = t.get("goal") or t.get("expected_output") or ""
-                logger.info("  任务 %d：goal=%s | expected_output=%s", i + 1, t.get("goal"), t.get("expected_output"))
+                target = t.get("target") or ""
+                logger.info("  任务 %d：target=%s | reason=%s", i + 1, t.get("target"), t.get("reason"))
             else:
-                goal = t
+                target = t
                 logger.info("  任务 %d：%s", i + 1, t)
-            goal = str(goal or "").strip()
-            if not goal:
+            target = str(target or "").strip()
+            if not target:
                 continue
-            child = self._create_subflow(goal)
-            if first_child is None:
-                first_child = child
-        if first_child is None:
+            child = self._create_subflow(target)
+            child.on_flow_start()
+            started += 1
+        if started == 0:
             logger.warning("[%s][d=%s] 任务拆解为空或无可派发任务，以错误完成本 flow 避免卡死", self.title, self.deepth)
             self.flow_complete("任务拆解为空或无可派发任务", AEFlowCompletEvent.error)
             return False
-        # 串行：首个启动，余者由 receive_flow_complete 的 next_flow 逐个推进
-        first_child.on_flow_start()
-        logger.info("[%s][d=%s] 创建子任务并启动首个（串行），等待完成后汇总", self.title, self.deepth)
+        logger.info("[%s][d=%s] 已启动 %d 个子任务（并行），等待完成后汇总", self.title, self.deepth, started)
         return True
 
     # decompose 动作：从 input.get_target() 读取目标拆解，未给则请求 LLM 拆解
     def do_decompose(self, action_result: AEActionInfo) -> None:
         self.requestTargetFromReason(self._decompose_with_target)
 
-    # target 就绪后：成功则按目标拆解子任务，失败 error 终止
+    # target 就绪后：失败 error 终止；成功直接请求 LLM 拆解二级子目标
     def _decompose_with_target(self, success: bool) -> None:
         if not success:
             logger.warning("[%s][d=%s] 根因生成目标失败", self.title, self.deepth)
             self.flow_complete("目标生成失败", AEFlowCompletEvent.error)
             return
-        target = self.input.get_target() if self.input is not None else ""
-        subtasks = [s.strip() for s in target.split("\n") if s.strip()] if target else []
-        if not subtasks:
-            self.requestWorkflow()
-            return
-        first_child = None
-        for goal in subtasks:
-            goal = str(goal or "").strip()
-            if not goal:
-                continue
-            child = self._create_subflow(goal)
-            if first_child is None:
-                first_child = child
-        if first_child is None:
-            self._orchestrate()
-            return
-        first_child.on_flow_start()
-        logger.info("[%s][d=%s] 创建子任务并启动首个（串行）", self.title, self.deepth)
+        self.requestWorkflow()

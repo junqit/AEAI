@@ -49,26 +49,25 @@ class AERoleOptimize(AERole):
         self._requestGoalFormation(template or "")
         return True
 
-    # 第二步：综合 工作名称/能力范围/prompt 模板 把问题做成可完成的目标（必须能准确、完整回答输出）
+    # 第二步：综合角色指令，把当前目标优化为可完成的目标（当前目标已在 system 消息内，不重述）
     def _requestGoalFormation(self, role_prompt: str) -> None:
-        user_question = self.input.get_content() if self.input is not None else ""
-        if not user_question:
-            logger.warning("[%s][d=%s] 无问题，跳过目标生成", self.title, self.deepth)
+        current_goal = self.input.get_target() if self.input is not None else ""
+        if not current_goal:
+            logger.warning("[%s][d=%s] 无当前目标，跳过目标优化", self.title, self.deepth)
             if self.input is not None:
                 self.input.set_goal("")
             return
         out_schema = self.generateFlowOutput(AERoleOptimizeFunction.receiveOptimizeInput, {AE_CONTENT: llm_generate("可完成的目标")})
         payload = AELLMPayload(out_schema=out_schema, deepth=self.deepth, temperature=0.3)
         user_parts = [
-            "将【问题】转化为可完成的目标。",
+            "将当前目标优化为可完成、可执行的目标。",
             "要求：\n"
-            "- 目标须准确、完整地回答问题，不得遗漏、不得偏离原意；\n"
+            "- 目标须准确、完整，不得遗漏、不得偏离原意；\n"
             "- 依据角色身份、能力范围与角色指令形成目标，目标须可完成、可执行；\n"
             "- 仅输出目标本身，不回答问题、不解释。",
         ]
         if len(role_prompt) > 0:
             user_parts.append("【角色指令】\n" + role_prompt)
-        user_parts.append("【问题】\n" + user_question)
         payload.add_user_message("\n\n".join(user_parts))
         self.flow_send_request(payload)
 

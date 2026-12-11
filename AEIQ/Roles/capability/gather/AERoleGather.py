@@ -22,7 +22,7 @@ class AERoleGatherFunction(AEFunctional):
 class AERoleGather(AERole):
     """背景确认能力 mixin：根据当前目标生成二级任务（子目标），并行派发子 flow 执行。"""
 
-    # gather_context：根据当前目标，请求 LLM 输出一个或多个需要完成的二级目标或任务
+    # gather_context：根据当前目标判断，原子任务不拆解、非原子才拆为多个二级子任务
     def do_gather(self, action_result: AEActionInfo) -> None:
         self.requestTargetFromReason(self._gather_with_target)
 
@@ -37,13 +37,14 @@ class AERoleGather(AERole):
         })
         payload = AELLMPayload(out_schema=out_schema, deepth=self.deepth, temperature=0.3)
         payload.add_user_message(
-            "请根据当前目标，判断需要哪些前置信息或子任务才能达成目标。"
-            "输出一个或多个二级目标或任务，每个须是原子性任务、可由系统自行完成、不需要用户干预，"
-            "多个任务之间不得有重复的工作内容，不得拆出有依赖关系的任务（有依赖的合并为一个任务）。"
+            "根据当前目标判断是否需要拆解：若当前目标已足够明确且为可独立完成的原子任务，无需拆解，返回空任务列表；"
+            "若当前目标非原子，则拆解为多个互不重叠、可独立完成的原子子任务（二级目标），"
+            "每个由系统自行完成、不需用户干预，有依赖的合并为一个任务，不得拆出重复工作；"
+            "当前目标内有多个主体时，须按主体生成独立的任务目标。"
         )
         self.flow_send_request(payload)
 
-    # 接收二级任务列表，并行派发子 flow；空则直接完成
+    # 接收二级任务列表，并行派发子 flow；空二级任务的继续决策交 AEOrchestrator 覆写
     def receiveGatherTasks(self, data: dict) -> bool:
         tasks = data.get("tasks") if isinstance(data, dict) else None
         if tasks is None and isinstance(data, str):
@@ -60,8 +61,6 @@ class AERoleGather(AERole):
             child = self._create_subflow(goal)
             child.on_flow_start()
             started += 1
-        if started == 0:
-            self.flow_complete("无需前置任务，目标可直接达成", AEFlowCompletEvent.error)
-            return True
-        logger.info("[%s][d=%s] 已启动 %d 个二级任务（并行）", self.title, self.deepth, started)
+        if started > 0:
+            logger.info("[%s][d=%s] 已启动 %d 个二级任务（并行）", self.title, self.deepth, started)
         return True

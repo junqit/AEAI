@@ -56,6 +56,10 @@ class AEScriptStep:
     def reason(self) -> str:
         return self._reason
 
+    @reason.setter
+    def reason(self, value: str) -> None:
+        self._reason = value
+
     @property
     def output(self) -> str:
         """执行结果（error 优先，无则 stdout）。"""
@@ -72,7 +76,9 @@ class AEScriptStep:
         if not isinstance(data, dict):
             data = {}
         self._score = self._parse_score(data.get("score"))
-        self._reason = str(data.get("reason", "") or "").strip()
+        verify_reason = str(data.get("reason", "") or "").strip()
+        if verify_reason:
+            self._reason = (self._reason + ("；" if self._reason else "") + verify_reason).strip()
 
     # 容错解析 0-100 整数分值；失败返回 0
     @staticmethod
