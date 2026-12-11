@@ -141,7 +141,7 @@ class AEOrchestrator(AERoleClarify, AERoleOptimize, AERoleGather, AERoleExecute,
         action_names = " / ".join(a.value for a in AEAction)
         payload.add_user_message(
             f"可用动作（只能从以下选择，不得自创）：{action_names}\n\n"
-            "依据当前上下文，选择能达成当前目标的下一步动作。"
+            "依据准确完成当前目标的需要与各 Action 的能力，选择最准确、完整的下一步 Action。"
         )
 
     # ==================== LLM 请求：统一加角色身份与上下文 ====================

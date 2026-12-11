@@ -122,12 +122,12 @@ class AERoleBase(AERole):
         out_schema = self.generateFlowOutput(AERoleCatalogFunction.receive_action_catalog, catalog)
         payload = AELLMPayload(out_schema=out_schema, deepth=self.deepth, temperature=0.3)
         payload.add_user_message(
-            "请根据当前目标，为每个动作生成针对性的规则与范围描述，包含：\n"
-            "- 可以做什么：该动作在当前目标下能执行的具体操作\n"
-            "- 不可以做什么：该动作的职责边界与禁止事项\n"
-            "- 选择规则：什么情况下应该选择该动作\n"
-            "要求：必须为以下所有动作生成描述，不得遗漏任何一个。\n"
-            f"每个动作的固定功能如下：\n{action_list}"
+            "请根据当前目标，为每个动作逐项说明：\n"
+            "- 可以：……\n"
+            "- 不可以：……\n"
+            "- 选用条件：……\n"
+            "必须覆盖全部动作，逐一生成，不得遗漏。\n"
+            f"各动作的固定功能如下：\n{action_list}"        
         )
         logger.info("[%s][d=%s] 生成 action catalog", self.title, self.deepth)
         self.flow_send_request(payload)
