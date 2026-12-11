@@ -1,7 +1,7 @@
 """AERoleDecompose - 任务拆解 mixin。
 
 提供 requestWorkflow / receiveWorkflow：据已优化的问题与当前角色能力范围，拆解成多个任务，
-每项含任务目标（goal）与任务需输出内容（expected_output）；receiveWorkflow 解析任务列表并打印。
+每项含任务目标（target）与生成原因（reason）；目标不可再拆解时返回空列表，receiveWorkflow 解析任务列表并打印。
 """
 import logging
 
@@ -35,15 +35,16 @@ class AERoleDecompose(AERole):
         if self.role is not None and self.role.workflow_rule:
             payload.add_system_message(self.role.workflow_rule)
         payload.add_user_message(
-            "根据当前目标拆解为二级子任务，填入 tasks 字段，每项含 goal 与 expected_output。"
+            "根据当前目标拆解为二级子任务，填入 tasks 字段，每项含 target 与 reason。"
             "要求：\n"
             "- 每个子任务须为原子性任务，可独立完成；\n"
             "- 所有子任务并行、互不依赖，不得拆出有依赖关系的任务（有依赖的合并为一个）；\n"
-            "- 当目标涉及多个主体时，每个主体须拆为独立的子任务。"
+            "- 当目标涉及多个主体时，每个主体须拆为独立的子任务；\n"
+            "- 若当前目标已是原子任务、不可再拆解，返回空任务列表。"
         )
         self.flow_send_request(payload)
 
-    # 接收任务列表并并行派发子 flow；空则错误完成闭环。
+    # 接收任务列表并并行派发子 flow；空（目标已是原子任务）直接 _orchestrate 进决策循环。
     def receiveWorkflow(self, data: dict) -> bool:
         tasks = data.get("tasks") if isinstance(data, dict) else None
         if tasks is None and isinstance(data, str):
@@ -65,11 +66,11 @@ class AERoleDecompose(AERole):
             child = self._create_subflow(target)
             child.on_flow_start()
             started += 1
-        if started == 0:
-            logger.warning("[%s][d=%s] 任务拆解为空或无可派发任务，以错误完成本 flow 避免卡死", self.title, self.deepth)
-            self.flow_complete("任务拆解为空或无可派发任务", AEFlowCompletEvent.error)
-            return False
-        logger.info("[%s][d=%s] 已启动 %d 个子任务（并行），等待完成后汇总", self.title, self.deepth, started)
+        if started > 0:
+            logger.info("[%s][d=%s] 已启动 %d 个子任务（并行），等待完成后汇总", self.title, self.deepth, started)
+        else:
+            logger.info("[%s][d=%s] 目标已是原子任务，无拆解，进入决策循环", self.title, self.deepth)
+            self._orchestrate()
         return True
 
     # decompose 动作：从 input.get_target() 读取目标拆解，未给则请求 LLM 拆解

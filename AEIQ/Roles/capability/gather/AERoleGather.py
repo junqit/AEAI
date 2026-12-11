@@ -44,7 +44,7 @@ class AERoleGather(AERole):
         )
         self.flow_send_request(payload)
 
-    # 接收二级任务列表，并行派发子 flow；空二级任务的继续决策交 AEOrchestrator 覆写
+    # 接收二级任务列表，并行派发子 flow；空二级任务（目标已明确）直接 _orchestrate 进决策循环。
     def receiveGatherTasks(self, data: dict) -> bool:
         tasks = data.get("tasks") if isinstance(data, dict) else None
         if tasks is None and isinstance(data, str):
@@ -63,4 +63,7 @@ class AERoleGather(AERole):
             started += 1
         if started > 0:
             logger.info("[%s][d=%s] 已启动 %d 个二级任务（并行）", self.title, self.deepth, started)
+        else:
+            logger.info("[%s][d=%s] 目标已明确，无需背景确认，进入决策循环", self.title, self.deepth)
+            self._orchestrate()
         return True

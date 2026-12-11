@@ -208,11 +208,3 @@ class AEOrchestrator(AERoleClarify, AERoleOptimize, AERoleGather, AERoleExecute,
             logger.warning("[%s][d=%s] 目标优化失败", self.title, self.deepth)
         self._orchestrate()
         return True
-
-    def receiveGatherTasks(self, data: dict) -> bool:
-        """背景确认回包：super 派 subflow；空二级任务（没派 subflow）则继续决策。"""
-        super().receiveGatherTasks(data)
-        if not self.sub_flow_manager.all_flows():
-            logger.info("[%s][d=%s] 无二级任务，进入决策循环", self.title, self.deepth)
-            self._orchestrate()
-        return True
