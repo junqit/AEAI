@@ -16,13 +16,13 @@ logger = logging.getLogger(__name__)
 
 # action 固定功能描述（做什么，不针对问题）
 ACTION_DESCRIPTIONS = {
-    AEAction.clarify_role: "界定角色身份（title）与职责范围（responsibility）",
+    AEAction.clarify_role: "界定角色身份与职责范围",
     AEAction.optimize_goal: "将原始问题转化为清晰、可执行、可验证的目标；原问题或目标不清晰时也可使用",
-    AEAction.gather_context: "判定目标是否需要前置背景信息，需要则生成可独立完成的获取任务，不需要则跳过；目标本身可程序化直接完成的数据不在此获取",
-    AEAction.execute_script: "编写并运行 python / shell / ruby 脚本完成可程序化执行的工作（查询、计算、调用 API、处理数据、转换文件等），产出 stdout",
+    AEAction.gather_context: "判定目标是否需要前置背景信息，需要则生成可独立完成的获取任务，不需要则跳过",
+    AEAction.execute_script: "编写并运行脚本完成可程序化执行的工作",
     AEAction.decompose: "将目标拆解为互不重叠、合起来完整覆盖目标的最小可独立执行子任务",
-    AEAction.verify: "在有子任务结果时验证其是否齐备、有效、覆盖原始目标，产出验证结论与缺口；无子任务结果时不适用",
-    AEAction.complete: "汇总子结果并输出最终结论",
+    AEAction.verify: "验证已有结果是否齐备、有效、覆盖原始目标，产出验证结论与缺口",
+    AEAction.complete: "汇总已有结果并输出最终结论",
     AEAction.answer: "对问题直接给出回答",
 }
 
