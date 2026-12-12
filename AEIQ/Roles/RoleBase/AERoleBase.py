@@ -21,7 +21,7 @@ ACTION_DESCRIPTIONS = {
     AEAction.gather_context: "判定目标是否需要前置背景信息，需要则生成可独立完成的获取任务，不需要则跳过",
     AEAction.execute_script: "编写并运行脚本完成可程序化执行的工作",
     AEAction.decompose: "将目标拆解为互不重叠、合起来完整覆盖目标的最小可独立执行子任务",
-    AEAction.verify: "验证已有结果是否齐备、有效、覆盖原始目标，产出验证结论与缺口",
+    AEAction.verify: "验证已有结论是否完整回答原始目标，产出验证结论与缺口",
     AEAction.complete: "汇总已有结果并输出最终结论",
     AEAction.answer: "对问题直接给出回答",
 }
