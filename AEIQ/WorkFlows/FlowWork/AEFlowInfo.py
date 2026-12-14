@@ -79,3 +79,9 @@ class AEFlowInfo:
             AE_funcationkey: funcationkey,
             AE_OUT_DATA: out_data if out_data is not None else {},
         }
+
+    # 注册临时功能性方法，返回随机 funcident（回包按 funcident 路由到 method）
+    def registerFunctional(self, method: AEFunctional) -> str:
+        funcident = uuid.uuid4().hex
+        self.excutor.add_temporary(funcident, method, self)
+        return funcident

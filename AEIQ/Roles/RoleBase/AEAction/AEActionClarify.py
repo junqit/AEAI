@@ -5,7 +5,7 @@ import logging
 from WorkFlows.FlowWork.AEFlowInfo import AE_TITLE, AE_RESPONSIBILITY
 from Context.Context.AELLMPayload import AELLMPayload, llm_generate
 from Tools.Excutor.AERuntimeExcutor import AEFunctional
-from WorkFlows.FlowWork.AEFlow import AEFlow
+from WorkFlows.FlowWork.AEFlowInfo import AEFlowInfo
 from Roles.RoleBase.AEAction.AEActionInfo import AEActionInfo
 
 logger = logging.getLogger(__name__)
@@ -16,7 +16,7 @@ class AEActionClarifyFunction(AEFunctional):
     receiveRoleInfomation = "receiveRoleInfomation"
 
 
-class AEActionClarify(AEFlow):
+class AEActionClarify(AEFlowInfo):
     """角色信息能力 mixin：一次请求生成 title / responsibility。title / responsibility 由本 mixin 自身定义与持有。"""
 
     def __init__(self, *args, **kwargs):

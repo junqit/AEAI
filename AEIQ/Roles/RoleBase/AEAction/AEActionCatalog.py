@@ -8,7 +8,7 @@ from typing import Optional, Callable
 
 from Context.Context.AELLMPayload import AELLMPayload, llm_generate
 from Tools.Excutor.AERuntimeExcutor import AEFunctional
-from WorkFlows.FlowWork.AEFlow import AEFlow
+from WorkFlows.FlowWork.AEFlowInfo import AEFlowInfo
 from Roles.RoleBase.AEAction.AEActionType import AEAction
 
 logger = logging.getLogger(__name__)
@@ -31,7 +31,7 @@ class AEActionCatalogFunction(AEFunctional):
     receive_action_catalog = "receive_action_catalog"
 
 
-class AEActionCatalog(AEFlow):
+class AEActionCatalog(AEFlowInfo):
     """action catalog 能力 mixin：为每个 action 生成针对当前目标的规则与范围，幂等就绪。"""
 
     def __init__(self, *args, **kwargs):

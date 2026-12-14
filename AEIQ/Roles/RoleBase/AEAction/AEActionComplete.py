@@ -9,7 +9,7 @@ import logging
 from WorkFlows.FlowWork.AEFlowInfo import AE_IDENT, AE_CONTENT
 from Context.Context.AELLMPayload import AELLMPayload, llm_generate
 from Tools.Excutor.AERuntimeExcutor import AEFunctional
-from WorkFlows.FlowWork.AEFlow import AEFlow
+from WorkFlows.FlowWork.AEFlowInfo import AEFlowInfo
 
 logger = logging.getLogger(__name__)
 
@@ -19,7 +19,7 @@ class AEActionCompleteFunction(AEFunctional):
     receive_complete_synthesis = "receive_complete_synthesis"  # complete LLM 汇总回包
 
 
-class AEActionComplete(AEFlow):
+class AEActionComplete(AEFlowInfo):
     """完成输出能力 mixin：把最终结果写入 flow.output。
 
     LLM 判定 complete 时发 LLM 汇总（flow_send_request 自动加 llm_history + subflow_results），

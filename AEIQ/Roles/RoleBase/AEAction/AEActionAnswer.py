@@ -3,19 +3,19 @@ AEActionAnswer - LLM 作答能力 mixin。
 
 仅提供 LLM 直接作答能力（do_answer）；前置链路（角色信息/问题优化/角色选择/任务拆解）
 与 flow 编排由宿主 AEOrchestrator 承担。作为 mixin 混入 AEOrchestrator，回包方法落在宿主实例上
-（AEFlow 回包按方法名派发，经宿主 self 解析）。回包经基类 receive_summarize_result 完成本 flow。
+（AEFlowInfo 回包按方法名派发，经宿主 self 解析）。回包经基类 receive_summarize_result 完成本 flow。
 """
 import logging
 
 from Context.Context.AELLMPayload import AELLMPayload
 from WorkFlows.FlowWork.AEFlowInfo import AE_CONTENT, AE_IDENT
 from Tools.Excutor.AERuntimeExcutor import AEFunctional
-from WorkFlows.FlowWork.AEFlow import AEFlow
+from WorkFlows.FlowWork.AEFlowInfo import AEFlowInfo
 
 logger = logging.getLogger(__name__)
 
 
-class AEActionAnswer(AEFlow):
+class AEActionAnswer(AEFlowInfo):
     """LLM 作答能力 mixin：仅 do_answer。前置链路与编排由宿主（AEOrchestrator）承担。"""
 
     # 请求 LLM 作答；无可作答问题则错误完成闭环。

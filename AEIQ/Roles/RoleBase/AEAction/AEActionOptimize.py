@@ -11,7 +11,7 @@ import logging
 from WorkFlows.FlowWork.AEFlowInfo import AE_CONTENT
 from Context.Context.AELLMPayload import AELLMPayload, llm_generate
 from Tools.Excutor.AERuntimeExcutor import AEFunctional
-from WorkFlows.FlowWork.AEFlow import AEFlow
+from WorkFlows.FlowWork.AEFlowInfo import AEFlowInfo
 from Roles.RoleBase.AEAction.AEActionInfo import AEActionInfo
 
 logger = logging.getLogger(__name__)
@@ -23,7 +23,7 @@ class AEActionOptimizeFunction(AEFunctional):
     receivePromptTemplate = "receivePromptTemplate"    # 接收角色 prompt 模板并触发目标生成
 
 
-class AEActionOptimize(AEFlow):
+class AEActionOptimize(AEFlowInfo):
     """目标生成能力 mixin：目标生成相关 LLM 请求方法（do_optimize / receiveOptimizeInput）。
     goal（可完成的目标）由 input 持有（self.input.goal）。"""
 

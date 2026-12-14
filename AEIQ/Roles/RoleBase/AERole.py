@@ -20,7 +20,7 @@ from Roles.RoleBase.Capability.DecomposeCapability import DecomposeCapability
 logger = logging.getLogger(__name__)
 
 
-class AERole(AEActionTarget, AEActionCatalog, AEActionClarify, AEActionOptimize, AEActionComplete, AEActionAnswer, DecomposeCapability):
+class AERole(AEActionTarget, AEActionCatalog, AEActionClarify, AEActionOptimize, AEActionComplete, AEActionAnswer, DecomposeCapability, AEFlow):
     """角色 Flow 基类：持有 born_action，继承全部 action 维度能力 mixin 与 DecomposeCapability，
     提供角色上下文 hook（role_brief/flow_description/flow_complete_info）。title/responsibility 由 AEActionClarify 自带。"""
 

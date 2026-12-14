@@ -7,7 +7,7 @@ import logging
 from typing import Optional, Callable
 
 from WorkFlows.FlowWork.AEFlowInfo import AE_CONTENT
-from WorkFlows.FlowWork.AEFlow import AEFlow
+from WorkFlows.FlowWork.AEFlowInfo import AEFlowInfo
 from Context.Context.AELLMPayload import AELLMPayload, llm_generate
 from Tools.Excutor.AERuntimeExcutor import AEFunctional
 
@@ -19,7 +19,7 @@ class AEActionTargetFunction(AEFunctional):
     receiveTargetFromReason = "receiveTargetFromReason"
 
 
-class AEActionTarget(AEFlow):
+class AEActionTarget(AEFlowInfo):
     """根因生成目标能力 mixin：根据决策原因生成子目标，目标就绪后驱动 callback。"""
 
     def __init__(self, *args, **kwargs):

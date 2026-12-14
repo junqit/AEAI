@@ -7,7 +7,6 @@ AEFlow - Flow 基类。
 本类只管工作流流转（路由 / 转发 / 完成判定 / 子 flow 编排）。
 """
 import logging
-import uuid
 import weakref
 from typing import Optional, TYPE_CHECKING
 
@@ -50,12 +49,6 @@ class AEFlow(AEFlowInfo, AEFlowDelegateImpl, AEFlowInterfaceImpl):
     # 注入 delegate（弱引用）
     def set_delegate(self, delegate: "AEFlowDelegate") -> None:
         self.delegate = weakref.proxy(delegate) if delegate is not None else None
-
-    # 注册临时功能性方法，返回随机 funcident
-    def registerFunctional(self, method: AEFunctional) -> str:
-        funcident = uuid.uuid4().hex
-        self.excutor.add_temporary(funcident, method, self)
-        return funcident
 
     # ==================== 描述信息 hook（子类覆写提供更丰富描述）====================
 
