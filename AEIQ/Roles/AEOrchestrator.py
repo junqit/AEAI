@@ -55,16 +55,16 @@ class AEOrchestrator(AERoleGather, AERoleExecute,
             self.request_action_catalog(AEOrchestratorFunction.receive_catalog_then_orchestrate)
         return True
 
-    # 接收 action catalog 回包（或已就绪通知 data=None），写入后进入 _orchestrate 决策（经 funcationkey 路由到本方法）
+    # 接收 action catalog 回包（或已就绪通知 data=None），写入后进入 orchestrate 决策（经 funcationkey 路由到本方法）
     def receive_catalog_then_orchestrate(self, data) -> bool:
         if data is not None and not self._apply_catalog_data(data):
             self.request_action_catalog(AEOrchestratorFunction.receive_catalog_then_orchestrate)
             return True
         logger.info("[%s][d=%s] action catalog 就绪，进入决策循环", self.title, self.deepth)
-        self._orchestrate()
+        self.orchestrate()
         return True
 
-    # catalog 就绪后，有 born_action 则执行该 action，无则 _orchestrate 决策
+    # catalog 就绪后，有 born_action 则执行该 action，无则 orchestrate 决策
     def _execute_born_action(self, action_info: AEActionInfo) -> None:
         action = action_info.action
         logger.info("[%s][d=%s] subFlow 直接执行 action: %s", self.title, self.deepth, action.value)
@@ -85,16 +85,12 @@ class AEOrchestrator(AERoleGather, AERoleExecute,
         elif action == AEAction.answer:
             self.do_answer()
         else:
-            self._orchestrate()
+            self.orchestrate()
 
     # ==================== 决策循环 ====================
 
-    # 先确保 action catalog 就绪（已就绪则幂等跳过），再发决策请求
-    # 有未完成子 flow 时不推进，等 on_sub_flows_complete 回调再进，避免子 flow 并行期间重复决策
-    def _orchestrate(self) -> None:
-        if not self.sub_flow_manager.is_all_complete():
-            return
-        self.request_action_catalog(AEOrchestratorFunction.receive_catalog_then_decision)
+    # 决策回包 AEFunction（覆写 AERole.decision_ae_function；orchestrate 定义在 AERole）
+    decision_ae_function = AEOrchestratorFunction.receive_catalog_then_decision
 
     # 接收 action catalog 回包（或已就绪通知 data=None），写入后发 LLM 决策请求（经 funcationkey 路由到本方法）
     def receive_catalog_then_decision(self, data) -> bool:
@@ -187,24 +183,24 @@ class AEOrchestrator(AERoleGather, AERoleExecute,
         self.add_flow(sub)
         return sub
 
-    # 全完成时回 _orchestrate 走收敛链（替代基类 on_sub_flows_complete 直接 flow_complete）
+    # 全完成时回 orchestrate 走收敛链（替代基类 on_sub_flows_complete 直接 flow_complete）
     def on_sub_flows_complete(self) -> None:
-        self._orchestrate()
+        self.orchestrate()
 
-    # ==================== 能力回包 → _orchestrate 由 LLM 确认下一步 ====================
+    # ==================== 能力回包 → orchestrate 由 LLM 确认下一步 ====================
 
     def receiveRoleInfomation(self, data: dict) -> bool:
-        """角色信息回包：super 写入 title/responsibility；_orchestrate。"""
+        """角色信息回包：super 写入 title/responsibility；orchestrate。"""
         result = super().receiveRoleInfomation(data)
         if not result:
             logger.warning("[%s][d=%s] 角色信息生成失败", self.title, self.deepth)
-        self._orchestrate()
+        self.orchestrate()
         return True
 
     def receiveOptimizeInput(self, data: dict) -> bool:
-        """目标优化回包：super 写入 input.goal；_orchestrate。"""
+        """目标优化回包：super 写入 input.goal；orchestrate。"""
         result = super().receiveOptimizeInput(data)
         if not result:
             logger.warning("[%s][d=%s] 目标优化失败", self.title, self.deepth)
-        self._orchestrate()
+        self.orchestrate()
         return True

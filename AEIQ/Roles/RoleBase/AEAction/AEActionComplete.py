@@ -1,7 +1,7 @@
 """AEActionComplete - 完成输出能力 mixin（收敛链 complete 阶段，终态）。
 
 把最终结果写入 flow.output。LLM 编排决策选 complete 时，把历次 LLM 交互（llm_history）
-与所有 subflow 结果交 LLM 汇总，回包直接 flow_complete（不回 _orchestrate）；synthesis 空
+与所有 subflow 结果交 LLM 汇总，回包直接 flow_complete（不回 orchestrate）；synthesis 空
 则 input.goal 兜底。作为 mixin 混入 AEOrchestrator。
 """
 import logging
@@ -23,7 +23,7 @@ class AEActionComplete(AEFlowInfo):
     """完成输出能力 mixin：把最终结果写入 flow.output。
 
     LLM 判定 complete 时发 LLM 汇总（flow_send_request 自动加 llm_history + subflow_results），
-    回包直接 flow_complete（不回 _orchestrate）；synthesis 空 input.goal 兜底。
+    回包直接 flow_complete（不回 orchestrate）；synthesis 空 input.goal 兜底。
     """
 
     def do_complete(self) -> None:
@@ -38,7 +38,7 @@ class AEActionComplete(AEFlowInfo):
         logger.info("[%s][d=%s] 请求 LLM 汇总（llm_history + subflow 结果）", self.title, self.deepth)
         self.flow_send_request(payload)
 
-    # LLM 汇总回包：直接 flow_complete（不回 _orchestrate）；synthesis 空 input.goal 兜底
+    # LLM 汇总回包：直接 flow_complete（不回 orchestrate）；synthesis 空 input.goal 兜底
     def receive_complete_synthesis(self, data: dict) -> bool:
         synthesis = ""
         if isinstance(data, dict):

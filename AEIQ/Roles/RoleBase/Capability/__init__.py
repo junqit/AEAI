@@ -1,5 +1,5 @@
-"""Capability 子包：独立能力 mixin（无父类），由 AERole 继承使用。
+"""Capability 子包：能力 mixin，由 AERole 继承使用。
 
-各 capability 为不继承任何父类的独立 mixin，方法经 MRO 用 AERole/AEFlow 的能力；
+各 capability 继承 AEFlowInfo（请求构建原语自持），flow_send_request 等经 MRO 用 AEFlow；
 由 AERole 统一继承组合。
 """

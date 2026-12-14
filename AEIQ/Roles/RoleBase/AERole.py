@@ -1,7 +1,7 @@
 """AERole - 角色 Flow 基类（角色属性 + 上下文 hook）。
 
 持有 born_action，继承全部 action 维度能力 mixin（AEActionTarget / AEActionCatalog / AEActionClarify /
-AEActionOptimize / AEActionComplete / AEActionAnswer）与 DecomposeCapability，由 AERole 统一组合使用。
+AEActionOptimize / AEActionComplete / AEActionAnswer），由 AERole 统一组合使用。
 各 action 继承 AEFlow；title/responsibility 由 AEActionClarify 自带。提供 role_brief / flow_description / flow_complete_info hook。
 """
 import logging
@@ -15,18 +15,28 @@ from Roles.RoleBase.AEAction.AEActionClarify import AEActionClarify
 from Roles.RoleBase.AEAction.AEActionOptimize import AEActionOptimize
 from Roles.RoleBase.AEAction.AEActionComplete import AEActionComplete
 from Roles.RoleBase.AEAction.AEActionAnswer import AEActionAnswer
-from Roles.RoleBase.Capability.DecomposeCapability import DecomposeCapability
 
 logger = logging.getLogger(__name__)
 
 
-class AERole(AEActionTarget, AEActionCatalog, AEActionClarify, AEActionOptimize, AEActionComplete, AEActionAnswer, DecomposeCapability, AEFlow):
-    """角色 Flow 基类：持有 born_action，继承全部 action 维度能力 mixin 与 DecomposeCapability，
+class AERole(AEActionTarget, AEActionCatalog, AEActionClarify, AEActionOptimize, AEActionComplete, AEActionAnswer, AEFlow):
+    """角色 Flow 基类：持有 born_action，继承全部 action 维度能力 mixin，
     提供角色上下文 hook（role_brief/flow_description/flow_complete_info）。title/responsibility 由 AEActionClarify 自带。"""
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.born_action: Optional[AEActionInfo] = None
+
+    # 决策回包 AEFunction（子类覆写：AEOrchestrator 设为 receive_catalog_then_decision）
+    decision_ae_function = None
+
+    # 子 flow 全完成时进入决策循环（确保 action catalog 就绪后发决策请求）。
+    # 有未完成子 flow 时不推进，等 on_sub_flows_complete 回调再进，避免子 flow 并行期间重复决策。
+    def orchestrate(self) -> None:
+        if not self.sub_flow_manager.is_all_complete():
+            return
+        if self.decision_ae_function is not None:
+            self.request_action_catalog(self.decision_ae_function)
 
     # ==================== 角色上下文 hook（供 on_sub_flows_complete 调用）====================
 
