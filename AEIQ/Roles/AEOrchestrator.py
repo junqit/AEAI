@@ -13,7 +13,6 @@ import logging
 from typing import Dict, Optional
 
 from WorkFlows.FlowWork.AEFlowInfo import AE_IDENT, AE_CONTENT
-from WorkFlows.FlowWork.AEFlowDelegate import AEFlowCompletEvent
 from WorkFlows.FlowWork.AEFlowInput import AEFlowInput
 from WorkFlows.FlowWork.AEFlowOutput import AEFlowOutput, AE_OUT_DATA
 from Context.Context.AELLMPayload import AELLMPayload, llm_generate
@@ -51,7 +50,7 @@ class AEOrchestrator(AERoleClarify, AERoleOptimize, AERoleGather, AERoleExecute,
     def on_flow_start(self, flowInput: Optional[AEFlowInput] = None) -> bool:
         if not super().on_flow_start(flowInput):
             logger.warning("[%s][d=%s] on_flow_start 失败：flow 已启动", self.title, self.deepth)
-            self.flow_complete("flow 已启动，重复启动失败", AEFlowCompletEvent.error)
+            self.flow_complete("flow 已启动，重复启动失败")
             return False
         if self.born_action is not None and self.born_action.has_action:
             self._execute_born_action(self.born_action)
@@ -93,14 +92,17 @@ class AEOrchestrator(AERoleClarify, AERoleOptimize, AERoleGather, AERoleExecute,
     # ==================== 决策循环 ====================
 
     # 先确保 action catalog 就绪（已就绪则幂等跳过），再发决策请求
+    # 有未完成子 flow 时不推进，等 on_sub_flows_complete 回调再进，避免子 flow 并行期间重复决策
     def _orchestrate(self) -> None:
+        if not self.sub_flow_manager.is_all_complete():
+            return
         self.request_action_catalog(self._send_decision_request)
 
     # catalog 就绪后发 LLM 决策请求：看上下文全貌 + 可用动作，选择下一步
     def _send_decision_request(self, success: bool) -> None:
         if not success:
             logger.warning("[%s][d=%s] action catalog 生成失败，决策中止", self.title, self.deepth)
-            self.flow_complete("action catalog 生成失败", AEFlowCompletEvent.error)
+            self.flow_complete("action catalog 生成失败")
             return
         out_schema = self.generateFlowOutput(AEOrchestratorFunction.receive_orchestrate, {
             "action": llm_generate("选择的动作名"),
@@ -121,7 +123,7 @@ class AEOrchestrator(AERoleClarify, AERoleOptimize, AERoleGather, AERoleExecute,
         if not result.has_action:
             raw = str(data.get("action", "") or "").strip() if isinstance(data, dict) else ""
             logger.warning("[%s][d=%s] 未识别的动作 %s，error 终止", self.title, self.deepth, raw)
-            self.flow_complete(f"未识别的动作：{raw}", AEFlowCompletEvent.error)
+            self.flow_complete(f"未识别的动作：{raw}")
             return True
 
         action = result.action

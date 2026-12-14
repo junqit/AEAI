@@ -6,7 +6,6 @@
 import logging
 
 from WorkFlows.FlowWork.AEFlowInfo import AE_CONTENT, AE_IDENT
-from WorkFlows.FlowWork.AEFlowDelegate import AEFlowCompletEvent
 from Context.Context.AELLMPayload import AELLMPayload, llm_generate
 from Tools.Excutor.AERuntimeExcutor import AEFunctional
 from Roles.RoleBase.AERole import AERole
@@ -44,7 +43,7 @@ class AERoleDecompose(AERole):
         )
         self.flow_send_request(payload)
 
-    # 接收任务列表并并行派发子 flow；空（目标已是原子任务）直接 _orchestrate 进决策循环。
+    # 接收任务列表并并行派发子 flow；交 _orchestrate 统一推进（有未完成子 flow 时 _orchestrate 守卫等待）。
     def receiveWorkflow(self, data: dict) -> bool:
         tasks = data.get("tasks") if isinstance(data, dict) else None
         if tasks is None and isinstance(data, str):
@@ -68,9 +67,7 @@ class AERoleDecompose(AERole):
             started += 1
         if started > 0:
             logger.info("[%s][d=%s] 已启动 %d 个子任务（并行），等待完成后汇总", self.title, self.deepth, started)
-        else:
-            logger.info("[%s][d=%s] 目标已是原子任务，无拆解，进入决策循环", self.title, self.deepth)
-            self._orchestrate()
+        self._orchestrate()
         return True
 
     # decompose 动作：从 input.get_target() 读取目标拆解，未给则请求 LLM 拆解
@@ -81,6 +78,6 @@ class AERoleDecompose(AERole):
     def _decompose_with_target(self, success: bool) -> None:
         if not success:
             logger.warning("[%s][d=%s] 根因生成目标失败", self.title, self.deepth)
-            self.flow_complete("目标生成失败", AEFlowCompletEvent.error)
+            self.flow_complete("目标生成失败")
             return
         self.requestWorkflow()

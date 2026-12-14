@@ -31,10 +31,10 @@ class AERoleComplete(AERole):
         # 发 LLM 汇总历次交互 + subflow 结果（flow_send_request 自动加 llm_history + subflow_results 到消息）
         # synthesis 空 input.goal 兜底在 receive_complete_synthesis
         out_schema = self.generateFlowOutput(AERoleCompleteFunction.receive_complete_synthesis, {
-            "synthesis": llm_generate("综合历次 LLM 交互与所有子任务结果，给出最终结论"),
+            "synthesis": llm_generate("综合已有上下文与所有子任务结果，给出最终结论"),
         })
         payload = AELLMPayload(out_schema=out_schema, deepth=self.deepth, temperature=0.5)
-        payload.add_user_message("请综合以上所有信息，给出完整、连贯、直接回答目标的最终结论。")
+        payload.add_user_message("请综合以上所有信息，给出完整、连贯、直接回答当前目标的最终结论。")
         logger.info("[%s][d=%s] 请求 LLM 汇总（llm_history + subflow 结果）", self.title, self.deepth)
         self.flow_send_request(payload)
 

@@ -8,7 +8,6 @@ import logging
 from dataclasses import field
 from enum import Enum
 
-from WorkFlows.FlowWork.AEFlowDelegate import AEFlowCompletEvent
 from WorkFlows.FlowWork.AEFlowInfo import AE_IDENT, AE_CONTENT
 from Tools.Excutor.AERuntimeExcutor import AEFunctional
 from Roles.RoleBase.AERole import AERole
@@ -60,7 +59,7 @@ class AERoleExecute(AERole):
     def _execute_with_target(self, success: bool) -> None:
         if not success:
             logger.warning("[%s][d=%s] 根因生成目标失败", self.title, self.deepth)
-            self.flow_complete("目标生成失败", AEFlowCompletEvent.error)
+            self.flow_complete("目标生成失败")
             return
         self.type = ""
         self.env_info = ""
@@ -221,6 +220,6 @@ class AERoleExecute(AERole):
         results = self._current_step.stdout if self._current_step.stdout else ""
         if not results:
             logger.warning("[%s][d=%s] 脚本未通过验证，以错误完成", self.title, self.deepth)
-            self.flow_complete("脚本执行未通过验证", AEFlowCompletEvent.error)
+            self.flow_complete("脚本执行未通过验证")
             return
         self.flow_complete(results)

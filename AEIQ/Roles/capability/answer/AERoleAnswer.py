@@ -9,7 +9,6 @@ import logging
 
 from Context.Context.AELLMPayload import AELLMPayload
 from WorkFlows.FlowWork.AEFlowInfo import AE_CONTENT, AE_IDENT
-from WorkFlows.FlowWork.AEFlowDelegate import AEFlowCompletEvent
 from Tools.Excutor.AERuntimeExcutor import AEFunctional
 from Roles.RoleBase.AERole import AERole
 
@@ -23,7 +22,7 @@ class AERoleAnswer(AERole):
     def do_answer(self) -> bool:
         if self.input is None or not self.input.get_target():
             logger.warning("[%s][d=%s] 无可作答问题，以错误完成本 flow 避免卡死", self.title, self.deepth)
-            self.flow_complete("无可作答问题", AEFlowCompletEvent.error)
+            self.flow_complete("无可作答问题")
             return False
         out_schema = self.generateFlowOutput(AEFunctional.receive_summarize_result, self.output.out_schema)
         payload = AELLMPayload(out_schema=out_schema, deepth=self.deepth, temperature=0.7)

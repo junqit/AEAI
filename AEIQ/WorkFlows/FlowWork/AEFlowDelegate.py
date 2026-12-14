@@ -1,5 +1,5 @@
 """
-AEFlowDelegate - Flow 内部信息向外流转的委托协议 + AEFlowCompletEvent 事件 + AEFlowDelegateImpl 实现。
+AEFlowDelegate - Flow 内部信息向外流转的委托协议 + AEFlowDelegateImpl 实现。
 
 Flow 在执行过程中通过该 Delegate 与外部交互：
   1. flow_send_request                发送请求载荷
@@ -14,7 +14,6 @@ AEFlowDelegateImpl 为协议方法的实例实现（mixin）。方法内部以 s
 整理子结果完成本 flow（仅 flow 控制）。
 """
 import logging
-from enum import Enum
 from typing import Protocol, TYPE_CHECKING, runtime_checkable
 
 from .AEFlowOutput import AEFlowOutput, AE_OUT_DATA
@@ -25,12 +24,6 @@ if TYPE_CHECKING:
     from .AEFlowInterface import AEFlowInterface
 
 logger = logging.getLogger(__name__)
-
-
-class AEFlowCompletEvent(str, Enum):
-    """Flow 完成事件：区分完成后的后续动作"""
-    start = "start"            # 普通完成
-    error = "error"            # 完成但出现错误
 
 
 @runtime_checkable
