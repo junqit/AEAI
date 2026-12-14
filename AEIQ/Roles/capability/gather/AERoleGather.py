@@ -15,6 +15,7 @@ logger = logging.getLogger(__name__)
 
 class AERoleGatherFunction(AEFunctional):
     """背景确认回包功能性方法名。"""
+    receive_gather_target = "receive_gather_target"   # 根因生成目标回包接收
     receiveGatherTasks = "receiveGatherTasks"
 
 
@@ -23,14 +24,14 @@ class AERoleGather(AERole):
 
     # gather_context：根据当前目标判断，原子任务不拆解、非原子才拆为多个二级子任务
     def do_gather(self, action_result: AEActionInfo) -> None:
-        self.requestTargetFromReason(self._gather_with_target)
+        self.requestTargetFromReason(AERoleGatherFunction.receive_gather_target)
 
-    # target 就绪后：成功则请求 LLM 输出二级任务，失败 error 终止
-    def _gather_with_target(self, success: bool) -> None:
-        if not success:
+    # 接收根因生成目标回包，写入 goal 后请求 LLM 输出二级任务（经 funcationkey 路由到本方法）
+    def receive_gather_target(self, data) -> bool:
+        if not self._apply_target_from_data(data):
             logger.warning("[%s][d=%s] 根因生成目标失败", self.title, self.deepth)
             self.flow_complete("目标生成失败")
-            return
+            return True
         out_schema = self.generateFlowOutput(AERoleGatherFunction.receiveGatherTasks, {
             "tasks": [llm_generate("需要完成的二级目标或任务")],
         })
@@ -42,6 +43,7 @@ class AERoleGather(AERole):
             "当前目标内有多个主体时，须按主体生成独立的任务目标。"
         )
         self.flow_send_request(payload)
+        return True
 
     # 接收二级任务列表，并行派发子 flow；交 _orchestrate 统一推进（有未完成子 flow 时 _orchestrate 守卫等待）。
     def receiveGatherTasks(self, data: dict) -> bool:

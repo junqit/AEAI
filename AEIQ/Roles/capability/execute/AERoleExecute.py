@@ -20,6 +20,7 @@ logger = logging.getLogger(__name__)
 
 class AERoleExecuteFunction(AEFunctional):
     """AERoleExecute 专属回包功能性方法名。"""
+    receive_execute_target = "receive_execute_target"   # 根因生成目标回包接收
     receive_select_type = "receive_select_type"          # 选型回包（type）
     receive_generate = "receive_generate"                # 生成回包（script）
     receive_script_verify = "receive_script_verify"  # 脚本验证回包（score + reason）
@@ -53,20 +54,21 @@ class AERoleExecute(AERole):
 
     # 流程入口：初始化后探测环境。
     def do_execute(self, action_result: AEActionInfo) -> None:
-        self.requestTargetFromReason(self._execute_with_target)
+        self.requestTargetFromReason(AERoleExecuteFunction.receive_execute_target)
 
-    # target 就绪后：成功则探测环境，失败 error 终止
-    def _execute_with_target(self, success: bool) -> None:
-        if not success:
+    # 接收根因生成目标回包，写入 goal 后探测环境（经 funcationkey 路由到本方法）
+    def receive_execute_target(self, data) -> bool:
+        if not self._apply_target_from_data(data):
             logger.warning("[%s][d=%s] 根因生成目标失败", self.title, self.deepth)
             self.flow_complete("目标生成失败")
-            return
+            return True
         self.type = ""
         self.env_info = ""
         self.env_detected = False
         self._attempts = 0
         self._current_step = AEScriptStep()
         self._detect_env()
+        return True
 
     # 探测环境：委托 AEScriptSystem 获取系统+脚本+库信息，完成后选脚本类型。
     def _detect_env(self) -> None:

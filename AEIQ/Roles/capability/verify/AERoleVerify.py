@@ -16,6 +16,7 @@ logger = logging.getLogger(__name__)
 
 class AERoleVerifyFunction(AEFunctional):
     """验证回包功能性方法名。"""
+    receive_verify_target = "receive_verify_target"   # 根因生成目标回包接收
     receive_verify = "receive_verify"
 
 
@@ -24,14 +25,14 @@ class AERoleVerify(AERole):
 
     # verify 动作：根据当前目标请求 LLM 验证结果是否达成，产出 PASS/FAIL + 原因
     def do_verify(self, action_result: AEActionInfo) -> None:
-        self.requestTargetFromReason(self._verify_with_target)
+        self.requestTargetFromReason(AERoleVerifyFunction.receive_verify_target)
 
-    # target 就绪后：成功则请求 LLM 验证，失败 error 终止
-    def _verify_with_target(self, success: bool) -> None:
-        if not success:
+    # 接收根因生成目标回包，写入 goal 后请求 LLM 验证（经 funcationkey 路由到本方法）
+    def receive_verify_target(self, data) -> bool:
+        if not self._apply_target_from_data(data):
             logger.warning("[%s][d=%s] 根因生成目标失败", self.title, self.deepth)
             self.flow_complete("目标生成失败")
-            return
+            return True
         out_schema = self.generateFlowOutput(AERoleVerifyFunction.receive_verify, {
             "passed": llm_generate("验证是否通过：PASS 或 FAIL"),
             "reason": llm_generate("验证结论的原因：通过或不通过的理由"),
@@ -39,6 +40,7 @@ class AERoleVerify(AERole):
         payload = AELLMPayload(out_schema=out_schema, deepth=self.deepth, temperature=0.2)
         payload.add_user_message("请根据当前目标，验证已有结果是否完整达成目标，输出 PASS/FAIL 与原因。")
         self.flow_send_request(payload)
+        return True
 
     # 接收验证结论，flow_complete 直接返回结果（PASS/FAIL + 原因）
     def receive_verify(self, data: dict) -> bool:
