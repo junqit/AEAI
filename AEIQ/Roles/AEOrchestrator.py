@@ -30,6 +30,8 @@ logger = logging.getLogger(__name__)
 
 class AEOrchestratorFunction(AEFunctional):
     """Orchestrator 回包功能性方法名。"""
+    receive_catalog_then_orchestrate = "receive_catalog_then_orchestrate"   # catalog 就绪后进入决策循环
+    receive_catalog_then_decision = "receive_catalog_then_decision"       # catalog 就绪后发决策请求
     receive_orchestrate = "receive_orchestrate"
 
 
@@ -50,16 +52,17 @@ class AEOrchestrator(AERoleGather, AERoleExecute,
         if self.born_action is not None and self.born_action.has_action:
             self._execute_born_action(self.born_action)
         else:
-            self.request_action_catalog(self._on_catalog_ready)
+            self.request_action_catalog(AEOrchestratorFunction.receive_catalog_then_orchestrate)
         return True
 
-    # catalog 完成回调：成功则进入 _orchestrate 决策
-    def _on_catalog_ready(self, success: bool) -> None:
-        if success:
-            logger.info("[%s][d=%s] action catalog 就绪，进入决策循环", self.title, self.deepth)
-            self._orchestrate()
-        else:
-            logger.warning("[%s][d=%s] action catalog 生成失败，未进入决策", self.title, self.deepth)
+    # 接收 action catalog 回包（或已就绪通知 data=None），写入后进入 _orchestrate 决策（经 funcationkey 路由到本方法）
+    def receive_catalog_then_orchestrate(self, data) -> bool:
+        if data is not None and not self._apply_catalog_data(data):
+            self.request_action_catalog(AEOrchestratorFunction.receive_catalog_then_orchestrate)
+            return True
+        logger.info("[%s][d=%s] action catalog 就绪，进入决策循环", self.title, self.deepth)
+        self._orchestrate()
+        return True
 
     # catalog 就绪后，有 born_action 则执行该 action，无则 _orchestrate 决策
     def _execute_born_action(self, action_info: AEActionInfo) -> None:
@@ -91,14 +94,13 @@ class AEOrchestrator(AERoleGather, AERoleExecute,
     def _orchestrate(self) -> None:
         if not self.sub_flow_manager.is_all_complete():
             return
-        self.request_action_catalog(self._send_decision_request)
+        self.request_action_catalog(AEOrchestratorFunction.receive_catalog_then_decision)
 
-    # catalog 就绪后发 LLM 决策请求：看上下文全貌 + 可用动作，选择下一步
-    def _send_decision_request(self, success: bool) -> None:
-        if not success:
-            logger.warning("[%s][d=%s] action catalog 生成失败，决策中止", self.title, self.deepth)
-            self.flow_complete("action catalog 生成失败")
-            return
+    # 接收 action catalog 回包（或已就绪通知 data=None），写入后发 LLM 决策请求（经 funcationkey 路由到本方法）
+    def receive_catalog_then_decision(self, data) -> bool:
+        if data is not None and not self._apply_catalog_data(data):
+            self.request_action_catalog(AEOrchestratorFunction.receive_catalog_then_decision)
+            return True
         out_schema = self.generateFlowOutput(AEOrchestratorFunction.receive_orchestrate, {
             "action": llm_generate("选择的动作名"),
             "reason": llm_generate("选择该动作的原因，不含动作名"),
@@ -106,6 +108,7 @@ class AEOrchestrator(AERoleGather, AERoleExecute,
         payload = AELLMPayload(out_schema=out_schema, deepth=self.deepth, temperature=0.3)
         self._build_decision_messages(payload)
         self.flow_send_request(payload)
+        return True
 
     def receive_orchestrate(self, data: dict) -> bool:
         """LLM 决策回包：执行选定的动作。"""
