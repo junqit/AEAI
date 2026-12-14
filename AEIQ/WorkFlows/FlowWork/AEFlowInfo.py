@@ -13,7 +13,7 @@ from typing import Optional
 
 from .AEFlowInput import AEFlowInput, AEFlowStatus
 from .AEFlowOutput import AEFlowOutput, AE_OUT_DATA
-from Tools.Excutor.AERuntimeExcutor import AEFunctional
+from Tools.Excutor.AERuntimeExcutor import AEFunctional, AERuntimeExcutor
 
 
 # out_schema / 路由信封内 ident 字段名
@@ -60,6 +60,9 @@ class AEFlowInfo:
 
         self.deepth: int = 1
         self.group_ident: str = ""
+
+        # 运行时执行器：注册功能性方法、按 funcationkey 路由回包到对应方法（generateFlowOutput 依赖）
+        self.excutor: AERuntimeExcutor = AERuntimeExcutor()
 
     @property
     def ident(self) -> str:

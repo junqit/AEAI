@@ -1,5 +1,5 @@
-"""capability 子包：所有能力 mixin。
+"""capability 子包：派生子 flow / 多步执行的能力 mixin。
 
-含收敛链思考能力（clarify/optimize/gather/decompose/verify/complete）
-与直接产出能力（answer/execute_script）。作为 mixin 被 AEOrchestrator 继承。
+含 gather / decompose / verify / execute。自己处理的能力（clarify/optimize/complete/answer）
+已迁至 Roles.RoleBase.AEAction。作为 mixin 被 AEOrchestrator 继承。
 """

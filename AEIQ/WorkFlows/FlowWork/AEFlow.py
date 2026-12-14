@@ -19,7 +19,6 @@ from .AEFlowOutput import AEFlowOutput
 from .AEFlowContext import AEFlowContext
 from .AESubFlowManager import AESubFlowManager
 from Tools.Excutor.AERuntimeExcutor import AEFunctional
-from Tools.Excutor import AERuntimeExcutor
 
 
 logger = logging.getLogger(__name__)
@@ -38,7 +37,6 @@ class AEFlow(AEFlowInfo, AEFlowDelegateImpl, AEFlowInterfaceImpl):
         self.sub_flow_manager = AESubFlowManager()
         # 步骤结论上下文：记录子 flow 结果与 LLM 交互历史
         self.flow_context = AEFlowContext()
-        self.excutor = AERuntimeExcutor()
 
     # ==================== 接口实现 ====================
 

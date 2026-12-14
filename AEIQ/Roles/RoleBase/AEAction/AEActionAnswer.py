@@ -1,5 +1,5 @@
 """
-AERoleAnswer - LLM 作答能力 mixin。
+AEActionAnswer - LLM 作答能力 mixin。
 
 仅提供 LLM 直接作答能力（do_answer）；前置链路（角色信息/问题优化/角色选择/任务拆解）
 与 flow 编排由宿主 AEOrchestrator 承担。作为 mixin 混入 AEOrchestrator，回包方法落在宿主实例上
@@ -10,12 +10,12 @@ import logging
 from Context.Context.AELLMPayload import AELLMPayload
 from WorkFlows.FlowWork.AEFlowInfo import AE_CONTENT, AE_IDENT
 from Tools.Excutor.AERuntimeExcutor import AEFunctional
-from Roles.RoleBase.AERole import AERole
+from WorkFlows.FlowWork.AEFlow import AEFlow
 
 logger = logging.getLogger(__name__)
 
 
-class AERoleAnswer(AERole):
+class AEActionAnswer(AEFlow):
     """LLM 作答能力 mixin：仅 do_answer。前置链路与编排由宿主（AEOrchestrator）承担。"""
 
     # 请求 LLM 作答；无可作答问题则错误完成闭环。

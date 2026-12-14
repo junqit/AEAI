@@ -5,8 +5,8 @@ AEOrchestrator - LLM 驱动的自主决策编排器。
 来全面解决问题，按需调用对应能力（角色信息/目标优化/背景确认/任务拆解/作答/脚本），
 结果回写 flow 自身状态 + AEFlowContext（只存 background/action_history/errors），继续决策直到完成。
 
-现有能力 mixin（AERoleClarify/AERoleOptimize/AERoleGather/
-AERoleDecompose/AERoleAnswer/AERoleExecute）作为 action handler 被调用，
+现有能力 mixin（AEActionClarify/AEActionOptimize/AERoleGather/
+AERoleDecompose/AEActionAnswer/AERoleExecute）作为 action handler 被调用，
 不再是固定序列中的步骤。
 """
 import logging
@@ -17,16 +17,12 @@ from WorkFlows.FlowWork.AEFlowInput import AEFlowInput
 from WorkFlows.FlowWork.AEFlowOutput import AEFlowOutput, AE_OUT_DATA
 from Context.Context.AELLMPayload import AELLMPayload, llm_generate
 from Tools.Excutor.AERuntimeExcutor import AEFunctional
-from Roles.RoleBase.AERoleType import AEAction
-from Roles.RoleBase.AEActionInfo import AEActionInfo
-from Roles.capability.clarify.AERoleClarify import AERoleClarify
-from Roles.capability.optimize.AERoleOptimize import AERoleOptimize
+from Roles.RoleBase.AEAction.AEActionType import AEAction
+from Roles.RoleBase.AEAction.AEActionInfo import AEActionInfo
 from Roles.capability.gather.AERoleGather import AERoleGather
 from Roles.capability.verify.AERoleVerify import AERoleVerify
-from Roles.capability.complete.AERoleComplete import AERoleComplete
-from Roles.RoleBase.AERoleBase import AERoleBase
+from Roles.RoleBase.AERole import AERole
 from Roles.capability.decompose.AERoleDecompose import AERoleDecompose
-from Roles.capability.answer.AERoleAnswer import AERoleAnswer
 from Roles.capability.execute.AERoleExecute import AERoleExecute
 
 logger = logging.getLogger(__name__)
@@ -37,9 +33,8 @@ class AEOrchestratorFunction(AEFunctional):
     receive_orchestrate = "receive_orchestrate"
 
 
-class AEOrchestrator(AERoleClarify, AERoleOptimize, AERoleGather, AERoleExecute,
-                     AERoleDecompose, AERoleVerify, AERoleComplete, AERoleAnswer,
-                     AERoleBase):
+class AEOrchestrator(AERoleGather, AERoleExecute,
+                     AERoleDecompose, AERoleVerify, AERole):
     """LLM 驱动的自主决策编排器：LLM 理解问题 → 自主选能力 → 执行 → 结果回写 → 继续决策。
 
     替代 AERoleExcutor 的硬编码链路（on_flow_start→do_clarify→...→flow_complete），

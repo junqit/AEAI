@@ -1,4 +1,4 @@
-"""AERoleComplete - 完成输出能力 mixin（收敛链 complete 阶段，终态）。
+"""AEActionComplete - 完成输出能力 mixin（收敛链 complete 阶段，终态）。
 
 把最终结果写入 flow.output。LLM 编排决策选 complete 时，把历次 LLM 交互（llm_history）
 与所有 subflow 结果交 LLM 汇总，回包直接 flow_complete（不回 _orchestrate）；synthesis 空
@@ -9,17 +9,17 @@ import logging
 from WorkFlows.FlowWork.AEFlowInfo import AE_IDENT, AE_CONTENT
 from Context.Context.AELLMPayload import AELLMPayload, llm_generate
 from Tools.Excutor.AERuntimeExcutor import AEFunctional
-from Roles.RoleBase.AERole import AERole
+from WorkFlows.FlowWork.AEFlow import AEFlow
 
 logger = logging.getLogger(__name__)
 
 
-class AERoleCompleteFunction(AEFunctional):
-    """AERoleComplete 专属回包功能性方法名。"""
+class AEActionCompleteFunction(AEFunctional):
+    """AEActionComplete 专属回包功能性方法名。"""
     receive_complete_synthesis = "receive_complete_synthesis"  # complete LLM 汇总回包
 
 
-class AERoleComplete(AERole):
+class AEActionComplete(AEFlow):
     """完成输出能力 mixin：把最终结果写入 flow.output。
 
     LLM 判定 complete 时发 LLM 汇总（flow_send_request 自动加 llm_history + subflow_results），
@@ -30,7 +30,7 @@ class AERoleComplete(AERole):
         """输出最终结果到 flow.output。LLM 判定 complete：发 LLM 汇总（llm_history + subflow 结果），synthesis 空兜底。"""
         # 发 LLM 汇总历次交互 + subflow 结果（flow_send_request 自动加 llm_history + subflow_results 到消息）
         # synthesis 空 input.goal 兜底在 receive_complete_synthesis
-        out_schema = self.generateFlowOutput(AERoleCompleteFunction.receive_complete_synthesis, {
+        out_schema = self.generateFlowOutput(AEActionCompleteFunction.receive_complete_synthesis, {
             "synthesis": llm_generate("综合已有上下文与所有子任务结果，给出最终结论"),
         })
         payload = AELLMPayload(out_schema=out_schema, deepth=self.deepth, temperature=0.5)

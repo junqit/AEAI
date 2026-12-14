@@ -1,7 +1,7 @@
 """AERoleVerify - 验证能力 mixin（收敛链 verify 阶段，汇总前闸门）。
 
 子任务完成后、汇总前，验证子任务结果是否齐备/有效/覆盖原目标，结论写入 flow_context（中间流程结论）。
-作为 mixin 混入 AERoleBase，回包 receive_verify 落在宿主实例上。
+作为 mixin 混入 AERole，回包 receive_verify 落在宿主实例上。
 未通过由 Orchestrator 覆写 receive_verify 记 error 驱动补缺口；通过后由 complete 汇总。
 """
 import logging
@@ -9,7 +9,7 @@ import logging
 from Context.Context.AELLMPayload import AELLMPayload, llm_generate
 from Tools.Excutor.AERuntimeExcutor import AEFunctional
 from Roles.RoleBase.AERole import AERole
-from Roles.RoleBase.AEActionInfo import AEActionInfo
+from Roles.RoleBase.AEAction.AEActionInfo import AEActionInfo
 
 logger = logging.getLogger(__name__)
 

@@ -8,7 +8,7 @@ import logging
 from Context.Context.AELLMPayload import AELLMPayload, llm_generate
 from Tools.Excutor.AERuntimeExcutor import AEFunctional
 from Roles.RoleBase.AERole import AERole
-from Roles.RoleBase.AEActionInfo import AEActionInfo
+from Roles.RoleBase.AEAction.AEActionInfo import AEActionInfo
 
 logger = logging.getLogger(__name__)
 

@@ -11,7 +11,7 @@ from enum import Enum
 from WorkFlows.FlowWork.AEFlowInfo import AE_IDENT, AE_CONTENT
 from Tools.Excutor.AERuntimeExcutor import AEFunctional
 from Roles.RoleBase.AERole import AERole
-from Roles.RoleBase.AEActionInfo import AEActionInfo
+from Roles.RoleBase.AEAction.AEActionInfo import AEActionInfo
 from Roles.capability.execute.AEScriptStep import AEScriptStep
 from Roles.capability.execute.AEScriptSystem import AEScriptSystem
 

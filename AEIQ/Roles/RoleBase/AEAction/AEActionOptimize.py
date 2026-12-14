@@ -1,5 +1,5 @@
 """
-AERoleOptimize - 目标生成能力 mixin。
+AEActionOptimize - 目标生成能力 mixin。
 
 提供目标生成的两步 LLM 请求方法：
   do_optimize → receivePromptTemplate：以 role_brief 作系统提示，生成角色 prompt 模板；
@@ -11,25 +11,25 @@ import logging
 from WorkFlows.FlowWork.AEFlowInfo import AE_CONTENT
 from Context.Context.AELLMPayload import AELLMPayload, llm_generate
 from Tools.Excutor.AERuntimeExcutor import AEFunctional
-from Roles.RoleBase.AERole import AERole
-from Roles.RoleBase.AEActionInfo import AEActionInfo
+from WorkFlows.FlowWork.AEFlow import AEFlow
+from Roles.RoleBase.AEAction.AEActionInfo import AEActionInfo
 
 logger = logging.getLogger(__name__)
 
 
-class AERoleOptimizeFunction(AEFunctional):
+class AEActionOptimizeFunction(AEFunctional):
     """任务生成回包功能性方法名。"""
     receiveOptimizeInput = "receiveOptimizeInput"      # 接收生成的目标，存入 input.goal
     receivePromptTemplate = "receivePromptTemplate"    # 接收角色 prompt 模板并触发目标生成
 
 
-class AERoleOptimize(AERole):
+class AEActionOptimize(AEFlow):
     """目标生成能力 mixin：目标生成相关 LLM 请求方法（do_optimize / receiveOptimizeInput）。
     goal（可完成的目标）由 input 持有（self.input.goal）。"""
 
     # 第一步：基于工作名称与工作能力生成通用角色 prompt（不含问题）
     def do_optimize(self, action_result: AEActionInfo) -> None:
-        out_schema = self.generateFlowOutput(AERoleOptimizeFunction.receivePromptTemplate, {AE_CONTENT: llm_generate("角色 prompt 模板")})
+        out_schema = self.generateFlowOutput(AEActionOptimizeFunction.receivePromptTemplate, {AE_CONTENT: llm_generate("角色 prompt 模板")})
         payload = AELLMPayload(out_schema=out_schema, deepth=self.deepth, temperature=0.3)
         payload.add_user_message(
             "基于当前工作名称与工作能力，生成一个通用的角色 prompt 模板。\n"
@@ -57,7 +57,7 @@ class AERoleOptimize(AERole):
             if self.input is not None:
                 self.input.set_goal("")
             return
-        out_schema = self.generateFlowOutput(AERoleOptimizeFunction.receiveOptimizeInput, {AE_CONTENT: llm_generate("可完成的目标")})
+        out_schema = self.generateFlowOutput(AEActionOptimizeFunction.receiveOptimizeInput, {AE_CONTENT: llm_generate("可完成的目标")})
         payload = AELLMPayload(out_schema=out_schema, deepth=self.deepth, temperature=0.3)
         user_parts = [
             "将当前目标优化为可完成、可执行的目标。",

@@ -5,7 +5,7 @@
 from dataclasses import dataclass
 from typing import Optional
 
-from Roles.RoleBase.AERoleType import AEAction
+from Roles.RoleBase.AEAction.AEActionType import AEAction
 
 
 @dataclass
