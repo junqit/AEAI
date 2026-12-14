@@ -5,23 +5,23 @@ AEScriptRunner - 脚本执行器：python / shell / ruby 三种。
 执行器本身不持有脚本，仅负责执行；由外部按脚本类型选用。
 
 权限：在 macOS(Darwin) 下用 sandbox-exec 包裹脚本，禁止写入工程目录，
-仅允许写入指定的临时可写目录（SCRIPT_WORK_DIR）；允许读、网络与进程执行；
+仅允许写入指定的可写目录（SCRIPT_WORK_DIR）；允许读、网络与进程执行；
 非 macOS 暂无原生沙箱，仅依赖 prompt 级约束（会打印警告）。
 """
 import logging
 import os
 import platform
 import subprocess
-import tempfile
 from typing import Dict, Type, Optional
 
 from Roles.capability.execute.AERoleExecute import AEScriptType
 
 logger = logging.getLogger(__name__)
 
-# 脚本可写目录（每次进程启动时创建一个固定临时目录）
-# 用 realpath 解析 symlink（macOS /tmp → /private/tmp），sandbox subpath 需要真实路径
-SCRIPT_WORK_DIR = os.path.realpath(tempfile.mkdtemp(prefix="ae_script_"))
+# 脚本可写目录（固定：~/Downloads/AE，import 时确保存在；脚本产物持久化便于查看）
+# 用 realpath 解析 symlink，sandbox subpath 需要真实路径
+SCRIPT_WORK_DIR = os.path.realpath(os.path.expanduser("~/Downloads/AE"))
+os.makedirs(SCRIPT_WORK_DIR, exist_ok=True)
 
 # macOS sandbox-exec profile：默认允许一切，拒绝所有文件写入，
 # 例外：/dev/null（静默输出）+ SCRIPT_WORK_DIR（脚本可写目录）
