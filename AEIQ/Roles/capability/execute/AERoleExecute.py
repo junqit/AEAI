@@ -72,8 +72,7 @@ class AERoleExecute(AEDecomposeCapability, AERole):
     def handle_execute_decompose(self, data) -> bool:
         subflows = self.parse_tasks_to_subflows(data)
         if len(subflows) >= 2:
-            for child in subflows:
-                child.on_flow_start()
+            self.start_subflows(subflows)
             logger.info("[%s][d=%s] 已启动 %d 个子任务（并行），等待完成后汇总", self.title, self.deepth, len(subflows))
             return True
         # 不可拆解（原子目标），进入脚本执行逻辑

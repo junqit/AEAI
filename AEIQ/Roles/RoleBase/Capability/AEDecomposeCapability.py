@@ -48,3 +48,9 @@ class AEDecomposeCapability(AEFlowInfo):
                 continue
             subflows.append(self._create_subflow(target))
         return subflows
+
+    # 并行启动子 flow：每个子 flow 起独立线程跑 on_flow_start（显式并行，不依赖网络层 async）。
+    def start_subflows(self, subflows) -> None:
+        import threading
+        for child in subflows:
+            threading.Thread(target=child.on_flow_start, daemon=True).start()
