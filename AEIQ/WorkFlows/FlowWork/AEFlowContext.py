@@ -22,7 +22,7 @@ class AEStepResult:
     result: str = ""
 
     # 只输出结论（result），不输出目标（target）
-    def to_prompt(self) -> str:
+    def to_result(self) -> str:
         parts = []
         if self.action:
             parts.append(f"[{self.action}]")
@@ -70,7 +70,7 @@ class AEFlowContext:
         """返回子 flow 目标与结果文本（请求 LLM 时作为背景添加）。"""
         if not self._subflow_results:
             return ""
-        return "\n\n".join(s.to_prompt() for s in self._subflow_results)
+        return "\n\n".join(s.to_result() for s in self._subflow_results)
 
     def record_llm_request(self, user_content: str) -> None:
         """记录 USER 问题（待补 response）。"""
