@@ -81,9 +81,6 @@ class AEFlowInterfaceImpl(AEFlowInterface):
         self.status = AEFlowStatus.complete
         self.output.outResult = answer
         self.output.source_ident = self.ident  # 记录返回本 output 的 flow（区别于 ident 路由目标）
-        logger.info("[FLOW] %s flow_complete: ident=%s output.ident=%s delegate=%s",
-                    type(self).__name__, self.ident, self.output.ident,
-                    self.delegate.ident if self.delegate is not None else None)
         if self.delegate is not None:
             self.delegate.receive_flow_complete(self.output)
         return True
