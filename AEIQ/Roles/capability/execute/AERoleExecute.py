@@ -68,21 +68,13 @@ class AERoleExecute(AEDecomposeCapability, AERole):
         self.request_decompose(AERoleExecuteFunction.handle_execute_decompose)
         return True
 
-    # 接收拆解确认回包：可拆解（非空列表）则派子 flow；不可拆解（原子，空列表）则进入脚本执行逻辑
+    # 接收拆解回包：0 个任务则 complete；否则启动子 flow
     def handle_execute_decompose(self, data) -> bool:
         subflows = self.parse_tasks_to_subflows(data)
-        if len(subflows) >= 2:
-            self.start_subflows(subflows)
-            logger.info("[%s][d=%s] 已启动 %d 个子任务（并行），等待完成后汇总", self.title, self.deepth, len(subflows))
+        if not subflows:
+            self.flow_complete("无可执行任务")
             return True
-        # 不可拆解（原子目标），进入脚本执行逻辑
-        logger.info("[%s][d=%s] 目标不可拆解，进入脚本执行", self.title, self.deepth)
-        self.type = ""
-        self.env_info = ""
-        self.env_detected = False
-        self._attempts = 0
-        self._current_step = AEScriptStep()
-        self._detect_env()
+        self.start_subflows(subflows)
         return True
 
     # 探测环境：委托 AEScriptSystem 获取系统+脚本+库信息，完成后选脚本类型。

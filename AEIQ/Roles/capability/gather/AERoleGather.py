@@ -34,12 +34,11 @@ class AERoleGather(AEDecomposeCapability, AERole):
         self.request_decompose(AERoleGatherFunction.handle_gather_decompose)
         return True
 
-    # 接收拆解确认回包：>= 2 则派子 flow + return；< 2（原子）则 orchestrate
+    # 接收拆解回包：0 个任务则 complete；否则启动子 flow
     def handle_gather_decompose(self, data) -> bool:
         subflows = self.parse_tasks_to_subflows(data)
-        if len(subflows) >= 2:
-            self.start_subflows(subflows)
-            logger.info("[%s][d=%s] 已启动 %d 个子任务（并行），等待完成后汇总", self.title, self.deepth, len(subflows))
+        if not subflows:
+            self.flow_complete("无可执行任务")
             return True
-        self.orchestrate()
+        self.start_subflows(subflows)
         return True

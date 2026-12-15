@@ -38,22 +38,13 @@ class AERoleVerify(AEDecomposeCapability, AERole):
         self.request_decompose(AERoleVerifyFunction.handle_verify_decompose)
         return True
 
-    # 接收拆解确认回包：可拆解（非空列表）则派子 flow；不可拆解（原子，空列表）则请求 LLM 验证
+    # 接收拆解回包：0 个任务则 complete；否则启动子 flow
     def handle_verify_decompose(self, data) -> bool:
         subflows = self.parse_tasks_to_subflows(data)
-        if len(subflows) >= 2:
-            self.start_subflows(subflows)
-            logger.info("[%s][d=%s] 已启动 %d 个子任务（并行），等待完成后汇总", self.title, self.deepth, len(subflows))
+        if not subflows:
+            self.flow_complete("无可执行任务")
             return True
-        # 不可拆解（原子目标），请求 LLM 验证
-        logger.info("[%s][d=%s] 目标不可拆解，请求 LLM 验证", self.title, self.deepth)
-        out_schema = self.generateFlowOutput(AERoleVerifyFunction.receive_verify, {
-            "passed": llm_generate("验证是否通过：PASS 或 FAIL"),
-            "reason": llm_generate("验证结论的原因：通过或不通过的理由"),
-        })
-        payload = AELLMPayload(out_schema=out_schema, deepth=self.deepth, temperature=0.2)
-        payload.add_user_message("请根据当前目标，验证已有结果是否完整达成目标，输出 PASS/FAIL 与原因。")
-        self.flow_send_request(payload)
+        self.start_subflows(subflows)
         return True
 
     # 接收验证结论，flow_complete 直接返回结果（PASS/FAIL + 原因）
