@@ -27,7 +27,7 @@ class AEStepResult:
         if self.action:
             parts.append(f"[{self.action}]")
         if self.result:
-            parts.append(f"结论：{self.result}")
+            parts.append(self.result)
         return "\n".join(parts)
 
 
