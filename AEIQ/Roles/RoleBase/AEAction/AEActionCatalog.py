@@ -50,6 +50,7 @@ class AEActionCatalog(AEFlowInfo):
         payload = AELLMPayload(out_schema=out_schema, deepth=self.deepth, temperature=0.3)
         payload.add_user_message(
             "根据当前目标，为每个动作说明其选用时机：\n"
+            "- 选用条件：当前目标下选用该动作的具体条件\n"
             "- 可以：当前目标下什么情况可以选用该动作\n"
             "- 不可以：当前目标下什么情况不可以选用该动作\n"
             "须覆盖全部动作，逐一生成，不得遗漏。\n"
