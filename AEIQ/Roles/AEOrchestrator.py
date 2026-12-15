@@ -151,9 +151,8 @@ class AEOrchestrator(AERoleGather, AERoleExecute,
         if payload.deepth == self.deepth:
             logger.info("[FLOW] AEOrchestrator.flow_send_request: ident=%s deepth=%s is_originator=True",
                         self.ident, self.deepth)
-        context = self.flow_context.get_subflow_context()
-        if context:
-            payload.add_context_message(context, 0)
+        for result in self.flow_context.get_subflow_results():
+            payload.add_system_message(result, 0)
         # 角色身份与历次 LLM 交互只在发起方添加（payload.deepth == self.deepth），中间转发层不加
         if payload.deepth == self.deepth:
             role_brief = self.role_brief()

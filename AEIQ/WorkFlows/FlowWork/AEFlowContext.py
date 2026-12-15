@@ -64,13 +64,11 @@ class AEFlowContext:
                 return
         self._subflow_results.append(AEStepResult(action="", target=target, result=result))
 
-    # ==================== 序列化（请求 LLM 时添加 subflow 目标与结果） ====================
+    # ==================== 序列化（请求 LLM 时逐条添加 subflow 结论） ====================
 
-    def get_subflow_context(self) -> str:
-        """返回子 flow 目标与结果文本（请求 LLM 时作为背景添加）。"""
-        if not self._subflow_results:
-            return ""
-        return "\n\n".join(s.to_result() for s in self._subflow_results)
+    def get_subflow_results(self) -> list:
+        """返回每个子 flow 的结论文本列表（每条独立，供调用方逐条添加 system 消息）。"""
+        return [s.to_result() for s in self._subflow_results if s.to_result()]
 
     def record_llm_request(self, user_content: str) -> None:
         """记录 USER 问题（待补 response）。"""
