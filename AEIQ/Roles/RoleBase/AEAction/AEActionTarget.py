@@ -27,14 +27,13 @@ class AEActionTarget(AEFlowInfo):
         )
         self.flow_send_request(payload)
 
-    # goal 取 born_action.reason（决策原因本身），不取 LLM 生成的子目标——避免逐层窄化导致深度递归
-    # data 作为回包仍传入，reason 缺失时回退到 data 内容
+    # 从 LLM 回包提取目标写入 input.goal，返回是否成功
     def apply_target_from_data(self, data) -> bool:
-        goal = self.born_action.reason if self.born_action is not None else ""
-        if not goal:
-            goal = data.get(AE_CONTENT) if isinstance(data, dict) else (data if isinstance(data, str) else "")
+        goal = data.get(AE_CONTENT) if isinstance(data, dict) else None
+        if goal is None and isinstance(data, str):
+            goal = data
         goal = str(goal or "").strip()
         if self.input is not None:
             self.input.set_goal(goal)
-        logger.info("[%s][d=%s] 决策目标: goal=%s", self.title, self.deepth, goal[:80])
+        logger.info("[%s][d=%s] 根因生成目标: goal=%s", self.title, self.deepth, goal[:80])
         return bool(goal)
