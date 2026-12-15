@@ -108,7 +108,7 @@ class AEFlowDelegateImpl(AEFlowDelegate):
             if payload.deepth == self.deepth:
                 payload.add_system_message(f"当前目标：{goal}")
             else:
-                payload.add_system_message(f"上级目标（第 {self.deepth} 级）：{goal}。这是当前目标的父级目标，仅作为上下文约束，不需要直接执行。", 0)
+                payload.add_system_message(f"第 {self.deepth} 级目标：{goal}。此目标不作为问题，只是对当前目标上下文的约束", 0)
         payload.out_schema = {
             AE_IDENT: self.ident,
             AE_OUT_DATA: payload.out_schema,
