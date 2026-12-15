@@ -140,9 +140,8 @@ class AEOrchestrator(AERoleGather, AERoleExecute,
             payload.add_system_message("\n".join(catalog_lines))
         action_names = " / ".join(a.value for a in AEAction)
         payload.add_user_message(
-            "依据各动作的适用性、当前目标及已有上下文（任务结果、角色身份等），选择最准确、完整的下一步 Action。\n"
+            "根据当前目标与已有上下文，选择能够解决当前目标的下一步 Action。\n"
             f"可用动作（只能从以下选择，不得自创）：{action_names}"
-        )
         )
 
     # ==================== LLM 请求：统一加角色身份与上下文 ====================

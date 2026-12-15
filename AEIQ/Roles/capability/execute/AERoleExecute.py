@@ -220,7 +220,6 @@ class AERoleExecute(AEDecomposeCapability, AERole):
         try:
             runner = get_runner(self.type)
             self._current_step.stdout = runner.run(script, timeout=timeout)
-            logger.info("[%s][d=%s] 脚本执行成功(type=%s, timeout=%ss)", self.title, self.deepth, self.type, timeout)
         except subprocess.TimeoutExpired as e:
             partial = ((e.stdout or "") + (("\n-- stderr --\n" + (e.stderr or "")) if e.stderr else "")).strip()
             self._current_step.error = f"脚本执行超时（{timeout}s）"
