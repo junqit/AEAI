@@ -49,10 +49,10 @@ class AEActionCatalog(AEFlowInfo):
         out_schema = self.generateFlowOutput(ae_function, catalog)
         payload = AELLMPayload(out_schema=out_schema, deepth=self.deepth, temperature=0.3)
         payload.add_user_message(
-            "为每个动作说明在当前目标下的适用情况：\n"
+            "围绕当前目标，为每个动作逐项说明：\n"
             "- 选用条件：什么情况下选用该动作\n"
-            "- 可以：该动作可以做的方面\n"
-            "- 不可以：该动作不可以做的方面\n"
+            "- 可以：针对当前目标该动作可以做的方面\n"
+            "- 不可以：针对当前目标该动作不可以做的方面\n"
             "须覆盖全部动作，逐一生成，不得遗漏。\n"
             f"各动作的功能与选用时机如下：\n{action_list}"
         )
