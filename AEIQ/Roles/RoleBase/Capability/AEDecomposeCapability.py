@@ -20,14 +20,14 @@ class AEDecomposeCapability(AEFlowInfo):
     # ae_function: 调用方接收方法的 AEFunctional（方法名），回包经 funcationkey 路由到 self.<ae_function>。
     def request_decompose(self, ae_function: AEFunctional) -> None:
         out_schema = self.generateFlowOutput(ae_function, {"items": [{
-            "target": llm_generate("该原子性子任务的目标"),
+            "target": llm_generate("子任务的目标"),
             "reason": llm_generate("生成该目标的原因"),
         }]})
         payload = AELLMPayload(out_schema=out_schema, deepth=self.deepth, temperature=0.3)
         payload.add_user_message(
-            "根据当前目标判断是否可拆解：若已是单一原子任务、不可再拆解，返回空列表（items 为空）；"
-            "否则拆解为 2 个及以上互不依赖、可并行完成的原子子任务，每项含 target 与 reason。"
-            "目标内有多个主体时，为每个主体生成相应的独立子任务；存在依赖的任务合并为一个。"
+            "把当前目标拆解为互不依赖、可并行的子任务。"
+            "若已是单一任务、不可再拆解，返回一个可执行的单任务。"
+            "目标内涉及多个主体时，为每个主体生成相应的独立子任务；存在依赖的任务合并为一个。"
         )
         self.flow_send_request(payload)
 
