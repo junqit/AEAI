@@ -25,9 +25,10 @@ class AEDecomposeCapability(AEFlowInfo):
         }]})
         payload = AELLMPayload(out_schema=out_schema, deepth=self.deepth, temperature=0.3)
         payload.add_user_message(
-            "把当前目标拆解为互不依赖、可并行的子任务。"
+            "把当前目标拆解为可独立完成的子任务。"
+            "每个子任务必须能独立执行并产出结果，不依赖其他子任务的输出。"
+            "一个步骤需要另一个步骤的结果作为输入时，合并为一个子任务。"
             "若已是单一任务、不可再拆解，返回一个可执行的单任务。"
-            "目标内涉及多个主体时，为每个主体生成相应的独立子任务；存在依赖的任务合并为一个。"
         )
         self.flow_send_request(payload)
 
