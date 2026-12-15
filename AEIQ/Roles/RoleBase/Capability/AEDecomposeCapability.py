@@ -1,6 +1,6 @@
 """AEDecomposeCapability - 任务拆解能力 mixin（继承 AEFlowInfo）。
 
-请求 LLM 将当前目标拆解为子任务列表；回包按调用方传入的 AEFunction（funcationkey）路由到调用方自己的接收方法。
+请求 LLM 将当前目标拆解为任务列表；回包按调用方传入的 AEFunction（funcationkey）路由到调用方自己的接收方法。
 由 AERole 继承使用；generateFlowOutput/deepth 经 AEFlowInfo 自持，flow_send_request 经 MRO 用 AEFlow。
 """
 import logging
@@ -15,7 +15,7 @@ logger = logging.getLogger(__name__)
 class AEDecomposeCapability(AEFlowInfo):
     """任务拆解能力 mixin（继承 AEFlowInfo）：请求拆解，回包路由到调用方自己的方法（经 AEFunction）。"""
 
-    # 请求 LLM 拆解当前目标为子任务列表；回包按 ae_function 路由到调用方自己的接收方法。
+    # 请求 LLM 拆解当前目标为任务列表；回包按 ae_function 路由到调用方自己的接收方法。
     # ae_function: 调用方接收方法的 AEFunctional（方法名），回包经 funcationkey 路由到 self.<ae_function>。
     def request_decompose(self, ae_function: AEFunctional) -> None:
         out_schema = self.generateFlowOutput(ae_function, {"items": [{

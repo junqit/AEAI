@@ -27,17 +27,6 @@ class AERole(AEActionTarget, AEActionCatalog, AEActionClarify, AEActionOptimize,
         super().__init__(*args, **kwargs)
         self.born_action: Optional[AEActionInfo] = None
 
-    # 决策回包 AEFunction（子类覆写：AEOrchestrator 设为 receive_catalog_then_decision）
-    decision_ae_function = None
-
-    # 子 flow 全完成时进入决策循环（确保 action catalog 就绪后发决策请求）。
-    # 有未完成子 flow 时不推进，等 on_sub_flows_complete 回调再进，避免子 flow 并行期间重复决策。
-    def orchestrate(self) -> None:
-        if not self.sub_flow_manager.is_all_complete():
-            return
-        if self.decision_ae_function is not None:
-            self.request_action_catalog(self.decision_ae_function)
-
     # ==================== 角色上下文 hook（供 on_sub_flows_complete 调用）====================
 
     # 覆写：在基类基础上前置 [title]，不存在项不输出

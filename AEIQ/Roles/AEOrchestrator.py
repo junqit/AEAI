@@ -57,9 +57,8 @@ class AEOrchestrator(AERoleGather, AERoleExecute,
 
     # 接收 action catalog 回包（或已就绪通知 data=None），写入后进入 orchestrate 决策（经 funcationkey 路由到本方法）
     def receive_catalog_then_orchestrate(self, data) -> bool:
-        if data is not None and not self._apply_catalog_data(data):
-            self.request_action_catalog(AEOrchestratorFunction.receive_catalog_then_orchestrate)
-            return True
+        if data is not None:
+            self._apply_catalog_data(data)
         logger.info("[%s][d=%s] action catalog 就绪，进入决策循环", self.title, self.deepth)
         self.orchestrate()
         return True
@@ -89,14 +88,14 @@ class AEOrchestrator(AERoleGather, AERoleExecute,
 
     # ==================== 决策循环 ====================
 
-    # 决策回包 AEFunction（覆写 AERole.decision_ae_function；orchestrate 定义在 AERole）
-    decision_ae_function = AEOrchestratorFunction.receive_catalog_then_decision
+    # 进入决策循环：确保 action catalog 就绪后发决策请求。
+    def orchestrate(self) -> None:
+        self.request_action_catalog(AEOrchestratorFunction.receive_catalog_then_decision)
 
     # 接收 action catalog 回包（或已就绪通知 data=None），写入后发 LLM 决策请求（经 funcationkey 路由到本方法）
     def receive_catalog_then_decision(self, data) -> bool:
-        if data is not None and not self._apply_catalog_data(data):
-            self.request_action_catalog(AEOrchestratorFunction.receive_catalog_then_decision)
-            return True
+        if data is not None:
+            self._apply_catalog_data(data)
         out_schema = self.generateFlowOutput(AEOrchestratorFunction.receive_orchestrate, {
             "action": llm_generate("选择的动作名"),
             "reason": llm_generate("选择该动作的原因，不含动作名"),
@@ -133,11 +132,16 @@ class AEOrchestrator(AERoleGather, AERoleExecute,
     # ==================== 决策消息构建 ====================
 
     def _build_decision_messages(self, payload: "AELLMPayload") -> None:
-        """构建 LLM 决策消息到 payload：可用动作 + 指令（当前目标已在系统消息中）。"""
+        """构建 LLM 决策消息：catalog 适用性（system，只读）+ 可用动作与选择指令（user）。"""
+        if self._action_catalog:
+            catalog_lines = ["各动作在当前目标下的适用性（只读，作为选择依据）："]
+            for k, v in self._action_catalog.items():
+                catalog_lines.append(f"- {k}：{v}")
+            payload.add_system_message("\n".join(catalog_lines))
         action_names = " / ".join(a.value for a in AEAction)
         payload.add_user_message(
-            f"可用动作（只能从以下选择，不得自创）：{action_names}\n\n"
-            "依据准确完成当前目标的需要与各 Action 的能力，选择最准确、完整的下一步 Action。"
+            f"可用动作（只能从以下选择，不得自创）：{action_names}\n"
+            "依据各动作的适用性、当前目标及已有上下文（任务结果、角色身份等），选择最准确、完整的下一步 Action。"
         )
 
     # ==================== LLM 请求：统一加角色身份与上下文 ====================
@@ -155,10 +159,10 @@ class AEOrchestrator(AERoleGather, AERoleExecute,
             role_brief = self.role_brief()
             if role_brief:
                 payload.add_system_message(role_brief, 0)
-            if include_llm_history:
-                llm_history = self.flow_context.get_llm_history()
-                if llm_history:
-                    payload.add_context_message(f"历次 LLM 交互：\n{llm_history}")
+            # if include_llm_history:
+            #     llm_history = self.flow_context.get_llm_history()
+            #     if llm_history:
+            #         payload.add_context_message(f"历次 LLM 交互：\n{llm_history}")
             user_content = payload.get_user_message()
             if user_content:
                 self.flow_context.record_llm_request(user_content)
@@ -177,7 +181,7 @@ class AEOrchestrator(AERoleGather, AERoleExecute,
         """创建子 flow 处理独立目标（已 add_flow，未 on_flow_start，由调用方决定启动）。"""
         from Roles.AEOrchestrator import AEOrchestrator
         sub = AEOrchestrator(
-            flowOutput=AEFlowOutput(ident=self.ident, out_schema={AE_CONTENT: llm_generate("子任务结论")}),
+            flowOutput=AEFlowOutput(ident=self.ident, out_schema={AE_CONTENT: llm_generate("任务结论")}),
         )
         sub.update_flow_input(AEFlowInput(content=target, ident=sub.ident))
         self.add_flow(sub)
