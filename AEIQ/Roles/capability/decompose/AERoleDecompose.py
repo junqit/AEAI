@@ -37,11 +37,15 @@ class AERoleDecompose(AEDecomposeCapability, AERole):
         self.request_decompose(AERoleDecomposeFunction.handle_decompose)
         return True
 
-    # 接收拆解回包：0 个任务则 complete；否则启动子 flow
+    # 接收拆解回包：0→complete；1→更新 goal + orchestrate；2+→start_subflows
     def handle_decompose(self, data) -> bool:
-        subflows = self.parse_tasks_to_subflows(data)
-        if not subflows:
+        targets = self.parse_tasks(data)
+        if not targets:
             self.flow_complete("无可执行任务")
             return True
-        self.start_subflows(subflows)
+        if len(targets) == 1:
+            self.input.set_goal(targets[0])
+            self.orchestrate()
+            return True
+        self.start_subflows(self.targets_to_subflows(targets))
         return True

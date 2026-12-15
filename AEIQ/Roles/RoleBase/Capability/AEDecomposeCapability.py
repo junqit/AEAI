@@ -31,9 +31,8 @@ class AEDecomposeCapability(AEFlowInfo):
         )
         self.flow_send_request(payload)
 
-    # 解析拆解回包任务列表，为每个有效 target 创建子 flow（仅创建，不启动），返回子 flow（AEOrchestrator）列表。
-    # 启动（on_flow_start）交由调用方子类决定。供 handle_X_decompose 调用，统一解析逻辑。
-    def parse_tasks_to_subflows(self, data) -> list:
+    # 解析拆解回包，返回有效 target 列表（不创建子 flow，供调用方按数量决策）
+    def parse_tasks(self, data) -> list:
         if isinstance(data, dict):
             tasks = data.get("items") or data.get("tasks") or []
         elif isinstance(data, list):
@@ -45,8 +44,7 @@ class AEDecomposeCapability(AEFlowInfo):
         if not isinstance(tasks, list):
             tasks = []
         logger.info("[%s][d=%s] 拆解出 %d 个任务", self.title, self.deepth, len(tasks))
-        group_ident = uuid.uuid4().hex  # 同一批子 flow 共享 group_ident
-        subflows = []
+        targets = []
         for i, t in enumerate(tasks):
             if isinstance(t, dict):
                 target = t.get("target") or ""
@@ -55,8 +53,15 @@ class AEDecomposeCapability(AEFlowInfo):
                 target = t
                 logger.info("  任务 %d：%s", i + 1, t)
             target = str(target or "").strip()
-            if not target:
-                continue
+            if target:
+                targets.append(target)
+        return targets
+
+    # 按 target 列表创建子 flow（共享 group_ident），供 2+ 任务并行派发
+    def targets_to_subflows(self, targets) -> list:
+        group_ident = uuid.uuid4().hex
+        subflows = []
+        for target in targets:
             sub = self._create_subflow(target)
             sub.group_ident = group_ident
             subflows.append(sub)
