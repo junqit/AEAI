@@ -60,6 +60,7 @@ class AEFlow(AEFlowInfo, AEFlowDelegateImpl, AEFlowInterfaceImpl):
     def flow_complete_info(self) -> dict:
         info = {
             "ident": self.ident,
+            "group_ident": self.group_ident,
             "title": self.title,
             "responsibility": self.responsibility,
             "question": "",

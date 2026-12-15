@@ -4,6 +4,7 @@
 由 AERole 继承使用；generateFlowOutput/deepth 经 AEFlowInfo 自持，flow_send_request 经 MRO 用 AEFlow。
 """
 import logging
+import uuid
 
 from Context.Context.AELLMPayload import AELLMPayload, llm_generate
 from Tools.Excutor.AERuntimeExcutor import AEFunctional
@@ -44,6 +45,7 @@ class AEDecomposeCapability(AEFlowInfo):
         if not isinstance(tasks, list):
             tasks = []
         logger.info("[%s][d=%s] 拆解出 %d 个任务", self.title, self.deepth, len(tasks))
+        group_ident = uuid.uuid4().hex  # 同一批子 flow 共享 group_ident
         subflows = []
         for i, t in enumerate(tasks):
             if isinstance(t, dict):
@@ -55,7 +57,9 @@ class AEDecomposeCapability(AEFlowInfo):
             target = str(target or "").strip()
             if not target:
                 continue
-            subflows.append(self._create_subflow(target))
+            sub = self._create_subflow(target)
+            sub.group_ident = group_ident
+            subflows.append(sub)
         return subflows
 
     # 并行启动子 flow：每个子 flow 起独立线程跑 on_flow_start（显式并行，不依赖网络层 async）。
