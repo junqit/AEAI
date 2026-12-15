@@ -21,15 +21,13 @@ class AEStepResult:
     target: str = ""
     result: str = ""
 
-    # 合并 action + target + result 返回（action 空则跳过）
+    # 只输出结论（result），不输出目标（target）
     def to_prompt(self) -> str:
         parts = []
         if self.action:
             parts.append(f"[{self.action}]")
-        if self.target:
-            parts.append(f"任务：{self.target}")
         if self.result:
-            parts.append(f"结果：{self.result}")
+            parts.append(f"结论：{self.result}")
         return "\n".join(parts)
 
 
