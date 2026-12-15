@@ -150,11 +150,11 @@ class AERoleExecute(AEDecomposeCapability, AERole):
         })
         payload = AELLMPayload(out_schema=out_schema, deepth=self.deepth, temperature=0.3)
         payload.add_user_message(
-            f"{self._current_step.to_prompt()}\n\n"
-            "请根据当前目标，评判程序输出是否达成当前目标，含以下字段：\n"
+            f"执行结果：\n{self._current_step.output}\n\n"
+            "请根据当前目标，评判执行结果是否达成当前目标，含以下字段：\n"
             "  - score：0 到 100 的整数分值（100 为完全符合）\n"
             "  - reason：若不达标，给出原因；达标则留空\n"
-            "须通读全部程序输出综合判断，不得只看开头即下结论。"
+            "须通读全部执行结果综合判断，不得只看开头即下结论。"
         )
         logger.info("[%s][d=%s] 请求 LLM 验证脚本执行结果", self.title, self.deepth)
         self.flow_send_request(payload, include_llm_history=False)
