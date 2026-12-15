@@ -147,19 +147,11 @@ class AEOrchestrator(AERoleGather, AERoleExecute,
     # ==================== LLM 请求：统一加角色身份与上下文 ====================
 
     def flow_send_request(self, payload: "AELLMPayload", include_llm_history: bool = True) -> None:
-        """发送 LLM 请求前加子 flow 结论、角色身份、本级目标；发起方加角色身份与子 flow 结论。"""
-        if payload.deepth == self.deepth:
-            logger.info("[FLOW] AEOrchestrator.flow_send_request: ident=%s deepth=%s is_originator=True",
-                        self.ident, self.deepth)
-        # 每层加本级目标：发起方作本次请求目标，中间转发层作上下文约束
+        """发起方：当前目标 → 子 flow 结论 → 角色身份；转发层：上下文约束。"""
         goal = self.input.get_target() if self.input is not None else ""
-        if goal:
-            if payload.deepth == self.deepth:
-                payload.add_system_message(f"当前目标：{goal}")
-            else:
-                payload.add_system_message(f"上下文约束，不需要直接执行（第 {self.deepth} 级目标）：{goal}", 0)
-        # 子 flow 结论与角色身份只在发起方添加（payload.deepth == self.deepth），中间转发层不加
         if payload.deepth == self.deepth:
+            if goal:
+                payload.add_system_message(f"当前目标：{goal}")
             for result in self.flow_context.get_subflow_results():
                 payload.add_system_message(result, 0)
             role_brief = self.role_brief()
@@ -168,6 +160,8 @@ class AEOrchestrator(AERoleGather, AERoleExecute,
             user_content = payload.get_user_message()
             if user_content:
                 self.flow_context.record_llm_request(user_content)
+        elif goal:
+            payload.add_system_message(f"上下文约束，不需要直接执行（第 {self.deepth} 级目标）：{goal}", 0)
         super().flow_send_request(payload)
 
     # 覆写 flow_receive_response：记录 LLM 回复到 flow_context 后交 super 路由，并返回 super 的路由结果
