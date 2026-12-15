@@ -168,11 +168,6 @@ class AEOrchestrator(AERoleGather, AERoleExecute,
             user_content = payload.get_user_message()
             if user_content:
                 self.flow_context.record_llm_request(user_content)
-        # 用 ident 包装 out_schema 向上转发
-        payload.out_schema = {
-            AE_IDENT: self.ident,
-            AE_OUT_DATA: payload.out_schema,
-        }
         super().flow_send_request(payload)
 
     # 覆写 flow_receive_response：记录 LLM 回复到 flow_context 后交 super 路由，并返回 super 的路由结果

@@ -98,10 +98,14 @@ class AEFlowDelegateImpl(AEFlowDelegate):
     
     # ==================== 协议方法实现（AEFlowDelegate）====================
 
-    # 发送请求载荷到 delegate（goal/out_schema 由上层 AEOrchestrator 处理）
+    # 发送请求载荷到 delegate（goal 由上层 AEOrchestrator 处理）
     def flow_send_request(self, payload) -> None:
         if self.delegate is None:
             raise RuntimeError("AEFlow delegate 未设置，无法发送请求")
+        payload.out_schema = {
+            AE_IDENT: self.ident,
+            AE_OUT_DATA: payload.out_schema,
+        }
         self.delegate.flow_send_request(payload)
 
     # ==================== 结果汇总编排 ====================
