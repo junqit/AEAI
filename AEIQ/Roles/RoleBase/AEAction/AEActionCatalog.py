@@ -21,7 +21,7 @@ ACTION_DESCRIPTIONS = {
     AEAction.execute_script: "编写并运行脚本完成可程序化的工作；需要程序化获取或处理数据时选用",
     AEAction.decompose: "将目标拆解为互不依赖、可并行执行的子任务；目标可拆解为多个独立子任务时选用",
     # AEAction.verify: "验证已有结论是否完整回答原始目标；需要验证结论完整性时选用",  # 暂禁用
-    AEAction.complete: "汇总已有结果并输出最终结论；所有子任务完成、目标已达成时选用",
+    AEAction.complete: "汇总已有结果并输出最终结论；已有上下文中的结果已满足当前目标时选用",
     AEAction.answer: "对问题直接给出回答；目标可直接回答、无需拆解或脚本时选用",
 }
 
