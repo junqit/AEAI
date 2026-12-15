@@ -9,6 +9,6 @@ class AEAction(str, Enum):
     gather_context = "gather_context"   # 获取背景信息
     execute_script = "execute_script"   # 程序化获取/处理
     decompose = "decompose"             # 拆解为子任务
-    verify = "verify"                   # 任务完成验证
+    # verify = "verify"                   # 任务完成验证（暂禁用）
     complete = "complete"               # 汇总子结果并输出最终结论
     answer = "answer"                   # LLM 直接作答（简单问题旁路终态）

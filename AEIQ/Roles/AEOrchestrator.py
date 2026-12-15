@@ -20,7 +20,7 @@ from Tools.Excutor.AERuntimeExcutor import AEFunctional
 from Roles.RoleBase.AEAction.AEActionType import AEAction
 from Roles.RoleBase.AEAction.AEActionInfo import AEActionInfo
 from Roles.capability.gather.AERoleGather import AERoleGather
-from Roles.capability.verify.AERoleVerify import AERoleVerify
+# from Roles.capability.verify.AERoleVerify import AERoleVerify  # verify 暂禁用
 from Roles.RoleBase.AERole import AERole
 from Roles.capability.decompose.AERoleDecompose import AERoleDecompose
 from Roles.capability.execute.AERoleExecute import AERoleExecute
@@ -36,7 +36,7 @@ class AEOrchestratorFunction(AEFunctional):
 
 
 class AEOrchestrator(AERoleGather, AERoleExecute,
-                     AERoleDecompose, AERoleVerify, AERole):
+                     AERoleDecompose, AERole):
     """LLM 驱动的自主决策编排器：LLM 理解问题 → 自主选能力 → 执行 → 结果回写 → 继续决策。
 
     替代 AERoleExcutor 的硬编码链路（on_flow_start→do_clarify→...→flow_complete），
@@ -77,8 +77,8 @@ class AEOrchestrator(AERoleGather, AERoleExecute,
             self.do_execute(action_info)
         elif action == AEAction.decompose:
             self.do_decompose(action_info)
-        elif action == AEAction.verify:
-            self.do_verify(action_info)
+        # elif action == AEAction.verify:
+        #     self.do_verify(action_info)
         elif action == AEAction.complete:
             self.do_complete()
         elif action == AEAction.answer:
