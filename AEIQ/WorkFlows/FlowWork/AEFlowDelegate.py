@@ -98,21 +98,10 @@ class AEFlowDelegateImpl(AEFlowDelegate):
     
     # ==================== 协议方法实现（AEFlowDelegate）====================
 
-    # 发送请求载荷；中间转发层加本级目标作为发起方的上下文约束，用 ident 包装 out_schema 向上转发
+    # 发送请求载荷到 delegate（goal/out_schema 由上层 AEOrchestrator 处理）
     def flow_send_request(self, payload) -> None:
         if self.delegate is None:
             raise RuntimeError("AEFlow delegate 未设置，无法发送请求")
-        # 每层加本级目标：发起方作本次请求目标，中间转发层作发起方上下文约束
-        goal = self.input.get_target() if self.input is not None else ""
-        if goal:
-            if payload.deepth == self.deepth:
-                payload.add_system_message(f"当前目标：{goal}")
-            else:
-                payload.add_system_message(f"上下文约束，不需要直接执行（第 {self.deepth} 级目标）：{goal}", 0)
-        payload.out_schema = {
-            AE_IDENT: self.ident,
-            AE_OUT_DATA: payload.out_schema,
-        }
         self.delegate.flow_send_request(payload)
 
     # ==================== 结果汇总编排 ====================
