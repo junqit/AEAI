@@ -221,13 +221,7 @@ class AERoleExecute(AEDecomposeCapability, AERole):
             return True
         # 未通过：记录最佳结果
         if self._current_step.score > self._best_step.score:
-            self._best_step = AEScriptStep(
-                script=self._current_step.script,
-                stdout=self._current_step.stdout,
-                error=self._current_step.error,
-                score=self._current_step.score,
-                reason=self._current_step.reason,
-            )
+            self._best_step = self._current_step
         self._attempts += 1
         if self._attempts >= self.MAX_ATTEMPTS:
             logger.warning("[%s][d=%s] 脚本 %d 次未通过验证，取最高分 %d 的结果返回",
