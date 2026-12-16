@@ -1,6 +1,8 @@
-"""AERoleExecute - 脚本执行能力 mixin。
+"""
+AERoleExecute - 脚本执行能力 mixin。
 
 固定流程：探测环境 → 选脚本类型 → 生成脚本 → 执行 → 验证 → 通过则完成，不通过则回到生成修正。
+最多重试 MAX_ATTEMPTS 次，超过后取分数最高的结果返回并说明原因。
 各步骤的具体操作（选 type/生成 script/评分 score）由对应步骤的独立 LLM 请求完成。
 执行（_run_script）由程序在 generate 后自动触发，验证通过后直接完成。
 """
@@ -11,8 +13,8 @@ from enum import Enum
 from WorkFlows.FlowWork.AEFlowInfo import AE_IDENT, AE_CONTENT
 from Tools.Excutor.AERuntimeExcutor import AEFunctional
 from Roles.RoleBase.AERole import AERole
-from Roles.RoleBase.Capability.AEDecomposeCapability import AEDecomposeCapability
 from Roles.RoleBase.AEAction.AEActionInfo import AEActionInfo
+from Roles.RoleBase.Capability.AEDecomposeCapability import AEDecomposeCapability
 from Roles.capability.execute.AEScriptStep import AEScriptStep
 from Roles.capability.execute.AEScriptSystem import AEScriptSystem
 
@@ -39,19 +41,20 @@ class AERoleExecute(AEDecomposeCapability, AERole):
     """脚本执行能力 mixin：生成总目标后先确认是否可拆解为多个子目标——可拆解则派子 flow，
     不可拆解（原子）则执行脚本（探测→选型→生成→执行→验证→完成/修正）。
 
-    流程：do_execute → requestTargetFromReason → receive_execute_target → request_decompose →
-    handle_execute_decompose（可拆解→子 flow；不可拆解→_detect_env→...→_complete）。
+    最多重试 MAX_ATTEMPTS 次，超过后取分数最高的结果返回并说明原因。
     本类继承 AEDecomposeCapability（拆解请求构建）。
     """
 
     VALID_TYPES = tuple(t.value for t in AEScriptType)
     PASS_SCORE = 80
+    MAX_ATTEMPTS = 5
 
     type: str = ""
     env_info: str = ""
     env_detected: bool = False
     _attempts: int = 0
     _current_step: AEScriptStep = field(default_factory=AEScriptStep)
+    _best_step: AEScriptStep = field(default_factory=AEScriptStep)
 
     # ==================== 流程入口 ====================
 
@@ -81,6 +84,7 @@ class AERoleExecute(AEDecomposeCapability, AERole):
             self.env_detected = False
             self._attempts = 0
             self._current_step = AEScriptStep()
+            self._best_step = AEScriptStep()
             self._detect_env()
             return True
         self.start_subflows(self.targets_to_subflows(targets))
@@ -112,7 +116,7 @@ class AERoleExecute(AEDecomposeCapability, AERole):
         logger.info("[%s][d=%s] 请求 LLM 选脚本类型", self.title, self.deepth)
         self.flow_send_request(payload)
 
-    # 生成：请求 LLM 生成或修正脚本（重试时带上次失败原因 + 程序输出）。
+    # 生成：请求 LLM 生成或修正脚本（重试时带上次完整错误信息 + 程序输出）。
     def _request_generate(self) -> None:
         from Context.Context.AELLMPayload import AELLMPayload, llm_generate
         out_schema = self.generateFlowOutput(AERoleExecuteFunction.receive_generate, {
@@ -133,10 +137,18 @@ class AERoleExecute(AEDecomposeCapability, AERole):
             "- stdout 只输出最终结果"
         )
         if self._attempts > 0:
-            user_msg += (
-                f"\n\n—— 第 {self._attempts} 次尝试未通过验证，请修正脚本 ——\n"
-                f"{self._current_step.to_prompt()}"
-            )
+            step = self._current_step
+            error_parts = []
+            error_parts.append(f"—— 第 {self._attempts} 次尝试失败，请根据以下信息修正脚本 ——")
+            error_parts.append(f"脚本：\n{step.script}")
+            if step.stdout:
+                error_parts.append(f"执行输出（stdout）：\n{step.stdout}")
+            if step.error:
+                error_parts.append(f"错误信息（stderr/error）：\n{step.error}")
+            if step.reason:
+                error_parts.append(f"验证未通过原因：{step.reason}")
+            error_parts.append("请根据错误信息修正脚本，或换一种方法。")
+            user_msg += "\n\n" + "\n\n".join(error_parts)
         payload.add_user_message(user_msg)
         logger.info("[%s][d=%s] 请求 LLM 生成 %s 脚本（第 %d 次）", self.title, self.deepth, self.type, self._attempts + 1)
         self.flow_send_request(payload, include_llm_history=False)
@@ -199,15 +211,29 @@ class AERoleExecute(AEDecomposeCapability, AERole):
             return 30
         return max(1, min(600, n))
 
-    # 脚本验证回包：通过则直接完成，不通过则回到生成修正（与 AERoleVerify.receive_verify 区分命名）
+    # 脚本验证回包：通过则完成；不通过则记录最佳 + 重试或取最佳返回
     def receive_script_verify(self, data: dict) -> bool:
         if not isinstance(data, dict):
             data = {}
         self._current_step.apply_verify_result(data)
         if self._current_step.passed:
             self._complete()
+            return True
+        # 未通过：记录最佳结果
+        if self._current_step.score > self._best_step.score:
+            self._best_step = AEScriptStep(
+                script=self._current_step.script,
+                stdout=self._current_step.stdout,
+                error=self._current_step.error,
+                score=self._current_step.score,
+                reason=self._current_step.reason,
+            )
+        self._attempts += 1
+        if self._attempts >= self.MAX_ATTEMPTS:
+            logger.warning("[%s][d=%s] 脚本 %d 次未通过验证，取最高分 %d 的结果返回",
+                           self.title, self.deepth, self._attempts, self._best_step.score)
+            self._complete_best()
         else:
-            self._attempts += 1
             self._request_generate()
         return True
 
@@ -240,3 +266,12 @@ class AERoleExecute(AEDecomposeCapability, AERole):
             self.flow_complete("脚本执行未通过验证")
             return
         self.flow_complete(results)
+
+    # 超过 MAX_ATTEMPTS：取分数最高的结果返回并说明原因。
+    def _complete_best(self) -> None:
+        results = self._best_step.stdout if self._best_step.stdout else ""
+        reason = self._best_step.reason or "未通过验证"
+        if not results:
+            self.flow_complete(f"脚本 {self.MAX_ATTEMPTS} 次尝试均未通过验证（最高分 {self._best_step.score}）：{reason}")
+        else:
+            self.flow_complete(f"{results}\n\n（注：脚本 {self.MAX_ATTEMPTS} 次尝试，最高分 {self._best_step.score}/100，未完全通过验证。原因：{reason}）")
