@@ -18,10 +18,10 @@ class AEActionTarget(AEFlowInfo):
     # 请求 LLM 根据决策原因生成目标；回包按 ae_function 路由到调用方自己的接收方法。
     def requestTargetFromReason(self, ae_function: AEFunctional) -> None:
         reason = self.born_action.reason if self.born_action is not None else ""
-        out_schema = self.generateFlowOutput(ae_function, {AE_CONTENT: llm_generate("根据决策原因生成的单一明确可执行目标")})
+        out_schema = self.generateFlowOutput(ae_function, {AE_CONTENT: llm_generate("根据决策原因从当前任务拆解的单一明确子任务")})
         payload = AELLMPayload(out_schema=out_schema, deepth=self.deepth, temperature=0.3)
         payload.add_user_message(
-            f"根据【决策原因】，生成【当前任务】的一个子目标。子目标为单一、明确的单体任务，由系统独立完成、无需用户参与。仅输出目标本身。\n"
+            f"根据【决策原因】，从【当前任务】中拆解一个解决该原因的子任务；子任务须为【当前任务】的子任务。仅输出子任务本身。\n"
             "\n"
             f"【决策原因】\n{reason}"
         )

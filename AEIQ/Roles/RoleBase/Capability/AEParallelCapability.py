@@ -1,6 +1,6 @@
-"""AEDecomposeCapability - 任务拆解能力 mixin（继承 AEFlowInfo）。
+"""AEParallelCapability - 并行任务拆解能力 mixin（继承 AEFlowInfo）。
 
-请求 LLM 将【当前任务】拆解为任务列表；回包按调用方传入的 AEFunction（funcationkey）路由到调用方自己的接收方法。
+请求 LLM 将【当前任务】拆解为并行、互不关联的子任务列表；回包按调用方传入的 AEFunction（funcationkey）路由到调用方自己的接收方法。
 由 AERole 继承使用；generateFlowOutput/deepth 经 AEFlowInfo 自持，flow_send_request 经 MRO 用 AEFlow。
 """
 import logging
@@ -13,8 +13,8 @@ from WorkFlows.FlowWork.AEFlowInfo import AEFlowInfo
 logger = logging.getLogger(__name__)
 
 
-class AEDecomposeCapability(AEFlowInfo):
-    """任务拆解能力 mixin（继承 AEFlowInfo）：请求拆解，回包路由到调用方自己的方法（经 AEFunction）。"""
+class AEParallelCapability(AEFlowInfo):
+    """并行任务拆解能力 mixin（继承 AEFlowInfo）：请求拆解为并行子任务，回包路由到调用方自己的方法（经 AEFunction）。"""
 
     # 请求 LLM 拆解【当前任务】为任务列表；回包按 ae_function 路由到调用方自己的接收方法。
     # ae_function: 调用方接收方法的 AEFunctional（方法名），回包经 funcationkey 路由到 self.<ae_function>。
@@ -25,10 +25,8 @@ class AEDecomposeCapability(AEFlowInfo):
         }]})
         payload = AELLMPayload(out_schema=out_schema, deepth=self.deepth, temperature=0.3)
         payload.add_user_message(
-            "把【当前任务】拆解为可独立完成的子任务。"
-            "每个子任务必须能独立执行并产出结果，不依赖其他子任务的输出。"
-            "一个步骤需要另一个步骤的结果作为输入时，合并为一个子任务。"
-            "若已是单一任务、不可再拆解，返回一个可执行的单任务。"
+            "判断【当前任务】是否可拆解为多个并行、互不关联的子任务。"
+            "可拆解则返回各子任务；不可拆解则返回空列表（表明当前任务可独立完成）。"
         )
         self.flow_send_request(payload)
 

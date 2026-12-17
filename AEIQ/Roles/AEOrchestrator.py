@@ -24,6 +24,7 @@ from Roles.capability.gather.AERoleGather import AERoleGather
 from Roles.RoleBase.AERole import AERole
 from Roles.capability.decompose.AERoleDecompose import AERoleDecompose
 from Roles.capability.execute.AERoleExecute import AERoleExecute
+from Roles.capability.serial.AERoleSerial import AERoleSerial
 
 logger = logging.getLogger(__name__)
 
@@ -36,7 +37,7 @@ class AEOrchestratorFunction(AEFunctional):
 
 
 class AEOrchestrator(AERoleGather, AERoleExecute,
-                     AERoleDecompose, AERole):
+                     AERoleDecompose, AERoleSerial, AERole):
     """LLM 驱动的自主决策编排器：LLM 理解问题 → 自主选能力 → 执行 → 结果回写 → 继续决策。
 
     替代 AERoleExcutor 的硬编码链路（on_flow_start→do_clarify→...→flow_complete），
@@ -75,8 +76,10 @@ class AEOrchestrator(AERoleGather, AERoleExecute,
             self.do_gather(action_info)
         elif action == AEAction.execute_script:
             self.do_execute(action_info)
-        elif action == AEAction.decompose:
+        elif action == AEAction.parallel_decompose:
             self.do_decompose(action_info)
+        elif action == AEAction.serial_decompose:
+            self.do_serial_decompose(action_info)
         # elif action == AEAction.verify:
         #     self.do_verify(action_info)
         elif action == AEAction.complete:
@@ -207,9 +210,11 @@ class AEOrchestrator(AERoleGather, AERoleExecute,
         return True
 
     def receiveOptimizeInput(self, data: dict) -> bool:
-        """目标优化回包：super 写入 input.goal；orchestrate。"""
+        """目标优化回包：super 写入 input.goal；清除 catalog 以便按新目标重新生成；orchestrate。"""
         result = super().receiveOptimizeInput(data)
         if not result:
             logger.warning("[%s][d=%s] 目标优化失败", self.title, self.deepth)
+        else:
+            self.clear_action_catalog()
         self.orchestrate()
         return True

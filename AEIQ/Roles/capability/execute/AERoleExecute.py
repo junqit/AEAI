@@ -11,7 +11,6 @@ from enum import Enum
 from WorkFlows.FlowWork.AEFlowInfo import AE_IDENT, AE_CONTENT
 from Tools.Excutor.AERuntimeExcutor import AEFunctional
 from Roles.RoleBase.AERole import AERole
-from Roles.RoleBase.Capability.AEDecomposeCapability import AEDecomposeCapability
 from Roles.RoleBase.AEAction.AEActionInfo import AEActionInfo
 from Roles.capability.execute.AEScriptStep import AEScriptStep
 from Roles.capability.execute.AEScriptSystem import AEScriptSystem
@@ -22,7 +21,6 @@ logger = logging.getLogger(__name__)
 class AERoleExecuteFunction(AEFunctional):
     """AERoleExecute 专属回包功能性方法名。"""
     receive_execute_target = "receive_execute_target"   # 根因生成目标回包接收
-    handle_execute_decompose = "handle_execute_decompose"   # 拆解确认回包（可拆解→子 flow；不可拆解→脚本执行）
     receive_select_type = "receive_select_type"          # 选型回包（type）
     receive_generate = "receive_generate"                # 生成回包（script）
     receive_script_verify = "receive_script_verify"  # 脚本验证回包（score + reason）
@@ -35,13 +33,11 @@ class AEScriptType(str, Enum):
     ruby = "ruby"
 
 
-class AERoleExecute(AEDecomposeCapability, AERole):
-    """脚本执行能力 mixin：生成总目标后先确认是否可拆解为多个子目标——可拆解则派子 flow，
-    不可拆解（原子）则执行脚本（探测→选型→生成→执行→验证→完成/修正）。
+class AERoleExecute(AERole):
+    """脚本执行能力 mixin：生成目标后直接执行脚本（探测→选型→生成→执行→验证→完成/修正）。
 
-    流程：do_execute → requestTargetFromReason → receive_execute_target → request_decompose →
-    handle_execute_decompose（可拆解→子 flow；不可拆解→_detect_env→...→_complete）。
-    本类继承 AEDecomposeCapability（拆解请求构建）。
+    流程：do_execute → requestTargetFromReason → receive_execute_target → _detect_env →
+    _request_select_type → _request_generate → _run_script → _request_verify → _complete。
     """
 
     VALID_TYPES = tuple(t.value for t in AEScriptType)
@@ -59,31 +55,18 @@ class AERoleExecute(AEDecomposeCapability, AERole):
     def do_execute(self, action_result: AEActionInfo) -> None:
         self.requestTargetFromReason(AERoleExecuteFunction.receive_execute_target)
 
-    # 接收根因生成目标回包，写入 goal 后请求确认是否可拆解为多个子目标（经 funcationkey 路由到本方法）
+    # 接收根因生成目标回包，写入 goal 后重置状态并探测环境（经 funcationkey 路由到本方法）
     def receive_execute_target(self, data) -> bool:
         if not self.apply_target_from_data(data):
             logger.warning("[%s][d=%s] 根因生成目标失败", self.title, self.deepth)
             self.flow_complete("目标生成失败")
             return True
-        self.request_decompose(AERoleExecuteFunction.handle_execute_decompose)
-        return True
-
-    # 接收拆解回包：0→complete；1→更新 goal + 脚本执行；2+→start_subflows
-    def handle_execute_decompose(self, data) -> bool:
-        targets = self.parse_tasks(data)
-        if not targets:
-            self.flow_complete("无可执行任务")
-            return True
-        if len(targets) == 1:
-            self.input.set_goal(targets[0])
-            self.type = ""
-            self.env_info = ""
-            self.env_detected = False
-            self._attempts = 0
-            self._current_step = AEScriptStep()
-            self._detect_env()
-            return True
-        self.start_subflows(self.targets_to_subflows(targets))
+        self.type = ""
+        self.env_info = ""
+        self.env_detected = False
+        self._attempts = 0
+        self._current_step = AEScriptStep()
+        self._detect_env()
         return True
 
     # 探测环境：委托 AEScriptSystem 获取系统+脚本+库信息，完成后选脚本类型。

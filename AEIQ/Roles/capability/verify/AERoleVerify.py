@@ -9,7 +9,7 @@ import logging
 from Context.Context.AELLMPayload import AELLMPayload, llm_generate
 from Tools.Excutor.AERuntimeExcutor import AEFunctional
 from Roles.RoleBase.AERole import AERole
-from Roles.RoleBase.Capability.AEDecomposeCapability import AEDecomposeCapability
+from Roles.RoleBase.Capability.AEParallelCapability import AEParallelCapability
 from Roles.RoleBase.AEAction.AEActionInfo import AEActionInfo
 
 logger = logging.getLogger(__name__)
@@ -22,7 +22,7 @@ class AERoleVerifyFunction(AEFunctional):
     receive_verify = "receive_verify"
 
 
-class AERoleVerify(AEDecomposeCapability, AERole):
+class AERoleVerify(AEParallelCapability, AERole):
     """验证能力 mixin：生成总目标后确认是否可拆解——可拆解则派子 flow，不可拆解则请求 LLM 验证。"""
 
     # verify 行动：根据【当前任务】请求 LLM 验证结果是否达成，产出 PASS/FAIL + 原因

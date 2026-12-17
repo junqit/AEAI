@@ -2,11 +2,11 @@
 
 do_decompose → requestTargetFromReason(receive_decompose_target) → 回包路由到 receive_decompose_target（写入 goal）→
 request_decompose(handle_decompose) → 回包路由到 handle_decompose（处理列表：创建子 flow + orchestrate）。
-本类继承 AEDecomposeCapability（请求构建），定义拆解编排与回包接收。
+本类继承 AEParallelCapability（请求构建），定义拆解编排与回包接收。
 """
 import logging
 
-from Roles.RoleBase.Capability.AEDecomposeCapability import AEDecomposeCapability
+from Roles.RoleBase.Capability.AEParallelCapability import AEParallelCapability
 from Roles.RoleBase.AERole import AERole
 from Roles.RoleBase.AEAction.AEActionInfo import AEActionInfo
 from Tools.Excutor.AERuntimeExcutor import AEFunctional
@@ -20,9 +20,9 @@ class AERoleDecomposeFunction(AEFunctional):
     handle_decompose = "handle_decompose"
 
 
-class AERoleDecompose(AEDecomposeCapability, AERole):
+class AERoleDecompose(AEParallelCapability, AERole):
     """任务拆解 mixin：据已优化问题与当前角色能力范围，拆成多个任务。
-    本类继承 AEDecomposeCapability（请求构建），定义拆解编排与回包接收。"""
+    本类继承 AEParallelCapability（请求构建），定义拆解编排与回包接收。"""
 
     # decompose 行动：从 input.get_target() 读取目标拆解，未给则请求 LLM 拆解
     def do_decompose(self, action_result: AEActionInfo) -> None:
@@ -37,14 +37,10 @@ class AERoleDecompose(AEDecomposeCapability, AERole):
         self.request_decompose(AERoleDecomposeFunction.handle_decompose)
         return True
 
-    # 接收拆解回包：0→complete；1→更新 goal + orchestrate；2+→start_subflows
+    # 接收拆解回包：空列表→当前任务不可拆解（可独立完成），回到决策循环；2+→start_subflows
     def handle_decompose(self, data) -> bool:
         targets = self.parse_tasks(data)
         if not targets:
-            self.flow_complete("无可执行任务")
-            return True
-        if len(targets) == 1:
-            self.input.set_goal(targets[0])
             self.orchestrate()
             return True
         self.start_subflows(self.targets_to_subflows(targets))
