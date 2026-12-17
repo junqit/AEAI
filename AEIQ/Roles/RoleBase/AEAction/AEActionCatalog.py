@@ -1,6 +1,6 @@
 """AEActionCatalog - action catalog 能力 mixin。
 
-LLM 根据当前目标 + 各 action 固定功能，为每个 action 生成针对当前目标的规则与范围
+LLM 根据【当前任务】 + 各 action 固定功能，为每个 action 生成针对【当前任务】的规则与范围
 （选用条件 / 可以 / 不可以），供决策环节参考。catalog 幂等：已就绪则直接通知调用方（data=None）。
 回包按调用方传入的 AEFunction 路由到调用方自己的接收方法。
 """
@@ -21,21 +21,21 @@ ACTION_DESCRIPTIONS = {
     AEAction.execute_script: "编写并运行脚本完成可程序化的工作；需要程序化获取或处理数据时选用",
     AEAction.decompose: "将目标拆解为互不依赖、可并行执行的子任务；目标可拆解为多个独立子任务时选用",
     # AEAction.verify: "验证已有结论是否完整回答原始目标；需要验证结论完整性时选用",  # 暂禁用
-    AEAction.complete: "汇总已有结果并输出最终结论；已有上下文中的结果已满足当前目标时选用",
+    AEAction.complete: "汇总已有结果并输出最终结论；已有上下文中的结果已满足【当前任务】时选用",
     AEAction.answer: "对问题直接给出回答；目标可直接回答、无需拆解或脚本时选用",
 }
 
 
 class AEActionCatalog(AEFlowInfo):
-    """action catalog 能力 mixin：为每个 action 生成针对当前目标的规则与范围，幂等就绪。
+    """action catalog 能力 mixin：为每个 action 生成针对【当前任务】的规则与范围，幂等就绪。
     回包按调用方 AEFunction 路由到调用方自己的接收方法；已就绪则直接通知（data=None）。"""
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        # action catalog（LLM 为每个 action 生成针对当前目标的规则与范围）
+        # action catalog（LLM 为每个 action 生成针对【当前任务】的规则与范围）
         self._action_catalog: dict = {}
 
-    # 生成 action catalog：LLM 根据当前目标 + action 固定功能，生成每个 action 的规则与范围。
+    # 生成 action catalog：LLM 根据【当前任务】 + action 固定功能，生成每个 action 的规则与范围。
     # ae_function: 调用方接收方法的 AEFunctional（方法名）；已就绪则直接调 self.<ae_function>(None)，
     #   否则发请求，回包按 funcationkey 路由到 self.<ae_function>(data)。
     def request_action_catalog(self, ae_function: AEFunctional) -> None:
@@ -45,14 +45,14 @@ class AEActionCatalog(AEFlowInfo):
             getattr(self, ae_function)(None)
             return
         action_list = "\n".join(f"- {a.value}：{ACTION_DESCRIPTIONS[a]}" for a in AEAction)
-        catalog = {a.value: llm_generate(f"{a.value} 针对当前目标的规则与范围") for a in AEAction}
+        catalog = {a.value: llm_generate(f"{a.value} 针对【当前任务】的规则与范围") for a in AEAction}
         out_schema = self.generateFlowOutput(ae_function, catalog)
         payload = AELLMPayload(out_schema=out_schema, deepth=self.deepth, temperature=0.3)
         payload.add_user_message(
-            "围绕当前目标，为每个动作逐项说明：\n"
+            "围绕【当前任务】，为每个动作逐项说明：\n"
             "- 选用条件：什么情况下选用该动作\n"
-            "- 可以：针对当前目标该动作可以做的方面\n"
-            "- 不可以：针对当前目标该动作不可以做的方面\n"
+            "- 可以：针对【当前任务】该动作可以做的方面\n"
+            "- 不可以：针对【当前任务】该动作不可以做的方面\n"
             "须覆盖全部动作，逐一生成，不得遗漏。\n"
             f"各动作的功能与选用时机如下：\n{action_list}"
         )

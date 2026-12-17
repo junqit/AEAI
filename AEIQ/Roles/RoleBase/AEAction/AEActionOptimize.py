@@ -20,20 +20,20 @@ class AEActionOptimizeFunction(AEFunctional):
 
 
 class AEActionOptimize(AEFlowInfo):
-    """目标优化能力 mixin：根据角色身份与能力范围，把当前目标优化为更准确、明确、可执行的目标。"""
+    """目标优化能力 mixin：根据角色身份与能力范围，把【当前任务】优化为更准确、明确、可执行的目标。"""
 
-    # 根据当前角色身份与能力范围，把当前目标补充完整（role_brief 已在 system 消息中）
+    # 根据当前角色身份与能力范围，把【当前任务】补充完整（role_brief 已在 system 消息中）
     def do_optimize(self, action_result: AEActionInfo) -> None:
         current_goal = self.input.get_target() if self.input is not None else ""
         if not current_goal:
-            logger.warning("[%s][d=%s] 无当前目标，跳过目标优化", self.title, self.deepth)
+            logger.warning("[%s][d=%s] 无【当前任务】，跳过目标优化", self.title, self.deepth)
             if self.input is not None:
                 self.input.set_goal("")
             return
         out_schema = self.generateFlowOutput(AEActionOptimizeFunction.receiveOptimizeInput, {AE_CONTENT: llm_generate("优化后的目标")})
         payload = AELLMPayload(out_schema=out_schema, deepth=self.deepth, temperature=0.3)
         payload.add_user_message(
-            "根据当前角色身份与能力范围，把当前目标补充完整，使其更准确、明确、可执行。\n"
+            "根据当前角色身份与能力范围，把【当前任务】补充完整，使其更准确、明确、可执行。\n"
             "要求：\n"
             "- 不得偏离原始目标的原意；\n"
             "- 目标须可由系统独立完成；\n"

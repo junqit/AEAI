@@ -21,7 +21,7 @@ class AERoleGatherFunction(AEFunctional):
 class AERoleGather(AEDecomposeCapability, AERole):
     """背景确认能力 mixin：生成总目标后确认是否可拆解——可拆解则派子 flow，不可拆解则 orchestrate。"""
 
-    # gather_context：根据当前目标判断，原子任务不拆解、非原子才拆为多个二级子任务
+    # gather_context：根据【当前任务】判断，原子任务不拆解、非原子才拆为多个二级子任务
     def do_gather(self, action_result: AEActionInfo) -> None:
         self.requestTargetFromReason(AERoleGatherFunction.receive_gather_target)
 

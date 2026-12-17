@@ -105,7 +105,7 @@ class AERoleExecute(AEDecomposeCapability, AERole):
         payload = AELLMPayload(out_schema=out_schema, deepth=self.deepth, temperature=0.3)
         payload.add_user_message(
             f"环境信息：\n{self.env_info}\n\n"
-            "请根据当前目标与环境，选择最匹配的脚本类型，含以下字段：\n"
+            "请根据【当前任务】与环境，选择最匹配的脚本类型，含以下字段：\n"
             "  - type：在 python / shell / ruby 中选择匹配的一种\n"
             "  - reason：简短说明为何该类型匹配"
         )
@@ -123,10 +123,10 @@ class AERoleExecute(AEDecomposeCapability, AERole):
         user_msg = (
             f"{AEScriptSystem().get_system_info()}\n"
             f"可写目录：{AEScriptSystem().get_work_dir()}\n\n"
-            f"请用 {self.type} 编写一个可独立执行的脚本，达成当前目标并在 stdout 产出其预期结果：\n\n"
+            f"请用 {self.type} 编写一个可独立执行的脚本，达成【当前任务】并在 stdout 产出其预期结果：\n\n"
             "严格按以下结构输出，含：\n  - script：纯代码\n  - timeout：脚本最长执行秒数（整数），超时即终止\n\n"
             "要求：\n"
-            "- 切实解决当前目标，不得拒绝或用占位符绕过\n"
+            "- 切实解决【当前任务】，不得拒绝或用占位符绕过\n"
             "- 不得捏造数据，所需数据须真实获取或计算\n"
             "- 可无人值守执行，禁止交互输入，参数硬编码或环境变量\n"
             "- 如需写文件，必须写入上述可写目录\n"
@@ -152,7 +152,7 @@ class AERoleExecute(AEDecomposeCapability, AERole):
         payload.add_user_message(
             f"执行脚本：\n{self._current_step.script}\n\n"
             f"执行结果：\n{self._current_step.output}\n\n"
-            "请根据当前目标，评判执行结果是否达成当前目标，含以下字段：\n"
+            "请根据【当前任务】，评判执行结果是否达成【当前任务】，含以下字段：\n"
             "  - score：0 到 100 的整数分值（100 为完全符合）\n"
             "  - reason：若不达标，给出原因；达标则留空\n"
             "须通读执行脚本与执行结果综合判断，不得只看结果即下结论。"

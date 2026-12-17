@@ -34,7 +34,7 @@ class AEActionComplete(AEFlowInfo):
             "synthesis": llm_generate("综合已有上下文与所有任务结果，给出最终结论"),
         })
         payload = AELLMPayload(out_schema=out_schema, deepth=self.deepth, temperature=0.5)
-        payload.add_user_message("请综合以上所有信息，给出完整、连贯、直接回答当前目标的最终结论。")
+        payload.add_user_message("请综合以上所有信息，给出完整、连贯、直接回答【当前任务】的最终结论。")
         logger.info("[%s][d=%s] 请求 LLM 汇总（llm_history + subflow 结果）", self.title, self.deepth)
         self.flow_send_request(payload)
 

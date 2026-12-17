@@ -34,6 +34,9 @@ AE_CONFIRM = "confirm"
 # out_schema 内功能性调用唯一标识字段名（每次 generateFlowOutput 随机生成）
 AE_funcationkey = "excutor"
 
+# flow 默认深度（根 flow）；子 flow = 父 deepth + 1（见 AEFlowDelegate.add_flow）
+DEFAULT_DEEPTH = 1
+
 
 class AEFlowInfo:
     """Flow 元信息：标识、输入/输出数据与执行状态。"""
@@ -58,7 +61,7 @@ class AEFlowInfo:
 
         self.status: AEFlowStatus = AEFlowStatus.default
 
-        self.deepth: int = 1
+        self.deepth: int = DEFAULT_DEEPTH
         self.group_ident: str = ""
 
         # 运行时执行器：注册功能性方法、按 funcationkey 路由回包到对应方法（generateFlowOutput 依赖）

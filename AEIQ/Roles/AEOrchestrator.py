@@ -12,7 +12,7 @@ AERoleDecompose/AEActionAnswer/AERoleExecute）作为 action handler 被调用�
 import logging
 from typing import Dict, Optional
 
-from WorkFlows.FlowWork.AEFlowInfo import AE_IDENT, AE_CONTENT
+from WorkFlows.FlowWork.AEFlowInfo import AE_IDENT, AE_CONTENT, DEFAULT_DEEPTH
 from WorkFlows.FlowWork.AEFlowInput import AEFlowInput
 from WorkFlows.FlowWork.AEFlowOutput import AEFlowOutput, AE_OUT_DATA
 from Context.Context.AELLMPayload import AELLMPayload, llm_generate
@@ -134,24 +134,24 @@ class AEOrchestrator(AERoleGather, AERoleExecute,
     def _build_decision_messages(self, payload: "AELLMPayload") -> None:
         """构建 LLM 决策消息：catalog 适用性（system，只读）+ 可用动作与选择指令（user）。"""
         if self._action_catalog:
-            catalog_lines = ["各动作在当前目标下的适用性（只读，作为选择依据）："]
+            catalog_lines = ["各动作在【当前任务】下的适用性（只读，作为选择依据）："]
             for k, v in self._action_catalog.items():
                 catalog_lines.append(f"- {k}：{v}")
             payload.add_system_message("\n".join(catalog_lines))
         action_names = " / ".join(a.value for a in AEAction)
         payload.add_user_message(
-            "根据当前目标与已有上下文，选择能够解决当前目标的下一步 Action。\n"
+            "根据【当前任务】与已有上下文，选择能够解决【当前任务】的下一步 Action。\n"
             f"可用动作（只能从以下选择，不得自创）：{action_names}"
         )
 
     # ==================== LLM 请求：统一加角色身份与上下文 ====================
 
     def flow_send_request(self, payload: "AELLMPayload", include_llm_history: bool = True) -> None:
-        """发起方：当前目标 → 子 flow 结论 → 角色身份；转发层：上下文约束。"""
+        """发起方：【当前任务】 → 子 flow 结论 → 角色身份；转发层：【背景约束】。"""
         goal = self.input.get_target() if self.input is not None else ""
         if payload.deepth == self.deepth:
             if goal:
-                payload.add_system_message(f"当前目标：{goal}")
+                payload.add_system_message(f"【当前任务】：{goal}")
             for result in self.flow_context.get_subflow_results():
                 payload.add_system_message(result, 0)
             role_brief = self.role_brief()
@@ -161,7 +161,16 @@ class AEOrchestrator(AERoleGather, AERoleExecute,
             if user_content:
                 self.flow_context.record_llm_request(user_content)
         elif goal:
-            payload.add_system_message(f"上下文约束，不需要直接执行（第 {self.deepth} 级目标）：{goal}", 0)
+            payload.add_system_message(f"【背景约束】，不需要直接执行（第 {self.deepth} 级目标）：{goal}", 0)
+            if self.deepth == DEFAULT_DEEPTH and payload.deepth > 1:
+                payload.add_system_message(
+                    "下面会给你【背景约束】和【当前任务】。\n\n"
+                    "规则：\n"
+                    "- 【背景约束】只是上下文，说明任务的演进背景和能力边界，**不要直接执行它们**。\n"
+                    "- 【当前任务】是你唯一需要实际完成并给出结果的目标。\n"
+                    "- 如果背景约束与当前任务冲突，以当前任务为准。",
+                    0,
+                )
         super().flow_send_request(payload)
 
     # 覆写 flow_receive_response：记录 LLM 回复到 flow_context 后交 super 路由，并返回 super 的路由结果
