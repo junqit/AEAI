@@ -1,7 +1,7 @@
 """AEActionCatalog - action catalog 能力 mixin。
 
 LLM 根据【当前任务】 + 各 action 固定功能，为每个 action 生成针对【当前任务】的规则与范围
-（选用条件 / 可以 / 不可以），供决策环节参考。catalog 幂等：已就绪则直接通知调用方（data=None）。
+（必选条件 / 可以 / 不可以），供决策环节参考。catalog 幂等：已就绪则直接通知调用方（data=None）。
 回包按调用方传入的 AEFunction 路由到调用方自己的接收方法。
 """
 import logging
@@ -13,16 +13,16 @@ from Roles.RoleBase.AEAction.AEActionType import AEAction
 
 logger = logging.getLogger(__name__)
 
-# action 固定功能描述（做什么，不针对问题）
+# action 必选条件与功能描述（必选条件在前，功能在后；客观陈述，不针对具体问题）
 ACTION_DESCRIPTIONS = {
-    AEAction.clarify_role: "界定角色身份与职责范围；角色未界定时选用",
-    AEAction.optimize_goal: "将目标转化为清晰、可执行、可验证的目标；目标不清晰或不可执行时选用",
-    AEAction.gather_context: "判定并获取目标所需的前置背景信息；目标缺少必要背景信息时选用",
-    AEAction.execute_script: "编写并运行脚本完成可程序化的工作；需要程序化获取或处理数据时选用",
-    AEAction.decompose: "将目标拆解为互不依赖、可并行执行的子任务；目标可拆解为多个独立子任务时选用",
-    # AEAction.verify: "验证已有结论是否完整回答原始目标；需要验证结论完整性时选用",  # 暂禁用
-    AEAction.complete: "汇总已有结果并输出最终结论；已有上下文中的结果已满足【当前任务】时选用",
-    AEAction.answer: "对问题直接给出回答；目标可直接回答、无需拆解或脚本时选用",
+    AEAction.clarify_role: "角色身份与职责范围未界定时必选（角色内容据【当前任务】生成）；界定角色身份与职责范围",
+    AEAction.optimize_goal: "【当前任务】不清晰或不可执行时必选；将【当前任务】转化为清晰、可执行、可验证的目标",
+    AEAction.gather_context: "【当前任务】缺少必要背景信息时必选；判定并获取【当前任务】所需的前置背景信息",
+    AEAction.execute_script: "【当前任务】需要程序化获取或处理数据时必选；编写并运行脚本完成可程序化的工作",
+    AEAction.decompose: "【当前任务】可拆解为多个独立子任务时必选；将【当前任务】拆解为互不依赖、可并行执行的子任务",
+    # AEAction.verify: "需要验证结论完整性时必选；验证已有结论是否完整回答原始目标",  # 暂禁用
+    AEAction.complete: "已有上下文中的结果已满足【当前任务】时必选；汇总已有结果并输出最终结论",
+    AEAction.answer: "【当前任务】可直接回答、无需拆解或脚本时必选；对问题直接给出回答",
 }
 
 
@@ -49,12 +49,12 @@ class AEActionCatalog(AEFlowInfo):
         out_schema = self.generateFlowOutput(ae_function, catalog)
         payload = AELLMPayload(out_schema=out_schema, deepth=self.deepth, temperature=0.3)
         payload.add_user_message(
-            "围绕【当前任务】，为每个动作逐项说明：\n"
-            "- 选用条件：什么情况下选用该动作\n"
-            "- 可以：针对【当前任务】该动作可以做的方面\n"
-            "- 不可以：针对【当前任务】该动作不可以做的方面\n"
-            "须覆盖全部动作，逐一生成，不得遗漏。\n"
-            f"各动作的功能与选用时机如下：\n{action_list}"
+            "围绕【当前任务】，为每个行动逐项说明：\n"
+            "- 必选：针对【当前任务】什么情况下选用该行动\n"
+            "- 可以：针对【当前任务】该行动可以做的方面\n"
+            "- 不可以：针对【当前任务】该行动不可以做的方面\n"
+            "须覆盖全部行动，逐一生成，不得遗漏。\n"
+            f"各行动的必选与功能如下：\n{action_list}"
         )
         logger.info("[%s][d=%s] 生成 action catalog", self.title, self.deepth)
         self.flow_send_request(payload)

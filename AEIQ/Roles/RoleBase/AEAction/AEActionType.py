@@ -1,9 +1,9 @@
-"""AEActionType - LLM 可自主选择的动作枚举。"""
+"""AEActionType - LLM 可自主选择的行动枚举。"""
 from enum import Enum
 
 
 class AEAction(str, Enum):
-    """LLM 可自主选择的动作。"""
+    """LLM 可自主选择的行动。"""
     clarify_role = "clarify_role"       # 明确角色身份与能力范围
     optimize_goal = "optimize_goal"     # 优化目标（含成功标准/约束）
     gather_context = "gather_context"   # 获取背景信息

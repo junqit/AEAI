@@ -25,7 +25,7 @@ class AERoleVerifyFunction(AEFunctional):
 class AERoleVerify(AEDecomposeCapability, AERole):
     """验证能力 mixin：生成总目标后确认是否可拆解——可拆解则派子 flow，不可拆解则请求 LLM 验证。"""
 
-    # verify 动作：根据【当前任务】请求 LLM 验证结果是否达成，产出 PASS/FAIL + 原因
+    # verify 行动：根据【当前任务】请求 LLM 验证结果是否达成，产出 PASS/FAIL + 原因
     def do_verify(self, action_result: AEActionInfo) -> None:
         self.requestTargetFromReason(AERoleVerifyFunction.receive_verify_target)
 

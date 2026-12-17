@@ -24,7 +24,7 @@ class AERoleDecompose(AEDecomposeCapability, AERole):
     """任务拆解 mixin：据已优化问题与当前角色能力范围，拆成多个任务。
     本类继承 AEDecomposeCapability（请求构建），定义拆解编排与回包接收。"""
 
-    # decompose 动作：从 input.get_target() 读取目标拆解，未给则请求 LLM 拆解
+    # decompose 行动：从 input.get_target() 读取目标拆解，未给则请求 LLM 拆解
     def do_decompose(self, action_result: AEActionInfo) -> None:
         self.requestTargetFromReason(AERoleDecomposeFunction.receive_decompose_target)
 

@@ -97,8 +97,8 @@ class AEOrchestrator(AERoleGather, AERoleExecute,
         if data is not None:
             self._apply_catalog_data(data)
         out_schema = self.generateFlowOutput(AEOrchestratorFunction.receive_orchestrate, {
-            "action": llm_generate("选择的动作名"),
-            "reason": llm_generate("选择该动作的原因，不含动作名"),
+            "action": llm_generate("选择的行动名"),
+            "reason": llm_generate("选择该行动的原因，不含行动名"),
         })
         payload = AELLMPayload(out_schema=out_schema, deepth=self.deepth, temperature=0.3)
         self._build_decision_messages(payload)
@@ -106,17 +106,17 @@ class AEOrchestrator(AERoleGather, AERoleExecute,
         return True
 
     def receive_orchestrate(self, data: dict) -> bool:
-        """LLM 决策回包：执行选定的动作。"""
+        """LLM 决策回包：执行选定的行动。"""
         result = AEActionInfo.from_data(data)
 
         logger.info("[%s][d=%s] LLM 决策: action=%s, reason=%s",
                     self.title, self.deepth, result.action, result.reason[:80])
 
-        # 按动作分发；无效 action 直接 error 终止，不重试（防循环）
+        # 按行动分发；无效 action 直接 error 终止，不重试（防循环）
         if not result.has_action:
             raw = str(data.get("action", "") or "").strip() if isinstance(data, dict) else ""
-            logger.warning("[%s][d=%s] 未识别的动作 %s，error 终止", self.title, self.deepth, raw)
-            self.flow_complete(f"未识别的动作：{raw}")
+            logger.warning("[%s][d=%s] 未识别的行动 %s，error 终止", self.title, self.deepth, raw)
+            self.flow_complete(f"未识别的行动：{raw}")
             return True
 
         action = result.action
@@ -132,16 +132,16 @@ class AEOrchestrator(AERoleGather, AERoleExecute,
     # ==================== 决策消息构建 ====================
 
     def _build_decision_messages(self, payload: "AELLMPayload") -> None:
-        """构建 LLM 决策消息：catalog 适用性（system，只读）+ 可用动作与选择指令（user）。"""
+        """构建 LLM 决策消息：catalog 适用性（system，只读）+ 可用行动与选择指令（user）。"""
         if self._action_catalog:
-            catalog_lines = ["各动作在【当前任务】下的适用性（只读，作为选择依据）："]
+            catalog_lines = ["各行动在【当前任务】下的适用性（只读，作为选择依据）："]
             for k, v in self._action_catalog.items():
                 catalog_lines.append(f"- {k}：{v}")
             payload.add_system_message("\n".join(catalog_lines))
         action_names = " / ".join(a.value for a in AEAction)
         payload.add_user_message(
             "根据【当前任务】与已有上下文，选择能够解决【当前任务】的下一步 Action。\n"
-            f"可用动作（只能从以下选择，不得自创）：{action_names}"
+            f"可用行动（只能从以下选择，不得自创）：{action_names}"
         )
 
     # ==================== LLM 请求：统一加角色身份与上下文 ====================
@@ -161,7 +161,7 @@ class AEOrchestrator(AERoleGather, AERoleExecute,
             if user_content:
                 self.flow_context.record_llm_request(user_content)
         elif goal:
-            payload.add_system_message(f"【背景约束】，不需要直接执行（第 {self.deepth} 级目标）：{goal}", 0)
+            payload.add_system_message(f"【背景约束】，明确不要执行（第 {self.deepth} 级目标）：{goal}", 0)
             if self.deepth == DEFAULT_DEEPTH and payload.deepth > 1:
                 payload.add_system_message(
                     "下面会给你【背景约束】和【当前任务】。\n\n"
