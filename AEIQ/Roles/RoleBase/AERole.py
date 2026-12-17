@@ -48,8 +48,15 @@ class AERole(AEActionTarget, AEActionCatalog, AEActionClarify, AEActionOptimize,
             return ""
         return "".join(parts)
 
-    # 在基类 info 上补 deepth，供树形呈现
+    # 在基类 info 上补 deepth 与 bornAction，供树形呈现
     def flow_complete_info(self) -> dict:
         info = super().flow_complete_info()
         info["deepth"] = self.deepth
+        if self.born_action is not None and self.born_action.has_action:
+            info["bornAction"] = {
+                "action": self.born_action.action.value,
+                "reason": self.born_action.reason,
+            }
+        else:
+            info["bornAction"] = None
         return info

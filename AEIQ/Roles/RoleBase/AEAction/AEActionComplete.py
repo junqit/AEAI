@@ -6,7 +6,7 @@
 """
 import logging
 
-from WorkFlows.FlowWork.AEFlowInfo import AE_IDENT, AE_CONTENT
+from WorkFlows.FlowWork.AEFlowInfo import AE_IDENT, AE_CONTENT, DEFAULT_DEEPTH
 from Context.Context.AELLMPayload import AELLMPayload, llm_generate
 from Tools.Excutor.AERuntimeExcutor import AEFunctional
 from WorkFlows.FlowWork.AEFlowInfo import AEFlowInfo
@@ -34,7 +34,17 @@ class AEActionComplete(AEFlowInfo):
             "synthesis": llm_generate("综合已有上下文与所有任务结果，给出最终结论"),
         })
         payload = AELLMPayload(out_schema=out_schema, deepth=self.deepth, temperature=0.5)
-        payload.add_user_message("请综合以上所有信息，给出完整、连贯、直接回答【当前任务】的最终结论。")
+        if self.deepth == DEFAULT_DEEPTH:
+            payload.add_user_message(
+                "输出面向用户的最终结论。\n"
+                "要求：完整、连贯、结构清晰、人类易懂；直接回答【当前任务】，不含过程性表述。"
+            )
+        else:
+            payload.add_user_message(
+                "输出供上层使用的中间结果。\n"
+                "要求：完整、准确、无信息丢失；如实汇总所有已有信息与子任务结果，保留关键数据与结论；"
+                "不做润色，确保上层可据此继续处理。"
+            )
         logger.info("[%s][d=%s] 请求 LLM 汇总（llm_history + subflow 结果）", self.title, self.deepth)
         self.flow_send_request(payload)
 
