@@ -164,10 +164,10 @@ class AEOrchestrator(AERoleGather, AERoleExecute,
             payload.add_system_message(f"【背景约束】，明确不要执行（第 {self.deepth} 级目标）：{goal}", 0)
             if self.deepth == DEFAULT_DEEPTH and payload.deepth > 1:
                 payload.add_system_message(
-                    "下面会给你【背景约束】和【当前任务】。\n\n"
+                    "以下含【背景约束】与【当前任务】。\n\n"
                     "规则：\n"
-                    "- 【背景约束】只是上下文，说明任务的演进背景和能力边界，**不要直接执行它们**。\n"
-                    "- 【当前任务】是你唯一需要实际完成并给出结果的目标。\n"
+                    "- 【背景约束】只是上下文，说明任务的演进背景和能力边界，不要直接执行。\n"
+                    "- 【当前任务】是唯一需要实际完成并给出结果的目标。\n"
                     "- 如果背景约束与当前任务冲突，以当前任务为准。",
                     0,
                 )

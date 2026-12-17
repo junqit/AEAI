@@ -41,12 +41,12 @@ class AERole(AEActionTarget, AEActionCatalog, AEActionClarify, AEActionOptimize,
     def role_brief(self) -> str:
         parts = []
         if len(self.title) > 0:
-            parts.append(f"身份：{self.title}")
+            parts.append(f"你的身份：{self.title}")
         if len(self.responsibility) > 0:
-            parts.append(f"能力范围：{self.responsibility}")
+            parts.append(f"你的职责：{self.responsibility}")
         if len(parts) == 0:
             return ""
-        return "".join(parts)
+        return "\n".join(parts)
 
     # 在基类 info 上补 deepth 与 bornAction，供树形呈现
     def flow_complete_info(self) -> dict:

@@ -100,6 +100,7 @@ class AEUserContext:
         # system 铁律 + 系统能力，prepend 到最前
         from Roles.capability.execute.AEScriptSystem import _SYSTEM_UNAVAILABLE
         payload.add_system_message(
+            "系统无人值守执行，不得询问或要求交互确认；所需信息须自主获取。\n"
             "不得编造、臆测或凭空生成未经验证的信息。"
             "涉及外部数据时须通过脚本获取（运行系统可执行脚本：网络访问、API调用、文件读写、数据处理等）。"
             "脚本无法获取的，明确说明信息不足。\n"
@@ -107,8 +108,8 @@ class AEUserContext:
             0,
         )
         payload.add_system_message(
-            "涉及用户当前环境的回答，以可探测的实际环境事实（设备、位置、时间等）为基准；无法确认的信息标明不确定性，不作为既定事实陈述。"
-            "不得脱离用户真实环境臆测或编造。",
+            "涉及当前环境的回答，以可探测的实际环境事实（设备、位置、时间等）为基准；无法确认的信息标明不确定性，不作为既定事实陈述。"
+            "不得脱离真实环境臆测或编造。",
             1,
         )
         envelope = await send_llm_request(payload)
