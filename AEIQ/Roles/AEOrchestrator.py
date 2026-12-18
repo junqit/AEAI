@@ -204,10 +204,12 @@ class AEOrchestrator(AERoleGather, AERoleExecute,
     # ==================== 能力回包 → orchestrate 由 LLM 确认下一步 ====================
 
     def receiveRoleInfomation(self, data: dict) -> bool:
-        """角色信息回包：super 写入 title/responsibility；orchestrate。"""
+        """角色信息回包：super 写入 title/responsibility；角色界定后清除 catalog 重新生成；orchestrate。"""
         result = super().receiveRoleInfomation(data)
         if not result:
             logger.warning("[%s][d=%s] 角色信息生成失败", self.title, self.deepth)
+        else:
+            self.clear_action_catalog()
         self.orchestrate()
         return True
 
