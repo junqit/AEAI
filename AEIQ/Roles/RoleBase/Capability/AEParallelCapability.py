@@ -65,19 +65,3 @@ class AEParallelCapability(AEFlowInfo):
             sub.group_ident = group_ident
             subflows.append(sub)
         return subflows
-
-    # 并行启动子 flow：每个子 flow 起独立线程跑 on_flow_start（显式并行，不依赖网络层 async）。
-    # 线程内 try/except：异常时 flow_complete 确保闭环，避免父 flow 永等。
-    def start_subflows(self, subflows) -> None:
-        import threading
-        def _run(child):
-            try:
-                child.on_flow_start()
-            except Exception as e:
-                logger.error("[%s][d=%s] 子 flow 线程异常: %s", child.title, child.deepth, e, exc_info=True)
-                try:
-                    child.flow_complete(f"子 flow 执行异常：{e}")
-                except Exception:
-                    pass
-        for child in subflows:
-            threading.Thread(target=_run, args=(child,), daemon=True).start()

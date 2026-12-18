@@ -31,8 +31,8 @@ class AERoleSerial(AESerialCapability, AERole):
     # 接收根因生成目标回包，写入 goal 后请求 LLM 串行拆解（经 funcationkey 路由到本方法）
     def receive_serial_target(self, data) -> bool:
         if not self.apply_target_from_data(data):
-            logger.warning("[%s][d=%s] 串行目标生成失败", self.title, self.deepth)
-            self.flow_complete("目标生成失败")
+            logger.warning("[%s][d=%s] 无法根据原因生成【当前任务】的子任务", self.title, self.deepth)
+            self.flow_complete("无法根据原因生成【当前任务】的子任务")
             return True
         self.request_serial(AERoleSerialFunction.handle_serial)
         return True
@@ -41,19 +41,17 @@ class AERoleSerial(AESerialCapability, AERole):
     def handle_serial(self, data) -> bool:
         targets = self._parse_serial_tasks(data)
         if not targets:
-            self.orchestrate()
+            self.flow_complete("【当前任务】无法再拆解")
             return True
-        # 串行执行：按序创建 subflow，上游 output 喂下游，同步执行
-        results = []
-        prev_output = ""
-        for i, target in enumerate(targets):
-            sub = self._create_subflow(target)
-            if i > 0 and prev_output:
-                sub.input.content = f"{target}\n\n上游结果：\n{prev_output}"
-            sub.on_flow_start()
-            prev_output = sub.output.outResult or ""
-            results.append(prev_output)
-        self.flow_complete("\n".join(r for r in results if r))
+        # 反转串行任务，构建嵌套链：反转后第一个加入当前 flow，下一个添加到 subflow
+        reversed_targets = list(reversed(targets))
+        logger.info("[%s][d=%s] 串行任务反转后: %s", self.title, self.deepth, reversed_targets)
+        parent = self
+        for target in reversed_targets:
+            sub = parent._create_subflow(target)
+            parent = sub
+        # 启动最后一个任务（最深层 subflow，即原第一个任务）；复用 start_subflows 子线程异步启动
+        self.start_subflows([parent])
         return True
 
     @staticmethod
