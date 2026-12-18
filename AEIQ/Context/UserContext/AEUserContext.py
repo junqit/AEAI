@@ -108,8 +108,7 @@ class AEUserContext:
             0,
         )
         payload.add_system_message(
-            "涉及当前环境的回答，以可探测的实际环境事实（设备、位置、时间等）为基准；无法确认的信息标明不确定性，不作为既定事实陈述。"
-            "不得脱离真实环境臆测或编造。",
+            "涉及真实环境信息（时间、位置、设备、网络、运行环境等）时，以系统获取到的为准。",
             1,
         )
         envelope = await send_llm_request(payload)

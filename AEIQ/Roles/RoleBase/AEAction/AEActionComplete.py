@@ -37,13 +37,13 @@ class AEActionComplete(AEFlowInfo):
         if self.deepth == DEFAULT_DEEPTH:
             payload.add_user_message(
                 "输出当前任务结果。\n"
-                "要求：完整、准确；用自然语言表述，连贯、结构清晰；不含过程性表述。"
+                "要求：完整、准确；基于既有事实，不联想臆测；用自然语言表述，连贯、结构清晰；不含过程性表述。"
             )
         else:
             payload.add_user_message(
-                "输出任务结果。\n"
-                "要求：聚焦【当前任务】，如实汇总与目标直接相关的信息与数据，省略目标外的冗余信息；"
-                "相关数据值如实照搬，不得脱敏、篡改、重写；表述清晰、准确，便于准确理解；完整、无丢失。"
+                "输出【当前任务】的结果。\n"
+                "要求：只含与【当前任务】直接相关的信息与数据，省略目标外内容；"
+                "相关数据值如实照搬，不脱敏、篡改、重写；只陈述事实，不臆测未验证的原因；完整、无丢失。"
             )
         logger.info("[%s][d=%s] 请求 LLM 汇总（llm_history + subflow 结果）", self.title, self.deepth)
         self.flow_send_request(payload)

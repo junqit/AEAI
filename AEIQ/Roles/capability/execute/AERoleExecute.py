@@ -42,6 +42,7 @@ class AERoleExecute(AERole):
 
     VALID_TYPES = tuple(t.value for t in AEScriptType)
     PASS_SCORE = 80
+    MAX_ATTEMPTS = 3
 
     type: str = ""
     env_info: str = ""
@@ -106,18 +107,18 @@ class AERoleExecute(AERole):
         user_msg = (
             f"{AEScriptSystem().get_system_info()}\n"
             f"可写目录：{AEScriptSystem().get_work_dir()}\n\n"
-            f"请用 {self.type} 编写一个可独立执行的脚本，达成【当前任务】并在 stdout 产出其预期结果：\n\n"
-            "严格按以下结构输出，含：\n  - script：纯代码\n  - timeout：脚本最长执行秒数（整数），超时即终止\n\n"
+            f"用 {self.type} 编写可独立执行的脚本，达成【当前任务】并在 stdout 产出预期结果。\n\n"
+            "输出结构：\n  - script：纯代码\n  - timeout：脚本最长执行秒数（整数），超时即终止\n\n"
             "要求：\n"
-            "- 切实解决【当前任务】，不得拒绝或用占位符绕过\n"
-            "- 不得捏造数据，所需数据须真实获取或计算\n"
-            "- 可无人值守执行，禁止交互输入，参数硬编码或环境变量\n"
-            "- 如需写文件，必须写入上述可写目录\n"
+            "- 解决【当前任务】，不用占位符绕过\n"
+            "- 数据真实获取或计算\n"
+            "- 无人值守执行，无交互输入，参数硬编码或环境变量\n"
+            "- 写文件须写入上述可写目录\n"
             "- stdout 只输出最终结果"
         )
         if self._attempts > 0:
             user_msg += (
-                f"\n\n—— 第 {self._attempts} 次尝试未通过验证，请修正脚本 ——\n"
+                f"\n\n—— 第 {self._attempts} 次尝试未通过验证，修正脚本 ——\n"
                 f"{self._current_step.to_prompt()}"
             )
         payload.add_user_message(user_msg)
@@ -135,10 +136,10 @@ class AERoleExecute(AERole):
         payload.add_user_message(
             f"执行脚本：\n{self._current_step.script}\n\n"
             f"执行结果：\n{self._current_step.output}\n\n"
-            "请根据【当前任务】，评判执行结果是否达成【当前任务】，含以下字段：\n"
+            "评判执行结果是否达成【当前任务】，含以下字段：\n"
             "  - score：0 到 100 的整数分值（100 为完全符合）\n"
-            "  - reason：若不达标，给出原因；达标则留空\n"
-            "须通读执行脚本与执行结果综合判断，不得只看结果即下结论。"
+            "  - reason：不达标给出原因；达标留空\n"
+            "通读执行脚本与执行结果综合判断，不只看结果即下结论。"
         )
         logger.info("[%s][d=%s] 请求 LLM 验证脚本执行结果", self.title, self.deepth)
         self.flow_send_request(payload, include_llm_history=False)
@@ -183,7 +184,7 @@ class AERoleExecute(AERole):
             return 30
         return max(1, min(600, n))
 
-    # 脚本验证回包：通过则直接完成，不通过则回到生成修正（与 AERoleVerify.receive_verify 区分命名）
+    # 脚本验证回包：通过则直接完成；不通过且未达上限则修正重试；达上限则完成并提示需向下拆解
     def receive_script_verify(self, data: dict) -> bool:
         if not isinstance(data, dict):
             data = {}
@@ -192,7 +193,10 @@ class AERoleExecute(AERole):
             self._complete()
         else:
             self._attempts += 1
-            self._request_generate()
+            if self._attempts >= self.MAX_ATTEMPTS:
+                self.flow_complete("【当前任务】可向下拆解为子任务（脚本多次未通过验证）")
+            else:
+                self._request_generate()
         return True
 
     # ==================== 执行与完成 ====================
