@@ -18,12 +18,12 @@ ACTION_DESCRIPTIONS = {
     AEAction.clarify_role: "【当前任务】需要角色与职责范围时必选；界定角色身份与职责范围",
     AEAction.optimize_goal: "【当前任务】不清晰或不可执行时必选；将【当前任务】转化为清晰、可执行、可验证的目标",
     AEAction.gather_context: "【当前任务】缺少必要背景信息时必选；判定并获取【当前任务】所需的前置背景信息",
-    AEAction.parallel_decompose: "【当前任务】背景信息完备且可拆解为多个互不关联子任务时必选；拆解为并行子任务",
+    AEAction.parallel_decompose: "【当前任务】可拆解为多个互不关联子任务时必选；拆解为并行子任务",
     AEAction.serial_decompose: "【当前任务】可向下拆解为有序串行子任务时必选；将【当前任务】拆解为一组前后衔接的串行子任务",
-    AEAction.execute_script: "【当前任务】不可再分解且需要程序化时必选；编写并运行脚本完成可程序化的工作",
+    AEAction.execute_script: "【当前任务】需要程序化时必选；编写并运行脚本完成可程序化的工作",
     # AEAction.verify: "需要验证结论完整性时必选；验证已有结论是否完整回答原始目标",  # 暂禁用
     AEAction.complete: "已有上下文中的结果已满足【当前任务】时必选；汇总已有结果并输出最终结论",
-    AEAction.answer: "【当前任务】可直接回答、无需拆解或脚本时必选；对问题直接给出回答",
+    AEAction.answer: "【当前任务】可直接回答时必选；对问题直接给出回答",
 }
 
 
