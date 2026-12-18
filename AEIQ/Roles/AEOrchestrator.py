@@ -150,7 +150,7 @@ class AEOrchestrator(AERoleGather, AERoleExecute,
     # ==================== LLM 请求：统一加角色身份与上下文 ====================
 
     def flow_send_request(self, payload: "AELLMPayload", include_llm_history: bool = True) -> None:
-        """发起方：【当前任务】 → 子 flow 结论 → 角色身份；转发层：【背景约束】。"""
+        """发起方：【当前任务】 → 子 flow 结论 → 角色身份；转发层：【背景约束】+ 已有子 flow 结论。"""
         goal = self.input.get_target() if self.input is not None else ""
         if payload.deepth == self.deepth:
             if goal:
@@ -174,6 +174,8 @@ class AEOrchestrator(AERoleGather, AERoleExecute,
                     "- 如果背景约束与当前任务冲突，以当前任务为准。",
                     0,
                 )
+            for result in self.flow_context.get_subflow_results():
+                payload.add_system_message(result)
         super().flow_send_request(payload)
 
     # 覆写 flow_receive_response：记录 LLM 回复到 flow_context 后交 super 路由，并返回 super 的路由结果
