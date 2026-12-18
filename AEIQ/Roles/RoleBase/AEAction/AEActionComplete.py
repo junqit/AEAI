@@ -37,7 +37,7 @@ class AEActionComplete(AEFlowInfo):
         if self.deepth == DEFAULT_DEEPTH:
             payload.add_user_message(
                 "输出当前任务结果。\n"
-                "要求：完整、准确；基于既有事实，不联想臆测；用自然语言表述，连贯、结构清晰；不含过程性表述。"
+                "要求：完整、准确；基于既有事实，不联想臆测；用自然语言表述，连贯、结构清晰，易于阅读理解；不含过程性表述。"
             )
         else:
             payload.add_user_message(
