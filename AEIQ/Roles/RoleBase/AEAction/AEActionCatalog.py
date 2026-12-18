@@ -35,22 +35,33 @@ class AEActionCatalog(AEFlowInfo):
         super().__init__(*args, **kwargs)
         # action catalog（LLM 为每个 action 生成针对【当前任务】的规则与范围）
         self._action_catalog: dict = {}
+        # 已执行的 action（从可用列表排除，避免重复选择）
+        self._used_actions: set = set()
 
     # 清除已生成的 action catalog，使下次 request_action_catalog 按当前目标重新生成
     def clear_action_catalog(self) -> None:
         self._action_catalog = {}
 
+    # 当前可用的 action 列表（排除已执行的 _used_actions）
+    def _available_actions(self) -> list:
+        return [a for a in ACTION_DESCRIPTIONS if a not in self._used_actions]
+
+    # 标记 action 已执行，从可用列表排除
+    def mark_action_used(self, action) -> None:
+        self._used_actions.add(action)
+
     # 生成 action catalog：LLM 根据【当前任务】 + action 固定功能，生成每个 action 的规则与范围。
     # ae_function: 调用方接收方法的 AEFunctional（方法名）；已就绪则直接调 self.<ae_function>(None)，
     #   否则发请求，回包按 funcationkey 路由到 self.<ae_function>(data)。
     def request_action_catalog(self, ae_function: AEFunctional) -> None:
+        actions = self._available_actions()
         # catalog 完整则跳过生成，直接通知调用方（data=None 表示已就绪）
-        if len(self._action_catalog) == len(AEAction):
+        if len(self._action_catalog) == len(actions):
             logger.info("[%s][d=%s] action catalog 已就绪，跳过生成", self.title, self.deepth)
             getattr(self, ae_function)(None)
             return
-        action_list = "\n".join(f"- {a.value}：{ACTION_DESCRIPTIONS[a]}" for a in AEAction)
-        catalog = {a.value: llm_generate(f"{a.value} 针对【当前任务】的规则与范围") for a in AEAction}
+        action_list = "\n".join(f"- {a.value}：{ACTION_DESCRIPTIONS[a]}" for a in actions)
+        catalog = {a.value: llm_generate(f"{a.value} 针对【当前任务】的规则与范围") for a in actions}
         out_schema = self.generateFlowOutput(ae_function, catalog)
         payload = AELLMPayload(out_schema=out_schema, deepth=self.deepth, temperature=0.3)
         payload.add_user_message(
@@ -68,10 +79,11 @@ class AEActionCatalog(AEFlowInfo):
     def _apply_catalog_data(self, data) -> bool:
         if not isinstance(data, dict):
             data = {}
-        expected = len(AEAction)
-        received = sum(1 for a in AEAction if str(data.get(a.value, "") or "").strip())
+        actions = self._available_actions()
+        expected = len(actions)
+        received = sum(1 for a in actions if str(data.get(a.value, "") or "").strip())
         # 无论是否完整，都填充已有值（供决策参考）
-        for action in AEAction:
+        for action in actions:
             val = str(data.get(action.value, "") or "").strip()
             if val:
                 self._action_catalog[action.value] = val

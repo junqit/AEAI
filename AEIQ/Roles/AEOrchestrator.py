@@ -18,6 +18,7 @@ from WorkFlows.FlowWork.AEFlowOutput import AEFlowOutput, AE_OUT_DATA
 from Context.Context.AELLMPayload import AELLMPayload, llm_generate
 from Tools.Excutor.AERuntimeExcutor import AEFunctional
 from Roles.RoleBase.AEAction.AEActionType import AEAction
+from Roles.RoleBase.AEAction.AEActionCatalog import ACTION_DESCRIPTIONS
 from Roles.RoleBase.AEAction.AEActionInfo import AEActionInfo
 from Roles.capability.gather.AERoleGather import AERoleGather
 # from Roles.capability.verify.AERoleVerify import AERoleVerify  # verify 暂禁用
@@ -141,7 +142,7 @@ class AEOrchestrator(AERoleGather, AERoleExecute,
             for k, v in self._action_catalog.items():
                 catalog_lines.append(f"- {k}：{v}")
             payload.add_system_message("\n".join(catalog_lines))
-        action_names = " / ".join(a.value for a in AEAction)
+        action_names = " / ".join(a.value for a in self._available_actions())
         payload.add_user_message(
             "根据【当前任务】与已有上下文，选择能够解决【当前任务】的下一步 Action。\n"
             f"可用行动（只能从以下选择，不得自创）：{action_names}"
@@ -204,21 +205,23 @@ class AEOrchestrator(AERoleGather, AERoleExecute,
     # ==================== 能力回包 → orchestrate 由 LLM 确认下一步 ====================
 
     def receiveRoleInfomation(self, data: dict) -> bool:
-        """角色信息回包：super 写入 title/responsibility；角色界定后清除 catalog 重新生成；orchestrate。"""
+        """角色信息回包：super 写入 title/responsibility；标记 clarify_role 已执行并清除 catalog；orchestrate。"""
         result = super().receiveRoleInfomation(data)
         if not result:
             logger.warning("[%s][d=%s] 角色信息生成失败", self.title, self.deepth)
         else:
+            self.mark_action_used(AEAction.clarify_role)
             self.clear_action_catalog()
         self.orchestrate()
         return True
 
     def receiveOptimizeInput(self, data: dict) -> bool:
-        """目标优化回包：super 写入 input.goal；清除 catalog 以便按新目标重新生成；orchestrate。"""
+        """目标优化回包：super 写入 input.goal；标记 optimize_goal 已执行并清除 catalog；orchestrate。"""
         result = super().receiveOptimizeInput(data)
         if not result:
             logger.warning("[%s][d=%s] 目标优化失败", self.title, self.deepth)
         else:
+            self.mark_action_used(AEAction.optimize_goal)
             self.clear_action_catalog()
         self.orchestrate()
         return True
