@@ -5,7 +5,8 @@
 """
 import logging
 
-from WorkFlows.FlowWork.AEFlowInfo import AE_CONTENT, AEFlowInfo
+from WorkFlows.FlowWork.AEFlowInfo import AE_CONTENT, AE_CONSTRAINT, AEFlowInfo
+from Roles.RoleBase.AEAction.AEActionType import AEAction
 from Context.Context.AELLMPayload import AELLMPayload, llm_generate
 from Tools.Excutor.AERuntimeExcutor import AEFunctional
 
@@ -18,10 +19,15 @@ class AEActionTarget(AEFlowInfo):
     # 请求 LLM 根据决策原因生成目标；回包按 ae_function 路由到调用方自己的接收方法。
     def requestTargetFromReason(self, ae_function: AEFunctional) -> None:
         reason = self.born_action.reason if self.born_action is not None else ""
-        out_schema = self.generateFlowOutput(ae_function, {AE_CONTENT: llm_generate("根据决策原因从当前任务拆解的单一明确子任务")})
+        out_schema = self.generateFlowOutput(ae_function, {
+            AE_CONTENT: llm_generate("根据决策原因从当前任务拆解的单一明确子任务"),
+            AE_CONSTRAINT: llm_generate("针对该子任务的约束"),
+        })
         payload = AELLMPayload(out_schema=out_schema, deepth=self.deepth, temperature=0.3)
         payload.add_user_message(
-            f"根据【决策原因】，从【当前任务】中拆解一个解决该原因的子任务；子任务须为【当前任务】的子任务。仅输出子任务本身。\n"
+            f"根据【决策原因】，从【当前任务】中拆解一个解决该原因的子任务；子任务须为【当前任务】的子任务。\n"
+            "同时给出针对该子任务的约束（子任务须遵守的限制）。\n"
+            "仅输出子任务与约束，不解释。\n"
             "\n"
             f"【决策原因】\n{reason}"
         )
@@ -33,7 +39,12 @@ class AEActionTarget(AEFlowInfo):
         if goal is None and isinstance(data, str):
             goal = data
         goal = str(goal or "").strip()
+        constraint = ""
+        if isinstance(data, dict):
+            constraint = str(data.get(AE_CONSTRAINT, "") or "").strip()
         if self.input is not None:
             self.input.set_goal(goal)
+            self.input.set_constraint(constraint)
+        self.mark_action_used(AEAction.optimize_goal)
         logger.info("[%s][d=%s] 根因生成目标: goal=%s", self.title, self.deepth, goal[:80])
         return bool(goal)

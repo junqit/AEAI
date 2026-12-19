@@ -28,6 +28,9 @@ AE_RESPONSIBILITY = "responsibility"
 # 输出数据内默认 answer 字段名
 AE_CONTENT = "content"
 
+# 约束字段名
+AE_CONSTRAINT = "constraint"
+
 # 输出数据内「需要提问者确认的信息」字段名
 AE_CONFIRM = "confirm"
 

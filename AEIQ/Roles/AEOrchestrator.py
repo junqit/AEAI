@@ -165,7 +165,9 @@ class AEOrchestrator(AERoleGather, AERoleExecute,
             if user_content:
                 self.flow_context.record_llm_request(user_content)
         elif goal:
-            payload.add_system_message(f"【背景约束】，明确不要执行（第 {self.deepth} 级目标）：{goal}", 0)
+            constraint = self.input.get_constraint() if self.input else ""
+            bg_content = constraint if constraint else goal
+            payload.add_system_message(f"【背景约束】，明确不要执行（第 {self.deepth} 级）：{bg_content}", 0)
             if self.deepth == DEFAULT_DEEPTH and payload.deepth > 1:
                 payload.add_system_message(
                     "以下含【背景约束】与【当前任务】。\n\n"

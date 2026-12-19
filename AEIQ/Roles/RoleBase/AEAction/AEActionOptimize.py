@@ -5,7 +5,7 @@
 """
 import logging
 
-from WorkFlows.FlowWork.AEFlowInfo import AE_CONTENT
+from WorkFlows.FlowWork.AEFlowInfo import AE_CONTENT, AE_CONSTRAINT
 from Context.Context.AELLMPayload import AELLMPayload, llm_generate
 from Tools.Excutor.AERuntimeExcutor import AEFunctional
 from WorkFlows.FlowWork.AEFlowInfo import AEFlowInfo
@@ -30,22 +30,30 @@ class AEActionOptimize(AEFlowInfo):
             if self.input is not None:
                 self.input.set_goal("")
             return
-        out_schema = self.generateFlowOutput(AEActionOptimizeFunction.receiveOptimizeInput, {AE_CONTENT: llm_generate("优化后的目标")})
+        out_schema = self.generateFlowOutput(AEActionOptimizeFunction.receiveOptimizeInput, {
+            AE_CONTENT: llm_generate("优化后的目标"),
+            AE_CONSTRAINT: llm_generate("针对优化后的目标，子任务须遵守的限制"),
+        })
         payload = AELLMPayload(out_schema=out_schema, deepth=self.deepth, temperature=0.3)
         payload.add_user_message(
-            "根据当前角色身份与能力范围，把【当前任务】补充完整，使其更准确、明确、可执行。\n"
+            "根据当前角色身份与能力范围，把【当前任务】补充完整，使其更准确、明确、可执行，并给出对子任务的约束信息。\n"
             "要求：\n"
             "- 不得偏离原始目标的原意；\n"
             "- 目标须可由系统独立完成；\n"
-            "- 仅输出目标本身，不回答问题、不解释。"
+            "- 约束信息针对优化后的目标，说明子任务须遵守的限制；\n"
+            "- 仅输出目标与约束，不回答问题、不解释。"
         )
         self.flow_send_request(payload)
 
-    # 接收优化后的目标，存入 input.goal；goal 非空返回 True，否则 False
+    # 接收优化后的目标与子任务约束；目标存入 input.goal，约束存 self.constraint；goal 非空返回 True
     def receiveOptimizeInput(self, data: dict) -> bool:
         goal = data.get(AE_CONTENT) if isinstance(data, dict) else None
         if goal is None and isinstance(data, str):
             goal = data
+        constraint = ""
+        if isinstance(data, dict):
+            constraint = str(data.get(AE_CONSTRAINT, "") or "").strip()
         if self.input is not None:
             self.input.set_goal(goal or "")
+            self.input.set_constraint(constraint)
         return bool(self.input.get_goal() if self.input else goal)

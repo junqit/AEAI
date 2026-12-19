@@ -33,6 +33,7 @@ class AEFlowInput:
             self._parameter[AE_CONTENT] = content
         self._ident: str = ident
         self._goal: str = ""
+        self._constraint: str = ""
 
     # 返回 content，无则空串
     def get_content(self) -> str:
@@ -54,3 +55,11 @@ class AEFlowInput:
     # 设置任务目标
     def set_goal(self, goal: str) -> None:
         self._goal = goal
+
+    # 返回子任务约束条件与描述
+    def get_constraint(self) -> str:
+        return self._constraint
+
+    # 设置子任务约束条件与描述
+    def set_constraint(self, constraint: str) -> None:
+        self._constraint = constraint
