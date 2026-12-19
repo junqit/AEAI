@@ -18,7 +18,7 @@ class AEQwenModel:
     """Qwen API 模型封装类"""
 
     # 模型路径（本地部署模型）
-    MODEL_PATH = "/Users/worker/Downloads/Qwen4-35B-A3B-FP8"
+    MODEL_PATH = "/Users/worker/Downloads/Qwen4-35B-A3B-FP8-MLX-mxfp8"
     DEFAULT_BASE_URL = "http://10.192.186.141:8888/v1/chat/completions"
     DEFAULT_API_KEY = "asdf"
     DEFAULT_MAX_TOKENS = 32768

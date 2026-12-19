@@ -31,7 +31,7 @@ class AELLMPayload:
     # LLM 必须严格按该结构输出（始终存在）
     out_schema: Dict[str, Any]
     deepth: int
-    llm_type: AELLMType = AELLMType.ZHIPU
+    llm_type: AELLMType = AELLMType.QWEN
     level: AEAiLevel = AEAiLevel.default
     temperature: float = 0.7
     _system: List[str] = field(default_factory=list)
@@ -125,8 +125,8 @@ class AELLMPayload:
                 node = child
             else:
                 if isinstance(child, dict) and AE_CONTENT in child:
-                    if isinstance(filled_content, dict) and AE_CONTENT in filled_content:
-                        child[AE_CONTENT] = filled_content[AE_CONTENT]
+                    if isinstance(filled_content, dict):
+                        node[AE_OUT_DATA] = filled_content
                     else:
                         child[AE_CONTENT] = filled_content
                 else:

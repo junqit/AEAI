@@ -42,6 +42,8 @@ class AEActionTarget(AEFlowInfo):
         constraint = ""
         if isinstance(data, dict):
             constraint = str(data.get(AE_CONSTRAINT, "") or "").strip()
+            if constraint.startswith("<|") and constraint.endswith("|>"):
+                constraint = ""
         if self.input is not None:
             self.input.set_goal(goal)
             self.input.set_constraint(constraint)
