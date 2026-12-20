@@ -20,14 +20,13 @@ class AEActionTarget(AEFlowInfo):
     def requestTargetFromReason(self, ae_function: AEFunctional) -> None:
         reason = self.born_action.reason if self.born_action is not None else ""
         out_schema = self.generateFlowOutput(ae_function, {
-            AE_CONTENT: llm_generate("根据决策原因从当前任务拆解的单一明确子任务"),
-            AE_CONSTRAINT: llm_generate("针对该子任务的约束"),
+            AE_CONTENT: llm_generate("子任务目标（只填目标，不含约束）"),
+            AE_CONSTRAINT: llm_generate("针对该子任务的约束（只填约束）"),
         })
         payload = AELLMPayload(out_schema=out_schema, deepth=self.deepth, temperature=0.3)
         payload.add_user_message(
             f"根据【决策原因】，从【当前任务】中拆解一个解决该原因的子任务；子任务须为【当前任务】的子任务。\n"
-            "同时给出针对该子任务的约束（子任务须遵守的限制）。\n"
-            "仅输出子任务与约束，不解释。\n"
+            "content 字段只填子任务目标，constraint 字段只填约束（子任务须遵守的限制），分开填写。\n"
             "\n"
             f"【决策原因】\n{reason}"
         )

@@ -31,7 +31,7 @@ class AELLMPayload:
     # LLM 必须严格按该结构输出（始终存在）
     out_schema: Dict[str, Any]
     deepth: int
-    llm_type: AELLMType = AELLMType.QWEN
+    llm_type: AELLMType = AELLMType.ZHIPU
     level: AEAiLevel = AEAiLevel.default
     temperature: float = 0.7
     _system: List[str] = field(default_factory=list)

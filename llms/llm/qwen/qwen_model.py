@@ -24,7 +24,7 @@ class AEQwenModel:
     DEFAULT_MAX_TOKENS = 32768
     # 模型最大上下文窗口（token）：Qwen4-35B-A3B-FP8 = 1M
     MAX_CONTEXT_TOKENS = 1048576
-    REQUEST_TIMEOUT = 600  # 请求超时时间（秒，10 分钟）
+    REQUEST_TIMEOUT = 1800  # 请求超时时间（秒，30 分钟）
     # (connect, read)：连接 10s 超时（"No route to host" 实际瞬时失败），读 600s 等模型生成
     REQUEST_TIMEOUTS = (10, REQUEST_TIMEOUT)
 

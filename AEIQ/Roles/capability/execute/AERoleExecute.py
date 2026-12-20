@@ -134,12 +134,12 @@ class AERoleExecute(AERole):
         })
         payload = AELLMPayload(out_schema=out_schema, deepth=self.deepth, temperature=0.3)
         payload.add_user_message(
-            f"执行脚本：\n{self._current_step.script}\n\n"
-            f"执行结果：\n{self._current_step.output}\n\n"
             "评判执行结果是否达成【当前任务】，含以下字段：\n"
             "  - score：0 到 100 的整数分值（100 为完全符合）\n"
             "  - reason：不达标给出原因；达标留空\n"
-            "通读执行脚本与执行结果综合判断，不只看结果即下结论。"
+            "按执行脚本与执行结果进行真实公正评分，通读脚本与结果综合判断，不只看结果即下结论。\n\n"
+            f"执行脚本：\n{self._current_step.script}\n\n"
+            f"执行结果：\n{self._current_step.output}"
         )
         logger.info("[%s][d=%s] 请求 LLM 验证脚本执行结果", self.title, self.deepth)
         self.flow_send_request(payload, include_llm_history=False)

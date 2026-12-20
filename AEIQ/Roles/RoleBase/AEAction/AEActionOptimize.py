@@ -31,21 +31,22 @@ class AEActionOptimize(AEFlowInfo):
                 self.input.set_goal("")
             return
         out_schema = self.generateFlowOutput(AEActionOptimizeFunction.receiveOptimizeInput, {
-            AE_CONTENT: llm_generate("优化后的目标"),
-            AE_CONSTRAINT: llm_generate("针对优化后的目标，子任务须遵守的限制"),
+            AE_CONTENT: llm_generate("优化后的目标（只填目标，不含约束）"),
+            AE_CONSTRAINT: llm_generate("针对优化后的目标的子任务约束（只填约束）"),
         })
         payload = AELLMPayload(out_schema=out_schema, deepth=self.deepth, temperature=0.3)
         payload.add_user_message(
             "根据当前角色身份与能力范围，把【当前任务】补充完整，使其更准确、明确、可执行，并给出对子任务的约束信息。\n"
+            "content 字段只填优化后的目标，constraint 字段只填约束（子任务须遵守的限制），分开填写。\n"
             "要求：\n"
             "- 不得偏离原始目标的原意；\n"
             "- 目标须可由系统独立完成；\n"
-            "- 约束信息针对优化后的目标，说明子任务须遵守的限制；\n"
-            "- 仅输出目标与约束，不回答问题、不解释。"
+            "- 约束针对优化后的目标；\n"
+            "- 不回答问题、不解释。"
         )
         self.flow_send_request(payload)
 
-    # 接收优化后的目标与子任务约束；目标存入 input.goal，约束存 self.constraint；goal 非空返回 True
+    # 接收优化后的目标与子任务约束；目标存入 input.goal，约束存入 input.constraint；goal 非空返回 True
     def receiveOptimizeInput(self, data: dict) -> bool:
         goal = data.get(AE_CONTENT) if isinstance(data, dict) else None
         if goal is None and isinstance(data, str):
