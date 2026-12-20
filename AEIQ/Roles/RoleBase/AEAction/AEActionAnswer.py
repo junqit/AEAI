@@ -26,7 +26,7 @@ class AEActionAnswer(AEFlowInfo):
             return False
         out_schema = self.generateFlowOutput(AEFunctional.receive_summarize_result, self.output.out_schema)
         payload = AELLMPayload(out_schema=out_schema, deepth=self.deepth, temperature=0.7)
-        payload.add_user_message("请根据【当前任务】，直接回答上述问题。")
+        payload.add_user_message("根据【当前任务】，直接回答上述问题。")
         self.flow_send_request(payload)
         return True
 

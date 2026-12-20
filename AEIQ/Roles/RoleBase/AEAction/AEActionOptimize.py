@@ -36,12 +36,12 @@ class AEActionOptimize(AEFlowInfo):
         })
         payload = AELLMPayload(out_schema=out_schema, deepth=self.deepth, temperature=0.3)
         payload.add_user_message(
-            "根据当前角色身份与能力范围，把【当前任务】补充完整，使其更准确、明确、可执行，并给出对子任务的约束信息。\n"
-            "content 字段只填优化后的目标，constraint 字段只填约束（子任务须遵守的限制），分开填写。\n"
+            "根据当前角色身份与能力范围，把【当前任务】补充完整，使其更准确、明确、可执行，并生成子任务约束。\n"
+            "content 字段只填优化后的目标，constraint 字段只填约束（子任务遵守的限制），分开填写。\n"
+            "约束围绕【当前任务】，与【当前任务】直接相关，不含无关内容。\n"
             "要求：\n"
-            "- 不得偏离原始目标的原意；\n"
+            "- 不偏离原始目标的原意；\n"
             "- 目标须可由系统独立完成；\n"
-            "- 约束针对优化后的目标；\n"
             "- 不回答问题、不解释。"
         )
         self.flow_send_request(payload)

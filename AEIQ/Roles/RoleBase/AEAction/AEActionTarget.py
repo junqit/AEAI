@@ -25,8 +25,9 @@ class AEActionTarget(AEFlowInfo):
         })
         payload = AELLMPayload(out_schema=out_schema, deepth=self.deepth, temperature=0.3)
         payload.add_user_message(
-            f"根据【决策原因】，从【当前任务】中拆解一个解决该原因的子任务；子任务须为【当前任务】的子任务。\n"
-            "content 字段只填子任务目标，constraint 字段只填约束（子任务须遵守的限制），分开填写。\n"
+            f"根据【决策原因】，从【当前任务】中拆解一个解决该原因的子任务；子任务为【当前任务】的子任务。\n"
+            "content 字段只填子任务目标，constraint 字段只填约束（子任务遵守的限制），分开填写。\n"
+            "约束围绕【当前任务】，与【当前任务】直接相关，不含无关内容。\n"
             "\n"
             f"【决策原因】\n{reason}"
         )

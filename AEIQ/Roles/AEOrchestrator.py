@@ -143,16 +143,15 @@ class AEOrchestrator(AERoleGather, AERoleExecute,
         sub.born_action = action_info
         sub.on_flow_start()
 
-    # 请求 LLM 生成当前任务的约束条件（子任务须遵守的限制）
+    # 请求 LLM 生成当前任务的约束条件（子任务遵守的限制）
     def _request_constraint(self) -> None:
         out_schema = self.generateFlowOutput(AEOrchestratorFunction.receive_constraint, {
             AE_CONSTRAINT: llm_generate("针对子任务的约束条件"),
         })
         payload = AELLMPayload(out_schema=out_schema, deepth=self.deepth, temperature=0.3)
-        goal = self.input.get_target() if self.input else ""
         payload.add_user_message(
-            f"针对【当前任务】，生成约束条件（子任务须遵守的限制）。仅输出约束，不解释。\n\n"
-            f"【当前任务】\n{goal}"
+            "围绕【当前任务】，生成子任务遵守的约束条件。约束内容须与【当前任务】直接相关，不含无关内容。\n"
+            "仅输出约束，不解释。"
         )
         self.flow_send_request(payload)
 
@@ -184,7 +183,7 @@ class AEOrchestrator(AERoleGather, AERoleExecute,
         action_names = " / ".join(a.value for a in self._available_actions())
         payload.add_user_message(
             "根据【当前任务】与已有上下文，选择能够解决【当前任务】的下一步 Action。\n"
-            f"可用行动（只能从以下选择，不得自创）：{action_names}"
+            f"可用行动（只能从以下选择，不自创）：{action_names}"
         )
 
     # ==================== LLM 请求：统一加角色身份与上下文 ====================
@@ -193,10 +192,10 @@ class AEOrchestrator(AERoleGather, AERoleExecute,
         """发起方：【当前任务】 → 子 flow 结论 → 角色身份；转发层：【背景约束】+ 已有子 flow 结论。"""
         goal = self.input.get_target() if self.input is not None else ""
         if payload.deepth == self.deepth:
+            for result in self.flow_context.get_subflow_results():
+                payload.add_system_message(result)
             if goal:
                 payload.add_system_message(f"【当前任务】：{goal}")
-            for result in self.flow_context.get_subflow_results():
-                payload.add_system_message(result, 0)
             role_brief = self.role_brief()
             if role_brief:
                 payload.add_system_message(role_brief, 0)
@@ -205,15 +204,15 @@ class AEOrchestrator(AERoleGather, AERoleExecute,
                 self.flow_context.record_llm_request(user_content)
         elif goal:
             constraint = self.input.get_constraint() if self.input else ""
-            bg_content = goal
+            bg_content = f"任务：{goal}"
             if constraint:
-                bg_content += f"\n子任务约束：{constraint}"
-            payload.add_system_message(f"【背景约束】，明确不要执行（第 {self.deepth} 级）：{bg_content}", 0)
+                bg_content += f"\n约束（适用于后续所有子任务）：{constraint}"
+            payload.add_system_message(f"【背景约束】，明确不要执行（第 {self.deepth} 级）\n{bg_content}", 0)
             if self.deepth == DEFAULT_DEEPTH and payload.deepth > 1:
                 payload.add_system_message(
                     "以下含【背景约束】与【当前任务】。\n\n"
                     "规则：\n"
-                    "- 【背景约束】只是上下文，说明任务的演进背景和能力边界，不要直接执行。\n"
+                    "- 【背景约束】只是上下文，说明任务的演进背景和能力边界，不直接执行。\n"
                     "- 【当前任务】是唯一需要实际完成并给出结果的目标。\n"
                     "- 如果背景约束与当前任务冲突，以当前任务为准。",
                     0,

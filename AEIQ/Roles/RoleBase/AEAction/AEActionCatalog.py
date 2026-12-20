@@ -20,7 +20,7 @@ ACTION_DESCRIPTIONS = {
     AEAction.gather_context: "【当前任务】缺少必要背景信息时必选；判定并获取【当前任务】所需的前置背景信息",
     AEAction.parallel_decompose: "【当前任务】可拆解为多个互不关联子任务时必选；拆解为并行子任务",
     AEAction.serial_decompose: "【当前任务】可向下拆解为有序串行子任务时必选；将【当前任务】拆解为一组前后衔接的串行子任务",
-    AEAction.execute_script: "【当前任务】需要程序化时必选；编写并运行脚本完成可程序化的工作",
+    AEAction.execute_script: "【当前任务】可以程序化执行时必选；编写并运行脚本完成可程序化的工作",
     # AEAction.verify: "需要验证结论完整性时必选；验证已有结论是否完整回答原始目标",  # 暂禁用
     AEAction.complete: "已有上下文中的结果已满足【当前任务】时必选；汇总已有结果并输出最终结论",
     AEAction.answer: "【当前任务】可直接回答时必选；对问题直接给出回答",
@@ -68,7 +68,7 @@ class AEActionCatalog(AEFlowInfo):
             "围绕【当前任务】，为每个行动逐项说明：\n"
             "- 必选：针对【当前任务】什么情况下选用该行动\n"
             "- 不可以：针对【当前任务】该行动的禁止事项\n"
-            "须覆盖全部行动，逐一生成，不得遗漏。\n"
+            "覆盖全部行动，逐一生成，不遗漏。\n"
             f"各行动的必选与功能如下：\n{action_list}"
         )
         logger.info("[%s][d=%s] 生成 action catalog", self.title, self.deepth)

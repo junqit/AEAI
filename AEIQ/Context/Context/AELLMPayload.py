@@ -96,7 +96,7 @@ class AELLMPayload:
         content_template = self._extract_content_template()
         template_json = json.dumps(content_template, ensure_ascii=False, indent=2)
         instruction = (
-            "请按以下完整结构返回数据，不要输出任何结构之外的文字或解释，结构如下：\n"
+            "按以下完整结构返回数据，不要输出任何结构之外的文字或解释，结构如下：\n"
             + template_json
             + "\n\n规则："
             "\n1. 必须返回上述完整结构，包含所有字段；"

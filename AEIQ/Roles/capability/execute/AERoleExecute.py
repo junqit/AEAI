@@ -89,7 +89,7 @@ class AERoleExecute(AERole):
         payload = AELLMPayload(out_schema=out_schema, deepth=self.deepth, temperature=0.3)
         payload.add_user_message(
             f"环境信息：\n{self.env_info}\n\n"
-            "请根据【当前任务】与环境，选择最匹配的脚本类型，含以下字段：\n"
+            "根据【当前任务】与环境，选择最匹配的脚本类型，含以下字段：\n"
             "  - type：在 python / shell / ruby 中选择匹配的一种\n"
             "  - reason：简短说明为何该类型匹配"
         )
@@ -113,7 +113,7 @@ class AERoleExecute(AERole):
             "- 解决【当前任务】，不用占位符绕过\n"
             "- 数据真实获取或计算\n"
             "- 无人值守执行，无交互输入，参数硬编码或环境变量\n"
-            "- 写文件须写入上述可写目录\n"
+            "- 写文件写入上述可写目录\n"
             "- stdout 只输出最终结果"
         )
         if self._attempts > 0:

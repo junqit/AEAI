@@ -33,7 +33,7 @@ class AEActionClarify(AEFlowInfo):
         })
         payload = AELLMPayload(out_schema=out_schema, deepth=self.deepth, temperature=0.3)
         payload.add_user_message(
-            "请根据【当前任务】生成角色信息，包含两个字段：\n"
+            "根据【当前任务】生成角色信息，包含两个字段：\n"
             "- title（角色身份）：准确匹配【当前任务】所需的角色身份\n"
             "- responsibility（职责范围）：解决【当前任务】的职责范围，明确职责边界与禁止事项；客观、完整，不含【当前任务】本身"
         )
