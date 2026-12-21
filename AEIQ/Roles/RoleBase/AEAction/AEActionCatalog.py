@@ -17,7 +17,7 @@ logger = logging.getLogger(__name__)
 ACTION_DESCRIPTIONS = {
     AEAction.clarify_role: "【当前任务】需要角色与职责范围时必选；界定角色身份与职责范围",
     AEAction.optimize_goal: "【当前任务】表述不明确时必选；将【当前任务】转化为清晰、可执行、可验证的目标",
-    AEAction.gather_context: "【当前任务】缺少必要背景信息时必选；判定并获取【当前任务】所需的前置背景信息",
+    AEAction.gather_context: "【当前任务】缺少必要信息时必选；判定并获取【当前任务】所需的前置信息",
     AEAction.parallel_decompose: "【当前任务】可拆解为多个互不关联子任务时必选；拆解为并行子任务",
     AEAction.serial_decompose: "【当前任务】可向下拆解为有序串行子任务时必选；将【当前任务】拆解为一组前后衔接的串行子任务",
     AEAction.execute_script: "【当前任务】可以程序化执行时必选；编写并运行脚本完成可程序化的工作",
