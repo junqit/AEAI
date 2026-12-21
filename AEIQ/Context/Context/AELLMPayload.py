@@ -94,10 +94,10 @@ class AELLMPayload:
         content_template = self._extract_content_template()
         template_json = json.dumps(content_template, ensure_ascii=False, indent=2)
         instruction = (
-            "按以下结构返回数据，仅输出结构内容：\n"
+            "以 JSON 格式返回数据：\n"
             + template_json
             + "\n\n规则："
-            "\n1. 返回上述完整结构，包含所有字段；"
+            "\n1. 返回上述完整 JSON 结构，包含所有字段；"
             "\n2. 替换 <|描述|> 占位符为实际内容，去掉 <| 和 |> 标记，字段名与结构保持不变；"
             "\n3. 数组含单个模板元素时，可生成多个同结构元素，仅限该数组内。"
         )
@@ -128,6 +128,18 @@ class AELLMPayload:
                         child.update(filled_content)
                     else:
                         child[AE_CONTENT] = filled_content
+                elif isinstance(child, dict) and isinstance(filled_content, dict) and AE_CONTENT in filled_content:
+                    # LLM 未按结构返回（回退为 {content: 原文}），模板无 content 字段：
+                    # 把原文填入模板第一个占位符字段，其余占位符置空
+                    raw = filled_content[AE_CONTENT]
+                    filled = False
+                    for k, v in child.items():
+                        if isinstance(v, str) and v.strip().startswith("<|") and v.strip().endswith("|>"):
+                            if not filled:
+                                child[k] = raw
+                                filled = True
+                            else:
+                                child[k] = ""
                 else:
                     node[AE_OUT_DATA] = filled_content
                 # 占位符值置空（LLM 未填的字段不原样返回）
