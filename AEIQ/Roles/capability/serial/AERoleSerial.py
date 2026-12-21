@@ -31,8 +31,6 @@ class AERoleSerial(AESerialCapability, AERole):
     # 接收根因生成目标回包，写入 goal 后请求 LLM 串行拆解（经 funcationkey 路由到本方法）
     def receive_serial_target(self, data) -> bool:
         if not self.apply_target_from_data(data):
-            logger.warning("[%s][d=%s] 无法根据原因生成【当前任务】的子任务", self.title, self.deepth)
-            self.flow_complete("无法根据原因生成【当前任务】的子任务")
             return True
         self.request_serial(AERoleSerialFunction.handle_serial)
         return True

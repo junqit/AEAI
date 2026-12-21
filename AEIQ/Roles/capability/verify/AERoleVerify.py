@@ -32,8 +32,6 @@ class AERoleVerify(AEParallelCapability, AERole):
     # 接收根因生成目标回包，写入 goal 后请求确认是否可拆解为多个子目标（经 funcationkey 路由到本方法）
     def receive_verify_target(self, data) -> bool:
         if not self.apply_target_from_data(data):
-            logger.warning("[%s][d=%s] 根因生成目标失败", self.title, self.deepth)
-            self.flow_complete("目标生成失败")
             return True
         self.request_decompose(AERoleVerifyFunction.handle_verify_decompose)
         return True

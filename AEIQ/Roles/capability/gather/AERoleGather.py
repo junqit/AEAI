@@ -26,8 +26,6 @@ class AERoleGather(AERole):
     # 接收根因生成目标回包，写入 goal 后回到决策循环（经 funcationkey 路由到本方法）
     def receive_gather_target(self, data) -> bool:
         if not self.apply_target_from_data(data):
-            logger.warning("[%s][d=%s] 根因生成目标失败", self.title, self.deepth)
-            self.flow_complete("获取背景目标生成失败")
             return True
         self.orchestrate()
         return True

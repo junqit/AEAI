@@ -56,10 +56,7 @@ class AEActionComplete(AEFlowInfo):
         elif isinstance(data, str):
             synthesis = data.strip()
         if not synthesis:
-            logger.warning("[%s][d=%s] LLM 汇总为空，用 input 兜底",
-                           self.title, self.deepth)
-            synthesis = self.input.get_target() if self.input is not None else ""
-        else:
-            logger.info("[%s][d=%s] LLM 汇总完成，输出结果", self.title, self.deepth)
+            self.flow_complete("生成 '任务结果'，llm 未返回")
+            return True
         self.flow_complete(synthesis)
         return True

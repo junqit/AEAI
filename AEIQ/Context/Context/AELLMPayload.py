@@ -87,8 +87,6 @@ class AELLMPayload:
             else:
                 content = child
                 break
-        if isinstance(content, dict) and AE_CONTENT in content:
-            return {AE_CONTENT: content[AE_CONTENT]}
         return content
 
     def to_llm_request_dic(self) -> dict:
@@ -103,7 +101,11 @@ class AELLMPayload:
             "\n2. 替换 <|描述|> 占位符为实际内容，去掉 <| 和 |> 标记，字段名与结构保持不变；"
             "\n3. 数组含单个模板元素时，可生成多个同结构元素，仅限该数组内。"
         )
-        messages = self.messages + [{AE_ROLE: AEConentRole.USER.value, AE_CONTENT: instruction}]
+        messages = self.messages.copy()
+        user_messages = [m for m in messages if m.get(AE_ROLE) == AEConentRole.USER.value]
+        non_user = [m for m in messages if m.get(AE_ROLE) != AEConentRole.USER.value]
+        non_user.append({AE_ROLE: AEConentRole.SYSTEM.value, AE_CONTENT: instruction})
+        messages = non_user + user_messages
         return {
             "messages": messages,
             "llm_type": self.llm_type.value,
@@ -128,5 +130,11 @@ class AELLMPayload:
                         child[AE_CONTENT] = filled_content
                 else:
                     node[AE_OUT_DATA] = filled_content
+                # 占位符值置空（LLM 未填的字段不原样返回）
+                target = child if isinstance(child, dict) else node.get(AE_OUT_DATA)
+                if isinstance(target, dict):
+                    for k, v in target.items():
+                        if isinstance(v, str) and v.strip().startswith("<|") and v.strip().endswith("|>"):
+                            target[k] = ""
                 break
         return envelope

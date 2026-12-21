@@ -31,8 +31,6 @@ class AERoleDecompose(AEParallelCapability, AERole):
     # 接收根因生成目标回包，写入 goal 后请求 LLM 拆解（经 funcationkey 路由到本方法）
     def receive_decompose_target(self, data) -> bool:
         if not self.apply_target_from_data(data):
-            logger.warning("[%s][d=%s] 根因生成目标失败", self.title, self.deepth)
-            self.flow_complete("目标生成失败")
             return True
         self.request_decompose(AERoleDecomposeFunction.handle_decompose)
         return True

@@ -59,8 +59,6 @@ class AERoleExecute(AERole):
     # 接收根因生成目标回包，写入 goal 后重置状态并探测环境（经 funcationkey 路由到本方法）
     def receive_execute_target(self, data) -> bool:
         if not self.apply_target_from_data(data):
-            logger.warning("[%s][d=%s] 根因生成目标失败", self.title, self.deepth)
-            self.flow_complete("目标生成失败")
             return True
         self.type = ""
         self.env_info = ""
@@ -152,9 +150,12 @@ class AERoleExecute(AERole):
             data = {}
         type_value = data.get("type")
         type_value = type_value.value if isinstance(type_value, AEScriptType) else type_value
+        if not type_value:
+            self.flow_complete("生成 '脚本类型'，llm 未返回")
+            return True
         if type_value not in self.VALID_TYPES:
-            logger.warning("[%s][d=%s] 选型 type=%r 非法，默认 python", self.title, self.deepth, type_value)
-            type_value = "python"
+            self.flow_complete(f"生成 '脚本类型'，llm 返回非法值：{type_value}")
+            return True
         self.type = type_value
         logger.info("[%s][d=%s] 选定脚本类型: %s", self.title, self.deepth, self.type)
         self._request_generate()
@@ -167,8 +168,7 @@ class AERoleExecute(AERole):
             script = data
         script = (script or "").strip()
         if not script:
-            logger.warning("[%s][d=%s] 生成脚本为空，重新生成", self.title, self.deepth)
-            self._request_generate()
+            self.flow_complete("生成 '脚本'，llm 未返回")
             return True
         timeout = self._parse_timeout(data.get("timeout") if isinstance(data, dict) else None)
         self._current_step = AEScriptStep(script=script)
@@ -188,6 +188,10 @@ class AERoleExecute(AERole):
     def receive_script_verify(self, data: dict) -> bool:
         if not isinstance(data, dict):
             data = {}
+        score_raw = str(data.get("score", "") or "").strip()
+        if not score_raw:
+            self.flow_complete("生成 '评分'，llm 未返回")
+            return True
         self._current_step.apply_verify_result(data)
         if self._current_step.passed:
             self._complete()

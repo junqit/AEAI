@@ -121,7 +121,7 @@ class AEOrchestrator(AERoleGather, AERoleExecute,
         if not result.has_action:
             raw = str(data.get("action", "") or "").strip() if isinstance(data, dict) else ""
             logger.warning("[%s][d=%s] 未识别的行动 %s，error 终止", self.title, self.deepth, raw)
-            self.flow_complete(f"未识别的行动：{raw}")
+            self.flow_complete(f"生成 '行动决策'，llm 未返回：{raw}")
             return True
 
         action = result.action
@@ -160,6 +160,9 @@ class AEOrchestrator(AERoleGather, AERoleExecute,
         constraint = ""
         if isinstance(data, dict):
             constraint = str(data.get(AE_CONSTRAINT, "") or "").strip()
+        if not constraint:
+            self.flow_complete("生成 '约束条件'，llm 未返回")
+            return True
         if self.input is not None:
             self.input.set_constraint(constraint)
         logger.info("[%s][d=%s] 约束条件生成: constraint=%s", self.title, self.deepth, constraint[:80])
@@ -259,9 +262,9 @@ class AEOrchestrator(AERoleGather, AERoleExecute,
         """目标优化回包：super 写入 input.goal；标记 optimize_goal 已执行并清除 catalog；orchestrate。"""
         result = super().receiveOptimizeInput(data)
         if not result:
-            logger.warning("[%s][d=%s] 目标优化失败", self.title, self.deepth)
-        else:
-            self.mark_action_used(AEAction.optimize_goal)
-            self.clear_action_catalog()
+            self.flow_complete("生成 '优化目标'，llm 未返回")
+            return True
+        self.mark_action_used(AEAction.optimize_goal)
+        self.clear_action_catalog()
         self.orchestrate()
         return True

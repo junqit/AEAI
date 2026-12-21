@@ -83,6 +83,9 @@ class AEActionCatalog(AEFlowInfo):
             val = str(data.get(action.value, "") or "").strip()
             if val:
                 self._action_catalog[action.value] = val
+        if received == 0:
+            self.flow_complete("生成 '行动规则'，llm 未返回")
+            return False
         if received < expected:
             logger.warning("[%s][d=%s] action catalog 不完整：收到 %d/%d，使用部分 catalog",
                            self.title, self.deepth, received, expected)

@@ -42,9 +42,15 @@ class AEActionTarget(AEFlowInfo):
         constraint = ""
         if isinstance(data, dict):
             constraint = str(data.get(AE_CONSTRAINT, "") or "").strip()
+        if not goal:
+            self.flow_complete("生成 '子任务目标'，llm 未返回")
+            return False
+        if not constraint:
+            self.flow_complete("生成 '约束条件'，llm 未返回")
+            return False
         if self.input is not None:
             self.input.set_goal(goal)
             self.input.set_constraint(constraint)
         self.mark_action_used(AEAction.optimize_goal)
         logger.info("[%s][d=%s] 根因生成目标: goal=%s", self.title, self.deepth, goal[:80])
-        return bool(goal)
+        return True

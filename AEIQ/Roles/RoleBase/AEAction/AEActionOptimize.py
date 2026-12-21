@@ -51,10 +51,17 @@ class AEActionOptimize(AEFlowInfo):
         goal = data.get(AE_CONTENT) if isinstance(data, dict) else None
         if goal is None and isinstance(data, str):
             goal = data
+        goal = str(goal or "").strip()
         constraint = ""
         if isinstance(data, dict):
             constraint = str(data.get(AE_CONSTRAINT, "") or "").strip()
+        if not goal:
+            self.flow_complete("生成 '优化目标'，llm 未返回")
+            return False
+        if not constraint:
+            self.flow_complete("生成 '约束条件'，llm 未返回")
+            return False
         if self.input is not None:
-            self.input.set_goal(goal or "")
+            self.input.set_goal(goal)
             self.input.set_constraint(constraint)
-        return bool(self.input.get_goal() if self.input else goal)
+        return True
