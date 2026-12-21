@@ -35,7 +35,7 @@ class AEFlowDelegate(Protocol):
         ...
 
     # 发送请求载荷（无返回值）
-    def flow_send_request(self, payload) -> None:
+    def flow_send_request(self, payload: "AELLMPayload") -> None:
         ...
 
     # 接收 flow 完成结果
@@ -99,7 +99,7 @@ class AEFlowDelegateImpl(AEFlowDelegate):
     # ==================== 协议方法实现（AEFlowDelegate）====================
 
     # 发送请求载荷到 delegate（goal 由上层 AEOrchestrator 处理）
-    def flow_send_request(self, payload) -> None:
+    def flow_send_request(self, payload: "AELLMPayload") -> None:
         if self.delegate is None:
             raise RuntimeError("AEFlow delegate 未设置，无法发送请求")
         payload.out_schema = {

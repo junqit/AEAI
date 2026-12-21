@@ -44,23 +44,10 @@ async def send_llm_request(payload: AELLMPayload) -> dict:
             logger.info("[LLM] token: prompt=%s, completion=%s, total=%s",
                         usage.get("prompt_tokens", "-"), usage.get("completion_tokens", "-"), usage.get("total_tokens", "-"))
         filled_content = _parse_content_json(reply)
-        if filled_content is None:
-            logger.error("LLM 内容解析失败，回填失败占位信封")
-            return _build_failure_envelope(payload)
         return payload.fill_content(filled_content)
     except Exception as e:
-        logger.error(f"LLM request failed: {e}，回填失败占位信封")
-        return _build_failure_envelope(payload)
-
-
-def _build_failure_envelope(payload: AELLMPayload, reason: str = "") -> dict:
-    """LLM 失败 / 不可解析时，把原数据结构内 AE_CONTENT 置为失败原因，返回完整信封。
-
-    复用 payload.fill_content 的回填逻辑：最内层含 AE_CONTENT 的 dict 直接替换其值；
-    否则用 {AE_CONTENT: reason} 整体替换最内层 llm_out。两种情况均保证信封内出现
-    AE_CONTENT=失败原因，下游 flow 可据此收尾推进。
-    """
-    return payload.fill_content({AE_CONTENT: reason})
+        logger.error(f"LLM request failed: {e}")
+        return payload.fill_content(None)
 
 
 def _strip_code_fence(text: str) -> str:
@@ -77,14 +64,7 @@ def _strip_code_fence(text: str) -> str:
 
 
 def _parse_content_json(reply: str):
-    """解析 LLM 回包为填充内容（dict / list）；非 JSON 纯正文回退用原文作 content。
-
-    用 json_repair 容错解析：LLM 常产出字符串值内裸换行、非法转义（如正则 \\d）、
-    尾逗号等不合规 JSON，json_repair 可修复后直接返回解析对象。
-    LLM 对长正文（如 chat 终答）常直接输出 prose 而不包裹 {"content": ...}，
-    repair_json 此时返回 ""（空串，非 None）；检测到非 dict/list 时回退用原文作 AE_CONTENT，
-    避免 is None 判漏导致下游 flow 拿到空 content。
-    """
+    """解析 LLM 回包为 dict；非 dict 返回 None（LLM 未按 JSON 结构返回）。"""
     if not reply:
         return None
     stripped = _strip_code_fence(reply)
@@ -94,8 +74,8 @@ def _parse_content_json(reply: str):
         logger.error("内容 JSON 解析失败: %s\nreply(前2000字符)=%s", e, reply[:2000])
         return None
     if not isinstance(parsed, dict):
-        logger.warning("LLM 未按 JSON 结构输出（得到 %s），回退用原文作 content", type(parsed).__name__)
-        return {AE_CONTENT: reply}
+        logger.warning("LLM 未按 JSON 结构输出（得到 %s）", type(parsed).__name__)
+        return None
     return parsed
 
 

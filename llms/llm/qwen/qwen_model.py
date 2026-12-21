@@ -170,6 +170,7 @@ class AEQwenModel:
                 "messages": messages,
                 "temperature": temperature,
                 "max_tokens": effective_max_tokens,
+                "enable_thinking": False,
             }
 
             logger.info(f"🚀 发送请求到 Qwen API: {url}")

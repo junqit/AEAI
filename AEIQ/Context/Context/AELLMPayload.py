@@ -76,22 +76,19 @@ class AELLMPayload:
             result.append({AE_ROLE: AEConentRole.USER.value, AE_CONTENT: self._user})
         return result
 
-    # 取出 out_schema 最内层 llm_out 内容，按 AE_CONTENT 收敛，隐去 ident
-    def _extract_content_template(self):
-        node = self.out_schema
-        content = node
+    # 沿 out_data 链走到最内层的父节点（node[AE_OUT_DATA] 即只需要生成的内容）
+    def _deepest_out_data_node(self, root):
+        node = root
         while isinstance(node, dict) and AE_OUT_DATA in node:
             child = node[AE_OUT_DATA]
             if isinstance(child, dict) and AE_OUT_DATA in child:
                 node = child
             else:
-                content = child
                 break
-        return content
+        return node, child if isinstance(child, dict) else {}
 
     def to_llm_request_dic(self) -> dict:
-        # 两步流程·第一步：仅把「内容模板」（含占位符、无 ident）发给 LLM，让其填充 / 展开
-        content_template = self._extract_content_template()
+        node, content_template = self._deepest_out_data_node(self.out_schema)
         template_json = json.dumps(content_template, ensure_ascii=False, indent=2)
         instruction = (
             "以 JSON 格式返回数据：\n"
@@ -113,40 +110,20 @@ class AELLMPayload:
             "temperature": self.temperature,
         }
 
-    # 两步流程·第二步：把 LLM 生成内容回填到信封，含 ident 逐字保留
     def fill_content(self, filled_content) -> dict:
         import copy
         envelope = copy.deepcopy(self.out_schema)
-        node = envelope
-        while isinstance(node, dict) and AE_OUT_DATA in node:
-            child = node[AE_OUT_DATA]
-            if isinstance(child, dict) and AE_OUT_DATA in child:
-                node = child
+        node, template = self._deepest_out_data_node(envelope)
+        if isinstance(template, dict) and isinstance(filled_content, dict) and set(filled_content.keys()) == set(template.keys()):
+            node[AE_OUT_DATA] = filled_content
+        else:
+            if filled_content is None:
+                logger.warning("fill_content: LLM 未返回有效 JSON")
+            elif not isinstance(filled_content, dict):
+                logger.warning("fill_content: 非 dict（类型=%s）", type(filled_content).__name__)
+            elif not isinstance(template, dict):
+                logger.warning("fill_content: template 非 dict（类型=%s）", type(template).__name__)
             else:
-                if isinstance(child, dict) and AE_CONTENT in child:
-                    if isinstance(filled_content, dict):
-                        child.update(filled_content)
-                    else:
-                        child[AE_CONTENT] = filled_content
-                elif isinstance(child, dict) and isinstance(filled_content, dict) and AE_CONTENT in filled_content:
-                    # LLM 未按结构返回（回退为 {content: 原文}），模板无 content 字段：
-                    # 把原文填入模板第一个占位符字段，其余占位符置空
-                    raw = filled_content[AE_CONTENT]
-                    filled = False
-                    for k, v in child.items():
-                        if isinstance(v, str) and v.strip().startswith("<|") and v.strip().endswith("|>"):
-                            if not filled:
-                                child[k] = raw
-                                filled = True
-                            else:
-                                child[k] = ""
-                else:
-                    node[AE_OUT_DATA] = filled_content
-                # 占位符值置空（LLM 未填的字段不原样返回）
-                target = child if isinstance(child, dict) else node.get(AE_OUT_DATA)
-                if isinstance(target, dict):
-                    for k, v in target.items():
-                        if isinstance(v, str) and v.strip().startswith("<|") and v.strip().endswith("|>"):
-                            target[k] = ""
-                break
+                logger.warning("fill_content: 字段不匹配（期望=%s, 实际=%s）", set(template.keys()), set(filled_content.keys()))
+            node[AE_OUT_DATA] = {}
         return envelope
