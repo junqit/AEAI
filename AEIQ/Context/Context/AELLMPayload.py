@@ -31,7 +31,7 @@ class AELLMPayload:
     # LLM 必须严格按该结构输出（始终存在）
     out_schema: Dict[str, Any]
     deepth: int
-    llm_type: AELLMType = AELLMType.ZHIPU
+    llm_type: AELLMType = AELLMType.QWEN
     level: AEAiLevel = AEAiLevel.default
     temperature: float = 0.7
     _system: List[str] = field(default_factory=list)
@@ -96,17 +96,14 @@ class AELLMPayload:
         content_template = self._extract_content_template()
         template_json = json.dumps(content_template, ensure_ascii=False, indent=2)
         instruction = (
-            "按以下完整结构返回数据，不要输出任何结构之外的文字或解释，结构如下：\n"
+            "按以下结构返回数据，仅输出结构内容：\n"
             + template_json
             + "\n\n规则："
-            "\n1. 必须返回上述完整结构，包含所有字段；"
-            "\n2. 只可替换 <|描述|> 占位符的内容，不可修改、删除、新增占位符以外的任何字段名或结构；"
-            "\n3. 若某数组只含一个模板元素，可按需生成多个同结构元素（仅限该数组内，不得生成模板未定义的字段或行动）；"
-            "\n4. 字符串值内若包含双引号须转义为 \\\"；反斜杠须转义为 \\\\"
-            "（正则、文件路径、转义序列等中的反斜杠都要双重转义）；"
-            "字符串内的真实换行用 \\n 表示，不得出现裸换行或非法 \\escape。"
+            "\n1. 返回上述完整结构，包含所有字段；"
+            "\n2. 替换 <|描述|> 占位符为实际内容，去掉 <| 和 |> 标记，字段名与结构保持不变；"
+            "\n3. 数组含单个模板元素时，可生成多个同结构元素，仅限该数组内。"
         )
-        messages = [{AE_ROLE: AEConentRole.SYSTEM.value, AE_CONTENT: instruction}] + self.messages
+        messages = self.messages + [{AE_ROLE: AEConentRole.USER.value, AE_CONTENT: instruction}]
         return {
             "messages": messages,
             "llm_type": self.llm_type.value,
@@ -126,7 +123,7 @@ class AELLMPayload:
             else:
                 if isinstance(child, dict) and AE_CONTENT in child:
                     if isinstance(filled_content, dict):
-                        node[AE_OUT_DATA] = filled_content
+                        child.update(filled_content)
                     else:
                         child[AE_CONTENT] = filled_content
                 else:

@@ -65,10 +65,7 @@ class AEActionCatalog(AEFlowInfo):
         out_schema = self.generateFlowOutput(ae_function, catalog)
         payload = AELLMPayload(out_schema=out_schema, deepth=self.deepth, temperature=0.3)
         payload.add_user_message(
-            "围绕【当前任务】，为每个行动逐项说明：\n"
-            "- 必选：针对【当前任务】什么情况下选用该行动\n"
-            "- 不可以：针对【当前任务】该行动的禁止事项\n"
-            "覆盖全部行动，逐一生成，不遗漏。\n"
+            "围绕【当前任务】，为每个行动说明必选条件（什么情况下选用）与禁止事项。\n"
             f"各行动的必选与功能如下：\n{action_list}"
         )
         logger.info("[%s][d=%s] 生成 action catalog", self.title, self.deepth)

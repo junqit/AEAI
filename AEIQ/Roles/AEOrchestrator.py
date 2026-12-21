@@ -150,7 +150,7 @@ class AEOrchestrator(AERoleGather, AERoleExecute,
         })
         payload = AELLMPayload(out_schema=out_schema, deepth=self.deepth, temperature=0.3)
         payload.add_user_message(
-            "围绕【当前任务】，生成子任务遵守的约束条件。约束内容须与【当前任务】直接相关，不含无关内容。\n"
+            "围绕【当前任务】，生成子任务遵守的约束条件。约束是针对任务内容的业务限制，与【当前任务】直接相关，客观陈述，不含输出格式规则。\n"
             "仅输出约束，不解释。"
         )
         self.flow_send_request(payload)
@@ -160,8 +160,6 @@ class AEOrchestrator(AERoleGather, AERoleExecute,
         constraint = ""
         if isinstance(data, dict):
             constraint = str(data.get(AE_CONSTRAINT, "") or "").strip()
-            if constraint.startswith("<|") and constraint.endswith("|>"):
-                constraint = ""
         if self.input is not None:
             self.input.set_constraint(constraint)
         logger.info("[%s][d=%s] 约束条件生成: constraint=%s", self.title, self.deepth, constraint[:80])
