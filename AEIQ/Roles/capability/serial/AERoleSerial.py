@@ -55,14 +55,7 @@ class AERoleSerial(AESerialCapability, AERole):
 
     @staticmethod
     def _parse_serial_tasks(data) -> list:
-        if isinstance(data, dict):
-            tasks = data.get("items") or data.get("tasks") or []
-        elif isinstance(data, list):
-            tasks = data
-        else:
-            tasks = []
-        if not isinstance(tasks, list):
-            tasks = []
+        tasks = data if isinstance(data, list) else []
         targets = []
         for t in tasks:
             target = t.get("target") if isinstance(t, dict) else t

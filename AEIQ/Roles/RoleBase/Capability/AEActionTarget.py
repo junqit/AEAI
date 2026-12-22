@@ -21,13 +21,13 @@ class AEActionTarget(AEFlowInfo):
     def requestTargetFromReason(self, ae_function: AEFunctional) -> None:
         reason = self.born_action.reason if self.born_action is not None else ""
         out_schema = self.generateFlowOutput(ae_function, {
-            AE_CONTENT: llm_generate("子任务目标（只填目标，不含约束）"),
-            AE_CONSTRAINT: llm_generate("针对该子任务的约束（只填约束）"),
+            AE_CONTENT: llm_generate("单一总目标（只填目标，不含约束，不拆解为多项）"),
+            AE_CONSTRAINT: llm_generate("针对该目标的约束（只填约束）"),
         })
         payload = AELLMPayload(out_schema=out_schema, deepth=self.deepth, temperature=0.3)
         payload.add_user_message(
-            f"根据【决策原因】，生成子任务目标。\n"
-            "content 字段：子任务目标，解决决策原因；constraint 字段：子任务约束，围绕决策原因涉及的任务内容，客观陈述，不含输出格式规则。\n"
+            f"根据【决策原因】，生成一个概括该决策原因的单一目标（只输出一个整体目标，不拆解为多个步骤或子任务）。\n"
+            "content 字段：单一目标，解决决策原因；constraint 字段：目标约束，围绕决策原因涉及的任务内容，客观陈述，不含输出格式规则。\n"
             "\n"
             f"【决策原因】\n{reason}"
         )

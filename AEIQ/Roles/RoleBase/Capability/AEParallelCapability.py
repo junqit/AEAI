@@ -19,30 +19,21 @@ class AEParallelCapability(AEFlowInfo):
     # 请求 LLM 拆解【当前任务】为任务列表；回包按 ae_function 路由到调用方自己的接收方法。
     # ae_function: 调用方接收方法的 AEFunctional（方法名），回包经 funcationkey 路由到 self.<ae_function>。
     def request_decompose(self, ae_function: AEFunctional) -> None:
-        out_schema = self.generateFlowOutput(ae_function, {"items": [{
-            "target": llm_generate("子任务的目标"),
-            "reason": llm_generate("生成该目标的原因"),
-        }]})
+        out_schema = self.generateFlowOutput(ae_function, [{
+            "target": llm_generate("并行子任务的目标"),
+            "reason": llm_generate("该子任务的作用"),
+        }])
         payload = AELLMPayload(out_schema=out_schema, deepth=self.deepth, temperature=0.3)
         payload.add_user_message(
-            "判断【当前任务】是否可拆解为多个并行、互不关联的子任务。"
-            "可拆解则返回各子任务；不可拆解则返回空列表（表明当前任务可独立完成）。\n"
-            "items 数组：每个元素含 target（子任务目标）与 reason（生成该子任务的原因）。"
+            "将【当前任务】拆解为多个互不依赖、可同时独立执行的并行子任务。"
+            "每个子任务独立执行并产出结果，不依赖其他子任务的输出。\n"
+            "target 字段：并行子任务的目标；reason 字段：该子任务的作用。"
         )
         self.flow_send_request(payload)
 
     # 解析拆解回包，返回有效 target 列表（不创建子 flow，供调用方按数量决策）
     def parse_tasks(self, data) -> list:
-        if isinstance(data, dict):
-            tasks = data.get("items") or data.get("tasks") or []
-        elif isinstance(data, list):
-            tasks = data
-        elif isinstance(data, str):
-            tasks = [data] if data.strip() else []
-        else:
-            tasks = []
-        if not isinstance(tasks, list):
-            tasks = []
+        tasks = data if isinstance(data, list) else []
         logger.info("[%s][d=%s] 拆解出 %d 个任务", self.title, self.deepth, len(tasks))
         targets = []
         for i, t in enumerate(tasks):

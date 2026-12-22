@@ -64,7 +64,7 @@ def _strip_code_fence(text: str) -> str:
 
 
 def _parse_content_json(reply: str):
-    """解析 LLM 回包为 dict；非 dict 返回 None（LLM 未按 JSON 结构返回）。"""
+    """解析 LLM 回包为 dict 或 list；非 dict/list 返回 None（LLM 未按 JSON 结构返回）。"""
     if not reply:
         return None
     stripped = _strip_code_fence(reply)
@@ -73,7 +73,7 @@ def _parse_content_json(reply: str):
     except Exception as e:
         logger.error("内容 JSON 解析失败: %s\nreply(前2000字符)=%s", e, reply[:2000])
         return None
-    if not isinstance(parsed, dict):
+    if not isinstance(parsed, (dict, list)):
         logger.warning("LLM 未按 JSON 结构输出（得到 %s）", type(parsed).__name__)
         return None
     return parsed
