@@ -108,7 +108,7 @@ class AEUserContext:
             0,
         )
         payload.add_system_message(
-            "涉及真实环境信息（时间、位置、设备、网络、运行环境等）时，以系统获取到的为准。权限问题直接说明无权限；其他问题自主解决。",
+            "涉及真实环境信息（时间、位置、设备、网络、运行环境等）时，以当前系统实际获取到的为准。权限问题说明无权限；其他问题自主解决。",
             1,
         )
         envelope = await send_llm_request(payload)

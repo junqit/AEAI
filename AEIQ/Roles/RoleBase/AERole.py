@@ -9,7 +9,7 @@ from typing import Optional
 
 from WorkFlows.FlowWork.AEFlow import AEFlow
 from Roles.RoleBase.AEAction.AEActionInfo import AEActionInfo
-from Roles.RoleBase.AEAction.AEActionTarget import AEActionTarget
+from Roles.RoleBase.Capability.AEActionTarget import AEActionTarget
 from Roles.RoleBase.AEAction.AEActionCatalog import AEActionCatalog
 from Roles.RoleBase.AEAction.AEActionClarify import AEActionClarify
 from Roles.RoleBase.AEAction.AEActionOptimize import AEActionOptimize

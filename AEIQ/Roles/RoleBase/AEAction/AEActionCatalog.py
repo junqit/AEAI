@@ -62,12 +62,13 @@ class AEActionCatalog(AEFlowInfo):
             getattr(self, ae_function)(None)
             return
         action_list = "\n".join(f"- {a.value}：{ACTION_DESCRIPTIONS[a]}" for a in actions)
-        catalog = {a.value: llm_generate(f"{a.value} 针对【当前任务】的必选条件与禁止事项") for a in actions}
+        catalog = {a.value: llm_generate("针对【当前任务】的必选条件与禁止事项") for a in actions}
         out_schema = self.generateFlowOutput(ae_function, catalog)
         payload = AELLMPayload(out_schema=out_schema, deepth=self.deepth, temperature=0.3)
+        payload.add_system_message(f"各行动的必选与功能：\n{action_list}")
         payload.add_user_message(
-            "围绕【当前任务】，为每个行动说明必选条件（什么情况下选用）与禁止事项。\n"
-            f"各行动的必选与功能如下：\n{action_list}"
+            f"围绕【当前任务】，行动列表：{' / '.join(a.value for a in actions)}\n"
+            "每个行动字段为必选条件与禁止事项，不含执行方案或拆解步骤。"
         )
         logger.info("[%s][d=%s] 生成 action catalog", self.title, self.deepth)
         self.flow_send_request(payload)

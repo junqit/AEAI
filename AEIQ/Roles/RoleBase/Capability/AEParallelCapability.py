@@ -26,7 +26,8 @@ class AEParallelCapability(AEFlowInfo):
         payload = AELLMPayload(out_schema=out_schema, deepth=self.deepth, temperature=0.3)
         payload.add_user_message(
             "判断【当前任务】是否可拆解为多个并行、互不关联的子任务。"
-            "可拆解则返回各子任务；不可拆解则返回空列表（表明当前任务可独立完成）。"
+            "可拆解则返回各子任务；不可拆解则返回空列表（表明当前任务可独立完成）。\n"
+            "items 数组：每个元素含 target（子任务目标）与 reason（生成该子任务的原因）。"
         )
         self.flow_send_request(payload)
 

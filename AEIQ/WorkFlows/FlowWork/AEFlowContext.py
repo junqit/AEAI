@@ -22,14 +22,12 @@ class AEStepResult:
     result: str = ""
 
     def to_result(self) -> str:
-        parts = []
         if self.action:
-            parts.append(f"[{self.action}]")
-        if self.target:
-            parts.append(f"任务：{self.target}")
-        if self.result:
-            parts.append(f"结果：{self.result}")
-        return "\n".join(parts)
+            parts = [f"[{self.action}]"]
+            if self.result:
+                parts.append(self.result)
+            return "\n".join(parts)
+        return self.result
 
 
 @dataclass

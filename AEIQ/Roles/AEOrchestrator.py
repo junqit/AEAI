@@ -14,7 +14,7 @@ from typing import Dict, Optional
 
 from WorkFlows.FlowWork.AEFlowInfo import AE_IDENT, AE_CONTENT, AE_CONSTRAINT, DEFAULT_DEEPTH
 from WorkFlows.FlowWork.AEFlowInput import AEFlowInput
-from WorkFlows.FlowWork.AEFlowOutput import AEFlowOutput, AE_OUT_DATA
+from WorkFlows.FlowWork.AEFlowOutput import AEFlowOutput, AE_OUT_DATA, AEFlowCompleteResult
 from Context.Context.AELLMPayload import AELLMPayload, llm_generate
 from Tools.Excutor.AERuntimeExcutor import AEFunctional
 from Roles.RoleBase.AEAction.AEActionType import AEAction
@@ -35,7 +35,6 @@ class AEOrchestratorFunction(AEFunctional):
     receive_catalog_then_orchestrate = "receive_catalog_then_orchestrate"   # catalog 就绪后进入决策循环
     receive_catalog_then_decision = "receive_catalog_then_decision"       # catalog 就绪后发决策请求
     receive_orchestrate = "receive_orchestrate"
-    receive_constraint = "receive_constraint"   # 约束条件生成回包
 
 
 class AEOrchestrator(AERoleGather, AERoleExecute,
@@ -128,49 +127,14 @@ class AEOrchestrator(AERoleGather, AERoleExecute,
         if action in (AEAction.complete, AEAction.answer, AEAction.optimize_goal, AEAction.clarify_role):
             self._execute_born_action(result)
         else:
-            # 派 subFlow 执行 action：约束不存在时先生成约束，再创建 subFlow
-            constraint = self.input.get_constraint() if self.input else ""
-            if not constraint:
-                self._pending_born_action = result
-                self._request_constraint()
-            else:
-                self._create_and_start_subflow(result)
+            self._create_and_start_subflow(result)
         return True
 
-    # 创建并启动 subFlow 执行 action
+    # 创建并启动 subFlow 执行 action（subFlow 内部据决策原因生成目标与约束）
     def _create_and_start_subflow(self, action_info: AEActionInfo) -> None:
         sub = self._create_subflow("")
         sub.born_action = action_info
         sub.on_flow_start()
-
-    # 请求 LLM 生成当前任务的约束条件（子任务遵守的限制）
-    def _request_constraint(self) -> None:
-        out_schema = self.generateFlowOutput(AEOrchestratorFunction.receive_constraint, {
-            AE_CONSTRAINT: llm_generate("针对子任务的约束条件"),
-        })
-        payload = AELLMPayload(out_schema=out_schema, deepth=self.deepth, temperature=0.3)
-        payload.add_user_message(
-            "围绕【当前任务】，生成子任务遵守的约束条件。约束是针对任务内容的业务限制，与【当前任务】直接相关，客观陈述，不含输出格式规则。\n"
-            "仅输出约束，不解释。"
-        )
-        self.flow_send_request(payload)
-
-    # 约束条件生成回包：存入 input.constraint，创建 subFlow 执行待定 action
-    def receive_constraint(self, data: dict) -> bool:
-        constraint = ""
-        if isinstance(data, dict):
-            constraint = str(data.get(AE_CONSTRAINT, "") or "").strip()
-        if not constraint:
-            self.flow_complete("生成 '约束条件'，llm 未返回", AEFlowCompleteResult.error)
-            return True
-        if self.input is not None:
-            self.input.set_constraint(constraint)
-        logger.info("[%s][d=%s] 约束条件生成: constraint=%s", self.title, self.deepth, constraint[:80])
-        pending = getattr(self, '_pending_born_action', None)
-        if pending is not None:
-            self._pending_born_action = None
-            self._create_and_start_subflow(pending)
-        return True
 
     # ==================== 决策消息构建 ====================
 
@@ -184,7 +148,8 @@ class AEOrchestrator(AERoleGather, AERoleExecute,
         action_names = " / ".join(a.value for a in self._available_actions())
         payload.add_user_message(
             "根据【当前任务】与已有上下文，评估当前任务完成情况，选择下一步 Action。\n"
-            f"可用行动：{action_names}"
+            f"可用行动：{action_names}\n"
+            "action 字段：选定的行动名；reason 字段：选择该行动的原因。"
         )
 
     # ==================== LLM 请求：统一加角色身份与上下文 ====================
