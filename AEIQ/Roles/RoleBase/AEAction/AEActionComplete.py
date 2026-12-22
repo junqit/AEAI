@@ -10,6 +10,7 @@ from WorkFlows.FlowWork.AEFlowInfo import AE_IDENT, AE_CONTENT, DEFAULT_DEEPTH
 from Context.Context.AELLMPayload import AELLMPayload, llm_generate
 from Tools.Excutor.AERuntimeExcutor import AEFunctional
 from WorkFlows.FlowWork.AEFlowInfo import AEFlowInfo
+from WorkFlows.FlowWork.AEFlowOutput import AEFlowCompleteResult
 
 logger = logging.getLogger(__name__)
 
@@ -56,7 +57,7 @@ class AEActionComplete(AEFlowInfo):
         elif isinstance(data, str):
             synthesis = data.strip()
         if not synthesis:
-            self.flow_complete("生成 '任务结果'，llm 未返回")
+            self.flow_complete("生成 '任务结果'，llm 未返回", AEFlowCompleteResult.error)
             return True
         self.flow_complete(synthesis)
         return True

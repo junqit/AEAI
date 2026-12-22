@@ -11,6 +11,7 @@ from Context.Context.AELLMPayload import AELLMPayload
 from WorkFlows.FlowWork.AEFlowInfo import AE_CONTENT, AE_IDENT
 from Tools.Excutor.AERuntimeExcutor import AEFunctional
 from WorkFlows.FlowWork.AEFlowInfo import AEFlowInfo
+from WorkFlows.FlowWork.AEFlowOutput import AEFlowCompleteResult
 
 logger = logging.getLogger(__name__)
 
@@ -22,7 +23,7 @@ class AEActionAnswer(AEFlowInfo):
     def do_answer(self) -> bool:
         if self.input is None or not self.input.get_target():
             logger.warning("[%s][d=%s] 生成 '回答'，llm 未返回，以错误完成本 flow 避免卡死", self.title, self.deepth)
-            self.flow_complete("生成 '回答'，llm 未返回")
+            self.flow_complete("生成 '回答'，llm 未返回", AEFlowCompleteResult.error)
             return False
         out_schema = self.generateFlowOutput(AEFunctional.receive_summarize_result, self.output.out_schema)
         payload = AELLMPayload(out_schema=out_schema, deepth=self.deepth, temperature=0.7)

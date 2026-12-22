@@ -9,6 +9,7 @@ from dataclasses import field
 from enum import Enum
 
 from WorkFlows.FlowWork.AEFlowInfo import AE_IDENT, AE_CONTENT
+from WorkFlows.FlowWork.AEFlowOutput import AEFlowCompleteResult
 from Tools.Excutor.AERuntimeExcutor import AEFunctional
 from Roles.RoleBase.AERole import AERole
 from Roles.RoleBase.AEAction.AEActionInfo import AEActionInfo
@@ -151,10 +152,10 @@ class AERoleExecute(AERole):
         type_value = data.get("type")
         type_value = type_value.value if isinstance(type_value, AEScriptType) else type_value
         if not type_value:
-            self.flow_complete("生成 '脚本类型'，llm 未返回")
+            self.flow_complete("生成 '脚本类型'，llm 未返回", AEFlowCompleteResult.error)
             return True
         if type_value not in self.VALID_TYPES:
-            self.flow_complete(f"生成 '脚本类型'，llm 返回非法值：{type_value}")
+            self.flow_complete(f"生成 '脚本类型'，llm 返回非法值：{type_value}", AEFlowCompleteResult.error)
             return True
         self.type = type_value
         logger.info("[%s][d=%s] 选定脚本类型: %s", self.title, self.deepth, self.type)
@@ -168,7 +169,7 @@ class AERoleExecute(AERole):
             script = data
         script = (script or "").strip()
         if not script:
-            self.flow_complete("生成 '脚本'，llm 未返回")
+            self.flow_complete("生成 '脚本'，llm 未返回", AEFlowCompleteResult.error)
             return True
         timeout = self._parse_timeout(data.get("timeout") if isinstance(data, dict) else None)
         self._current_step = AEScriptStep(script=script)
@@ -190,7 +191,7 @@ class AERoleExecute(AERole):
             data = {}
         score_raw = str(data.get("score", "") or "").strip()
         if not score_raw:
-            self.flow_complete("生成 '评分'，llm 未返回")
+            self.flow_complete("生成 '评分'，llm 未返回", AEFlowCompleteResult.error)
             return True
         self._current_step.apply_verify_result(data)
         if self._current_step.passed:
@@ -198,7 +199,7 @@ class AERoleExecute(AERole):
         else:
             self._attempts += 1
             if self._attempts >= self.MAX_ATTEMPTS:
-                self.flow_complete("【当前任务】可向下拆解为子任务（脚本多次未通过验证）")
+                self.flow_complete("【当前任务】可向下拆解为子任务（脚本多次未通过验证）", AEFlowCompleteResult.error)
             else:
                 self._request_generate()
         return True
@@ -229,6 +230,6 @@ class AERoleExecute(AERole):
         results = self._current_step.stdout if self._current_step.stdout else ""
         if not results:
             logger.warning("[%s][d=%s] 脚本未通过验证，以错误完成", self.title, self.deepth)
-            self.flow_complete("脚本执行未通过验证")
+            self.flow_complete("脚本执行未通过验证", AEFlowCompleteResult.error)
             return
         self.flow_complete(results)

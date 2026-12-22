@@ -9,6 +9,7 @@ from WorkFlows.FlowWork.AEFlowInfo import AE_CONTENT, AE_CONSTRAINT
 from Context.Context.AELLMPayload import AELLMPayload, llm_generate
 from Tools.Excutor.AERuntimeExcutor import AEFunctional
 from WorkFlows.FlowWork.AEFlowInfo import AEFlowInfo
+from WorkFlows.FlowWork.AEFlowOutput import AEFlowCompleteResult
 from Roles.RoleBase.AEAction.AEActionInfo import AEActionInfo
 
 logger = logging.getLogger(__name__)
@@ -56,10 +57,10 @@ class AEActionOptimize(AEFlowInfo):
         if isinstance(data, dict):
             constraint = str(data.get(AE_CONSTRAINT, "") or "").strip()
         if not goal:
-            self.flow_complete("生成 '优化目标'，llm 未返回")
+            self.flow_complete("生成 '优化目标'，llm 未返回", AEFlowCompleteResult.error)
             return False
         if not constraint:
-            self.flow_complete("生成 '约束条件'，llm 未返回")
+            self.flow_complete("生成 '约束条件'，llm 未返回", AEFlowCompleteResult.error)
             return False
         if self.input is not None:
             self.input.set_goal(goal)

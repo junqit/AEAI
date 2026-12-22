@@ -11,6 +11,7 @@ from Tools.Excutor.AERuntimeExcutor import AEFunctional
 from Roles.RoleBase.AERole import AERole
 from Roles.RoleBase.Capability.AEParallelCapability import AEParallelCapability
 from Roles.RoleBase.AEAction.AEActionInfo import AEActionInfo
+from WorkFlows.FlowWork.AEFlowOutput import AEFlowCompleteResult
 
 logger = logging.getLogger(__name__)
 
@@ -40,7 +41,7 @@ class AERoleVerify(AEParallelCapability, AERole):
     def handle_verify_decompose(self, data) -> bool:
         targets = self.parse_tasks(data)
         if not targets:
-            self.flow_complete("无可执行任务")
+            self.flow_complete("无可执行任务", AEFlowCompleteResult.error)
             return True
         if len(targets) == 1:
             self.input.set_goal(targets[0])

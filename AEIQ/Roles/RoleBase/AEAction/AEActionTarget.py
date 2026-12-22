@@ -6,6 +6,7 @@
 import logging
 
 from WorkFlows.FlowWork.AEFlowInfo import AE_CONTENT, AE_CONSTRAINT, AEFlowInfo
+from WorkFlows.FlowWork.AEFlowOutput import AEFlowCompleteResult
 from Roles.RoleBase.AEAction.AEActionType import AEAction
 from Context.Context.AELLMPayload import AELLMPayload, llm_generate
 from Tools.Excutor.AERuntimeExcutor import AEFunctional
@@ -43,10 +44,10 @@ class AEActionTarget(AEFlowInfo):
         if isinstance(data, dict):
             constraint = str(data.get(AE_CONSTRAINT, "") or "").strip()
         if not goal:
-            self.flow_complete("生成 '子任务目标'，llm 未返回")
+            self.flow_complete("生成 '子任务目标'，llm 未返回", AEFlowCompleteResult.error)
             return False
         if not constraint:
-            self.flow_complete("生成 '约束条件'，llm 未返回")
+            self.flow_complete("生成 '约束条件'，llm 未返回", AEFlowCompleteResult.error)
             return False
         if self.input is not None:
             self.input.set_goal(goal)

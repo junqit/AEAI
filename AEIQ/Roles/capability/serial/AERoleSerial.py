@@ -10,6 +10,7 @@ from Roles.RoleBase.Capability.AESerialCapability import AESerialCapability
 from Roles.RoleBase.AERole import AERole
 from Roles.RoleBase.AEAction.AEActionInfo import AEActionInfo
 from Tools.Excutor.AERuntimeExcutor import AEFunctional
+from WorkFlows.FlowWork.AEFlowOutput import AEFlowCompleteResult
 
 logger = logging.getLogger(__name__)
 
@@ -39,7 +40,7 @@ class AERoleSerial(AESerialCapability, AERole):
     def handle_serial(self, data) -> bool:
         targets = self._parse_serial_tasks(data)
         if not targets:
-            self.flow_complete("【当前任务】无法再拆解")
+            self.flow_complete("【当前任务】无法再拆解", AEFlowCompleteResult.error)
             return True
         # 反转串行任务，构建嵌套链：反转后第一个加入当前 flow，下一个添加到 subflow
         reversed_targets = list(reversed(targets))

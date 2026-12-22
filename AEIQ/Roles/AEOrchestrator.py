@@ -50,7 +50,7 @@ class AEOrchestrator(AERoleGather, AERoleExecute,
     def on_flow_start(self, flowInput: Optional[AEFlowInput] = None) -> bool:
         if not super().on_flow_start(flowInput):
             logger.warning("[%s][d=%s] on_flow_start 失败：flow 已启动", self.title, self.deepth)
-            self.flow_complete("flow 已启动，重复启动失败")
+            self.flow_complete("flow 已启动，重复启动失败", AEFlowCompleteResult.error)
             return False
         if self.born_action is not None and self.born_action.has_action:
             self._execute_born_action(self.born_action)
@@ -121,7 +121,7 @@ class AEOrchestrator(AERoleGather, AERoleExecute,
         if not result.has_action:
             raw = str(data.get("action", "") or "").strip() if isinstance(data, dict) else ""
             logger.warning("[%s][d=%s] 未识别的行动 %s，error 终止", self.title, self.deepth, raw)
-            self.flow_complete(f"生成 '行动决策'，llm 未返回：{raw}")
+            self.flow_complete(f"生成 '行动决策'，llm 未返回：{raw}", AEFlowCompleteResult.error)
             return True
 
         action = result.action
@@ -161,7 +161,7 @@ class AEOrchestrator(AERoleGather, AERoleExecute,
         if isinstance(data, dict):
             constraint = str(data.get(AE_CONSTRAINT, "") or "").strip()
         if not constraint:
-            self.flow_complete("生成 '约束条件'，llm 未返回")
+            self.flow_complete("生成 '约束条件'，llm 未返回", AEFlowCompleteResult.error)
             return True
         if self.input is not None:
             self.input.set_constraint(constraint)
@@ -183,8 +183,8 @@ class AEOrchestrator(AERoleGather, AERoleExecute,
             payload.add_system_message("\n".join(catalog_lines))
         action_names = " / ".join(a.value for a in self._available_actions())
         payload.add_user_message(
-            "根据【当前任务】与已有上下文，选择能够解决【当前任务】的下一步 Action。\n"
-            f"可用行动（只能从以下选择，不自创）：{action_names}"
+            "根据【当前任务】与已有上下文，评估当前任务完成情况，选择下一步 Action。\n"
+            f"可用行动：{action_names}"
         )
 
     # ==================== LLM 请求：统一加角色身份与上下文 ====================
@@ -262,7 +262,7 @@ class AEOrchestrator(AERoleGather, AERoleExecute,
         """目标优化回包：super 写入 input.goal；标记 optimize_goal 已执行并清除 catalog；orchestrate。"""
         result = super().receiveOptimizeInput(data)
         if not result:
-            self.flow_complete("生成 '优化目标'，llm 未返回")
+            self.flow_complete("生成 '优化目标'，llm 未返回", AEFlowCompleteResult.error)
             return True
         self.mark_action_used(AEAction.optimize_goal)
         self.clear_action_catalog()

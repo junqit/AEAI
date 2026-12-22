@@ -6,6 +6,7 @@ from WorkFlows.FlowWork.AEFlowInfo import AE_TITLE, AE_RESPONSIBILITY
 from Context.Context.AELLMPayload import AELLMPayload, llm_generate
 from Tools.Excutor.AERuntimeExcutor import AEFunctional
 from WorkFlows.FlowWork.AEFlowInfo import AEFlowInfo
+from WorkFlows.FlowWork.AEFlowOutput import AEFlowCompleteResult
 from Roles.RoleBase.AEAction.AEActionInfo import AEActionInfo
 
 logger = logging.getLogger(__name__)
@@ -46,10 +47,10 @@ class AEActionClarify(AEFlowInfo):
         self.title = data.get(AE_TITLE, "") or ""
         self.responsibility = data.get(AE_RESPONSIBILITY, "") or ""
         if not self.title:
-            self.flow_complete("生成 '角色身份'，llm 未返回")
+            self.flow_complete("生成 '角色身份'，llm 未返回", AEFlowCompleteResult.error)
             return False
         if not self.responsibility:
-            self.flow_complete("生成 '职责范围'，llm 未返回")
+            self.flow_complete("生成 '职责范围'，llm 未返回", AEFlowCompleteResult.error)
             return False
         logger.info(
             "[%s][d=%s] 角色信息就绪:\n"

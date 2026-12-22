@@ -88,7 +88,7 @@ class AEFlow(AEFlowInfo, AEFlowDelegateImpl, AEFlowInterfaceImpl):
             except Exception as e:
                 logger.error("[%s][d=%s] 子 flow 线程异常: %s", child.title, child.deepth, e, exc_info=True)
                 try:
-                    child.flow_complete(f"子 flow 执行异常：{e}")
+                    child.flow_complete(f"子 flow 执行异常：{e}", AEFlowCompleteResult.error)
                 except Exception:
                     pass
         for child in subflows:

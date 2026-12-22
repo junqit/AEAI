@@ -9,6 +9,7 @@ import logging
 from Context.Context.AELLMPayload import AELLMPayload, llm_generate
 from Tools.Excutor.AERuntimeExcutor import AEFunctional
 from WorkFlows.FlowWork.AEFlowInfo import AEFlowInfo
+from WorkFlows.FlowWork.AEFlowOutput import AEFlowCompleteResult
 from Roles.RoleBase.AEAction.AEActionType import AEAction
 
 logger = logging.getLogger(__name__)
@@ -61,7 +62,7 @@ class AEActionCatalog(AEFlowInfo):
             getattr(self, ae_function)(None)
             return
         action_list = "\n".join(f"- {a.value}：{ACTION_DESCRIPTIONS[a]}" for a in actions)
-        catalog = {a.value: llm_generate(f"{a.value} 针对【当前任务】的规则与范围") for a in actions}
+        catalog = {a.value: llm_generate(f"{a.value} 针对【当前任务】的必选条件与禁止事项") for a in actions}
         out_schema = self.generateFlowOutput(ae_function, catalog)
         payload = AELLMPayload(out_schema=out_schema, deepth=self.deepth, temperature=0.3)
         payload.add_user_message(
@@ -84,7 +85,7 @@ class AEActionCatalog(AEFlowInfo):
             if val:
                 self._action_catalog[action.value] = val
         if received == 0:
-            self.flow_complete("生成 '行动规则'，llm 未返回")
+            self.flow_complete("生成 '行动规则'，llm 未返回", AEFlowCompleteResult.error)
             return False
         if received < expected:
             logger.warning("[%s][d=%s] action catalog 不完整：收到 %d/%d，使用部分 catalog",
