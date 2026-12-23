@@ -6,6 +6,7 @@ from fastapi import APIRouter, HTTPException
 from datetime import datetime
 from pydantic import BaseModel
 from typing import Optional, List, Dict, Any
+import json
 import logging
 
 import sys
@@ -155,9 +156,8 @@ async def process_question(request: AEQuestionRequest):
         elapsed = (datetime.now() - start_time).total_seconds()
 
         if result["status"] == "success":
-            response_length = len(result.get("response", "")) if result.get("response") else 0
-            logger.info(f"✅ [Request-{request_id}] 请求完成 - llm_type={request.llm_type}, elapsed={elapsed:.2f}s, response_length={response_length}")
-            logger.debug(f"📝 [Request-{request_id}] 响应内容预览: {result.get('response', '')[:200]}...")
+            content = result.get("content")
+            logger.info(f"✅ [Request-{request_id}] 请求完成 - llm_type={request.llm_type}, elapsed={elapsed:.2f}s, content={json.dumps(content, ensure_ascii=False) if content else ''}")
         else:
             logger.error(f"❌ [Request-{request_id}] 请求失败 - llm_type={request.llm_type}, elapsed={elapsed:.2f}s, error={result.get('error')}")
 
@@ -165,7 +165,7 @@ async def process_question(request: AEQuestionRequest):
         return AEQuestionResponse(
             status=result["status"],
             messages=request.messages,
-            response=result.get("response"),
+            response=content,
             error=result.get("error"),
             llm_type=request.llm_type,
             elapsed_seconds=round(result["elapsed_seconds"], 2),

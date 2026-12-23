@@ -3,6 +3,7 @@ Qwen API 模型类
 封装 Qwen API 的调用、配置和资源管理
 """
 import requests
+import json
 import logging
 from typing import Optional, List, Dict, Any, Callable
 from requests.adapters import HTTPAdapter
@@ -184,57 +185,60 @@ class AEQwenModel:
             if response.status_code == 200:
                 result = response.json()
                 logger.info(f"✅ Qwen API 调用成功 - elapsed={elapsed:.2f}s, status=200")
-
-                # 非流式：拿到完整结果后回调一次最终进度（final=True）
-                content = self._extract_content(result)
-                fire_progress(delta_process, content, effective_max_tokens, True)
-
-                return result
+                parsed_content = self._parse_content(result)
+                return {
+                    "content": parsed_content,
+                    "usage": result.get("usage", {}),
+                }
             else:
                 error_msg = f"请求失败：{response.status_code}"
                 logger.error(f"❌ Qwen API 调用失败 - elapsed={elapsed:.2f}s, status={response.status_code}, error={response.text[:200]}")
-                return {"error": error_msg, "status_code": response.status_code, "response": response.text}
+                return {"content": None, "error": error_msg, "usage": {}}
 
         except requests.exceptions.Timeout as e:
             elapsed = (datetime.now() - start_time).total_seconds()
             logger.error(f"❌ Qwen API 请求超时 - elapsed={elapsed:.2f}s", exc_info=True)
-            return {"error": f"请求超时：{str(e)}"}
+            return {"content": None, "error": f"请求超时：{str(e)}", "usage": {}}
         except requests.exceptions.ConnectionError as e:
             elapsed = (datetime.now() - start_time).total_seconds()
             logger.error(f"❌ Qwen API 连接错误 - elapsed={elapsed:.2f}s, url={url}", exc_info=True)
-            return {"error": f"连接错误：{str(e)}"}
+            return {"content": None, "error": f"连接错误：{str(e)}", "usage": {}}
         except Exception as e:
             elapsed = (datetime.now() - start_time).total_seconds()
             logger.error(f"❌ Qwen API 请求异常 - elapsed={elapsed:.2f}s, error={str(e)}", exc_info=True)
-            return {"error": f"请求异常：{e}"}
+            return {"content": None, "error": f"请求异常：{e}", "usage": {}}
 
     def _extract_content(self, result: Dict[str, Any]) -> str:
-        """
-        从 Qwen API 响应中提取内容文本
-
-        Args:
-            result: API 响应结果
-
-        Returns:
-            str: 提取的内容文本
-        """
+        """从 Qwen API 响应中提取内容文本。"""
         if isinstance(result, dict):
-            # OpenAI 兼容格式：choices[0].message.content
             if "choices" in result and len(result["choices"]) > 0:
                 choice = result["choices"][0]
                 if "message" in choice and "content" in choice["message"]:
                     return choice["message"]["content"]
-            # 备选格式
             if "content" in result:
                 content = result["content"]
-                if isinstance(content, list):
-                    return str(content)
                 return str(content)
             elif "text" in result:
                 return result["text"]
             elif "response" in result:
                 return result["response"]
         return str(result)
+
+    def _parse_content(self, result: Dict[str, Any]):
+        """从响应中提取 content 文本，去掉代码块围栏，解析为 dict（解析失败返回原文）。"""
+        content_text = self._extract_content(result)
+        content_text = content_text.strip()
+        if content_text.startswith("```"):
+            lines = content_text.splitlines()
+            if lines:
+                lines = lines[1:]
+            if lines and lines[-1].strip().startswith("```"):
+                lines = lines[:-1]
+            content_text = "\n".join(lines).strip()
+        try:
+            return json.loads(content_text)
+        except Exception:
+            return content_text
 
     def get_status(self) -> dict:
         """
