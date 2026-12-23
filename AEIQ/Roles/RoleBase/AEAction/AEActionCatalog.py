@@ -66,7 +66,7 @@ class AEActionCatalog(AEFlowInfo):
         payload = AELLMPayload(out_schema=out_schema, deepth=self.deepth, temperature=0.3)
         payload.add_user_message(
             f"围绕【当前任务】，行动列表：{' / '.join(a.value for a in actions)}\n"
-            "每个行动字段客观陈述其适用条件与禁止事项，各行动独立描述，不相互引用。"
+            "每个字段填该行动的适用条件与禁止事项，各行动独立描述，不相互引用。"
         )
         logger.info("[%s][d=%s] 生成 action catalog", self.title, self.deepth)
         self.flow_send_request(payload)

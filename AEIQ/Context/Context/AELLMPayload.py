@@ -92,12 +92,13 @@ class AELLMPayload:
         node, content_template = self._deepest_out_data_node(self.out_schema)
         template_json = json.dumps(content_template, ensure_ascii=False, indent=2)
         instruction = (
-            "以 JSON 格式返回数据：\n"
+            "必须以下面的 JSON 结构返回。\n"
+            "规则：\n"
+            "1. 返回完整 JSON 结构，包含所有字段；\n"
+            "2. 替换 <|描述|> 占位符为实际内容，去掉 <| 和 |> 标记，字段名与结构不变；\n"
+            "3. 数组含单个模板元素时，可生成多个同结构元素，仅限该数组内。\n\n"
+            "JSON 结构：\n"
             + template_json
-            + "\n\n规则："
-            "\n1. 返回上述完整 JSON 结构，包含所有字段；"
-            "\n2. 替换 <|描述|> 占位符为实际内容，去掉 <| 和 |> 标记，字段名与结构保持不变；"
-            "\n3. 数组含单个模板元素时，可生成多个同结构元素，仅限该数组内。"
         )
         messages = self.messages.copy()
         user_messages = [m for m in messages if m.get(AE_ROLE) == AEConentRole.USER.value]
