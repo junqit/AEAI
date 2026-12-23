@@ -88,20 +88,37 @@ class AELLMPayload:
                 break
         return node, child if isinstance(child, (dict, list)) else {}
 
-    # filled 是否包含 template 的所有 key（递归每一层；filled 可多 key，不可少 template 的 key）
-    def _contains_keys(self, filled, template) -> bool:
+    # filled 的字段名包含 template 的字段名则匹配，替换成 template 字段名；不包含返回 None（错误）
+    def _match_and_extract(self, filled, template):
         if isinstance(template, dict):
             if not isinstance(filled, dict):
-                return False
-            return all(k in filled and self._contains_keys(filled[k], v) for k, v in template.items())
+                return None
+            result = {}
+            for k, v in template.items():
+                matched_key = next((fk for fk in filled if k in fk), None)
+                if matched_key is None:
+                    return None
+                if matched_key != k:
+                    logger.warning("fill_content: 字段名替换 %s -> %s", matched_key, k)
+                extracted = self._match_and_extract(filled[matched_key], v)
+                if extracted is None:
+                    return None
+                result[k] = extracted
+            return result
         if isinstance(template, list):
             if not isinstance(filled, list):
-                return False
+                return None
             if not template:
-                return True
+                return filled
             elem = template[0]
-            return all(self._contains_keys(item, elem) for item in filled) if filled else False
-        return True
+            result = []
+            for item in filled:
+                extracted = self._match_and_extract(item, elem)
+                if extracted is None:
+                    return None
+                result.append(extracted)
+            return result
+        return filled
 
     def to_llm_request_dic(self) -> dict:
         node, content_template = self._deepest_out_data_node(self.out_schema)
@@ -132,26 +149,32 @@ class AELLMPayload:
         envelope = copy.deepcopy(self.out_schema)
         node, template = self._deepest_out_data_node(envelope)
         if isinstance(template, dict):
-            if isinstance(filled_content, dict) and self._contains_keys(filled_content, template):
-                node[AE_OUT_DATA] = filled_content
-            else:
-                if filled_content is None:
-                    logger.warning("fill_content: LLM 未返回有效 JSON")
-                elif not isinstance(filled_content, dict):
-                    logger.warning("fill_content: 非 dict（类型=%s）", type(filled_content).__name__)
+            if isinstance(filled_content, dict):
+                matched = self._match_and_extract(filled_content, template)
+                if matched is not None:
+                    node[AE_OUT_DATA] = matched
                 else:
                     logger.warning("fill_content: 字段不匹配（期望含=%s, 实际=%s）", set(template.keys()), set(filled_content.keys()))
-                node[AE_OUT_DATA] = {}
-        elif isinstance(template, list):
-            if isinstance(filled_content, list) and self._contains_keys(filled_content, template):
-                node[AE_OUT_DATA] = filled_content
+                    node[AE_OUT_DATA] = {}
             else:
                 if filled_content is None:
                     logger.warning("fill_content: LLM 未返回有效 JSON")
-                elif not isinstance(filled_content, list):
-                    logger.warning("fill_content: 非 list（类型=%s）", type(filled_content).__name__)
+                else:
+                    logger.warning("fill_content: 非 dict（类型=%s）", type(filled_content).__name__)
+                node[AE_OUT_DATA] = {}
+        elif isinstance(template, list):
+            if isinstance(filled_content, list):
+                matched = self._match_and_extract(filled_content, template)
+                if matched is not None:
+                    node[AE_OUT_DATA] = matched
                 else:
                     logger.warning("fill_content: 数组元素字段不匹配（期望=%s）", set(template[0].keys()) if template and isinstance(template[0], dict) else None)
+                    node[AE_OUT_DATA] = []
+            else:
+                if filled_content is None:
+                    logger.warning("fill_content: LLM 未返回有效 JSON")
+                else:
+                    logger.warning("fill_content: 非 list（类型=%s）", type(filled_content).__name__)
                 node[AE_OUT_DATA] = []
         else:
             logger.warning("fill_content: template 类型非法（类型=%s）", type(template).__name__)

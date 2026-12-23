@@ -91,7 +91,10 @@ class AEScriptRunner:
                 env=env,
             )
         if result.returncode != 0:
-            logger.info("[%s] 脚本执行结果: 失败 returncode=%d", self.interpreter, result.returncode)
+            logger.info(
+                "[%s] 脚本执行结果: 失败 returncode=%d\nstdout: %s\nstderr: %s",
+                self.interpreter, result.returncode, result.stdout.strip(), result.stderr.strip()
+            )
             raise RuntimeError(
                 f"{self.interpreter} 执行失败(returncode={result.returncode})\n"
                 f"  stdout: {result.stdout.strip()}\n"

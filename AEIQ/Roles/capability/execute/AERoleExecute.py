@@ -104,9 +104,11 @@ class AERoleExecute(AERole):
             "timeout": llm_generate("脚本最长执行秒数（整数），超时即终止"),
         })
         payload = AELLMPayload(out_schema=out_schema, deepth=self.deepth, temperature=0.4)
-        user_msg = (
+        payload.add_system_message(
             f"{AEScriptSystem().get_system_info()}\n"
-            f"可写目录：{AEScriptSystem().get_work_dir()}\n\n"
+            f"可写目录 {AEScriptSystem().get_work_dir()}，需要写文件时写入此目录"
+        )
+        user_msg = (
             f"用 {self.type} 编写可独立执行的脚本，达成【当前任务】并在 stdout 产出预期结果。\n\n"
             "输出结构：\n  - script：纯代码\n  - timeout：脚本最长执行秒数（整数），超时即终止\n\n"
             "要求：\n"
