@@ -131,16 +131,21 @@ class AELlmManager:
         try:
             response = await provider.generate(question, think_process, delta_process)
             elapsed = time.time() - start_time
-            return {
-                "response": response,
-                "status": "success",
-                "error": None,
-                "elapsed_seconds": elapsed
-            }
+            # 统一为 {content, usage} 结构
+            if isinstance(response, dict) and "content" in response:
+                result = response
+            elif isinstance(response, dict):
+                result = {"content": response}
+            else:
+                result = {"content": response, "usage": {}}
+            result["status"] = "success"
+            result["error"] = None
+            result["elapsed_seconds"] = elapsed
+            return result
         except Exception as e:
             elapsed = time.time() - start_time
             return {
-                "response": None,
+                "content": None,
                 "status": "error",
                 "error": f"{llm_type.value} 调用失败: {str(e)}",
                 "elapsed_seconds": elapsed

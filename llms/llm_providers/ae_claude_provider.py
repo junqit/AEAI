@@ -56,7 +56,7 @@ class AEClaudeProvider(AEBaseProvider):
 
     def _generate(self, question: AEQuestion,
                   think_process: Optional[Callable[[Dict[str, Any]], None]] = None,
-                  delta_process: Optional[Callable[[Dict[str, Any]], None]] = None) -> str:
+                  delta_process: Optional[Callable[[Dict[str, Any]], None]] = None) -> dict:
         try:
             if not self.is_loaded:
                 self.load()
@@ -72,48 +72,13 @@ class AEClaudeProvider(AEBaseProvider):
                 delta_process=delta_process,
             )
 
-            # 5. 解析响应
-            parsed_result = self._parse_response(result)
-            return parsed_result
+            if isinstance(result, dict) and "error" in result:
+                raise Exception(result["error"])
+            return result
 
         except Exception as e:
             logger.error(f"❌ Claude API 调用失败: {str(e)}", exc_info=True)
             raise Exception(f"Claude API 调用失败: {str(e)}")
-
-    def _parse_response(self, result) -> str:
-        """
-        解析 Claude API 响应
-
-        Args:
-            result: API 响应结果
-
-        Returns:
-            str: 提取的文本内容
-        """
-        if isinstance(result, dict):
-            # Claude API 标准响应格式: {"content": [{"type": "text", "text": "..."}]}
-            if "content" in result:
-                content = result["content"]
-                if isinstance(content, list) and len(content) > 0:
-                    if isinstance(content[0], dict) and "text" in content[0]:
-                        return content[0]["text"]
-                    else:
-                        return str(content[0])
-                else:
-                    return str(content)
-            elif "text" in result:
-                return result["text"]
-            elif "response" in result:
-                return result["response"]
-            else:
-                return str(result)
-        elif isinstance(result, str):
-            # 如果返回的是字符串，检查是否是错误消息
-            if result.startswith("请求失败") or result.startswith("请求异常"):
-                raise Exception(result)
-            return result
-        else:
-            return str(result)
 
     def get_status(self) -> dict:
         """获取提供商状态"""

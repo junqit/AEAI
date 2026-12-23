@@ -51,9 +51,7 @@ class AEBaseProvider(ABC):
         result = await loop.run_in_executor(
             self._get_executor(), self._generate, question, think_process, delta_process
         )
-        logger.info("[%s] 接收 result=%s",
-                    self.name,
-                    result if isinstance(result, str) else json.dumps(result, ensure_ascii=False, indent=2))
+        logger.info("[%s] 接收 result", self.name)
         return result
 
     @abstractmethod

@@ -28,22 +28,11 @@ async def send_llm_request(payload: AELLMPayload) -> dict:
     try:
         client = _get_async_client()
         request_dic = payload.to_llm_request_dic()
-        logger.info("[LLM] 发送请求:\n%s", json.dumps(request_dic["messages"], ensure_ascii=False, indent=2))
+        logger.info("[LLM] 发送请求: %s", json.dumps(request_dic, ensure_ascii=False, indent=2))
         resp = await client.post(LLM_SERVICE_URL, json=request_dic, headers=LLM_HEADERS)
         result = resp.json()
-        reply = result.get("response", "")
-        elapsed = result.get("elapsed_seconds")
-        logger.info(
-            "[LLM] 收到回复: %d chars%s\n%s",
-            len(reply) if reply else 0,
-            f", 耗时: {elapsed:.2f}s" if isinstance(elapsed, (int, float)) else "",
-            reply or "",
-        )
-        usage = result.get("usage") or {}
-        if usage:
-            logger.info("[LLM] token: prompt=%s, completion=%s, total=%s",
-                        usage.get("prompt_tokens", "-"), usage.get("completion_tokens", "-"), usage.get("total_tokens", "-"))
-        filled_content = _parse_content_json(reply)
+        logger.info("[LLM] 接收响应: %s", json.dumps(result, ensure_ascii=False, indent=2))
+        filled_content = result.get("content")
         return payload.fill_content(filled_content)
     except Exception as e:
         logger.error(f"LLM request failed: {e}")

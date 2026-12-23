@@ -3,13 +3,14 @@ Gemini 本地模型类
 封装 Gemini 模型的加载、生成和资源管理
 使用 mlx_lm 库进行模型加载和推理
 """
+import json
 from typing import Optional, List, Dict, Any, Callable
 import logging
 from mlx_lm import load, generate
 from mlx_lm.sample_utils import make_sampler
 
 from AEAiLevel import AEAiLevel
-from common.llm_utils import split_system_messages, fire_progress
+from common.llm_utils import split_system_messages, fire_progress, parse_content_json
 
 # 配置日志
 logging.basicConfig(
@@ -85,7 +86,7 @@ class AEGeminiModel:
         temperature: float = 0.7,
         think_process: Optional[Callable[[Dict[str, Any]], None]] = None,
         delta_process: Optional[Callable[[Dict[str, Any]], None]] = None,
-    ) -> str:
+    ) -> Dict[str, Any]:
         """
         使用 Gemini 模型生成文本（支持 messages 格式）
 
@@ -138,14 +139,19 @@ class AEGeminiModel:
             )
 
             # 响应内容由 AEBaseProvider.generate 统一打印，模型层不再输出
-            parsed = self.parse_output(text=response.strip())
+            raw_text = response.strip()
+            answer_text = self._extract_content(raw_text)
             # 本地非流式：拿到完整结果后回调一次最终进度（final=True）
-            fire_progress(delta_process, parsed["answer"], max_tokens, True)
-            return parsed["answer"]
+            fire_progress(delta_process, answer_text, max_tokens, True)
+            parsed_content = self._parse_content(raw_text)
+            return {
+                "content": parsed_content,
+                "usage": {},
+            }
 
         except Exception as e:
             logger.error(f"❌ Gemini 生成失败: {str(e)}", exc_info=True)
-            raise Exception(f"Gemini 生成失败: {str(e)}")
+            return {"content": None, "error": f"Gemini 生成失败: {str(e)}", "usage": {}}
 
 
     def parse_output(self, text: str) -> Dict[str, str]:
@@ -183,6 +189,15 @@ class AEGeminiModel:
             "think": think.strip(),
             "answer": answer.strip()
         }
+
+    def _extract_content(self, text: str) -> str:
+        """从 mlx 原始输出中提取回答文本（去除思考过程标签）。"""
+        parsed = self.parse_output(text=text)
+        return parsed["answer"]
+
+    def _parse_content(self, text: str):
+        """从原始输出中提取回答文本并解析为 JSON（dict/list），解析失败返回原文。"""
+        return parse_content_json(self._extract_content(text))
 
     def get_status(self) -> dict:
         """

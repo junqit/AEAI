@@ -3,6 +3,8 @@ LLM 消息处理工具（共享）
 
 供 llms 服务各模型在构造网关请求时复用。
 """
+import json
+import re
 from typing import List, Dict, Any, Tuple, Callable
 import logging
 
@@ -115,3 +117,39 @@ def fire_progress(
         logging.getLogger(__name__).warning(
             "⚠️ progress_callback 执行异常: %s", cb_err
         )
+
+
+def parse_content_json(content_text: str) -> Any:
+    """
+    将 LLM 回复文本解析为 JSON（dict/list）。
+
+    处理顺序：
+    1. 裸 JSON：直接解析；
+    2. ```...``` 代码块（纯围栏 JSON 或 markdown 里夹的 json 块）：逐块提取解析；
+    3. 均失败则返回原文（str）。
+
+    Args:
+        content_text: LLM 回复的原始文本
+
+    Returns:
+        解析后的 dict/list，或解析失败时的原文 str
+    """
+    if not content_text:
+        return content_text
+    text = content_text.strip()
+
+    # 1: 裸 JSON，直接解析
+    try:
+        return json.loads(text)
+    except Exception:
+        pass
+
+    # 2: 从 ```...``` 代码块提取（纯围栏 JSON 或 markdown 里夹的 json 块），逐块尝试解析
+    for match in re.finditer(r"```(?:json)?\s*(.*?)\s*```", text, re.DOTALL):
+        try:
+            return json.loads(match.group(1).strip())
+        except Exception:
+            continue
+
+    # 3: 解析失败，返回原文
+    return content_text

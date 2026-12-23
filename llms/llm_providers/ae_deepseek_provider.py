@@ -60,7 +60,7 @@ class AEDeepSeekProvider(AEBaseProvider):
 
     def _generate(self, question: AEQuestion,
                   think_process: Optional[Callable[[Dict[str, Any]], None]] = None,
-                  delta_process: Optional[Callable[[Dict[str, Any]], None]] = None) -> str:
+                  delta_process: Optional[Callable[[Dict[str, Any]], None]] = None) -> dict:
         try:
             if not self.is_loaded:
                 self.load()
@@ -76,48 +76,13 @@ class AEDeepSeekProvider(AEBaseProvider):
                 delta_process=delta_process,
             )
 
-            # 解析响应
-            parsed_result = self._parse_response(result)
-            return parsed_result
+            if isinstance(result, dict) and "error" in result:
+                raise Exception(result["error"])
+            return result
 
         except Exception as e:
             logger.error(f"❌ DeepSeek API 调用失败: {str(e)}", exc_info=True)
             raise Exception(f"DeepSeek API 调用失败: {str(e)}")
-
-    def _parse_response(self, result) -> str:
-        """
-        解析 DeepSeek API 响应
-        接口访问参照 zhipu_provider，响应格式与 Claude 一致（Anthropic 兼容）
-
-        Args:
-            result: API 响应结果
-
-        Returns:
-            str: 提取的文本内容
-        """
-        if isinstance(result, dict):
-            # Anthropic 响应: content 是块数组，可能含 thinking（推理）与 text（结果），取 text 块
-            if "content" in result:
-                content = result["content"]
-                if isinstance(content, list):
-                    for block in content:
-                        if isinstance(block, dict) and block.get("type") == "text" and block.get("text"):
-                            return block["text"]
-                    return str(content)
-                return str(content)
-            elif "text" in result:
-                return result["text"]
-            elif "response" in result:
-                return result["response"]
-            else:
-                return str(result)
-        elif isinstance(result, str):
-            # 如果返回的是字符串，检查是否是错误消息
-            if result.startswith("请求失败") or result.startswith("请求异常"):
-                raise Exception(result)
-            return result
-        else:
-            return str(result)
 
     def get_status(self) -> dict:
         """获取提供商状态"""

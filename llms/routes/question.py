@@ -49,29 +49,13 @@ class AEQuestionRequest(BaseModel):
 
 
 class AEQuestionResponse(BaseModel):
-    """Question 响应模型 - 单个 LLM 响应"""
+    """Question 响应模型 - 透传 result（{content, usage, status, error, elapsed_seconds, llm_type}）"""
+    content: Optional[Any] = None
+    usage: Dict[str, Any] = {}
     status: str
-    messages: List[Dict[str, Any]]  # 请求的消息列表
-    response: Optional[str] = None
     error: Optional[str] = None
-    llm_type: str
     elapsed_seconds: float
-    timestamp: str
-
-    class Config:
-        json_schema_extra = {
-            "example": {
-                "status": "success",
-                "messages": [
-                    {"role": "user", "content": "请解释什么是 Python 装饰器"}
-                ],
-                "response": "装饰器是 Python 中的一种设计模式...",
-                "error": None,
-                "llm_type": "claude",
-                "elapsed_seconds": 1.2,
-                "timestamp": "2026-04-11T12:00:00"
-            }
-        }
+    llm_type: Optional[str] = None
 
 
 router = APIRouter(prefix="/aellms/question", tags=["question"])
@@ -155,22 +139,17 @@ async def process_question(request: AEQuestionRequest):
 
         elapsed = (datetime.now() - start_time).total_seconds()
 
-        if result["status"] == "success":
-            content = result.get("content")
-            logger.info(f"✅ [Request-{request_id}] 请求完成 - llm_type={request.llm_type}, elapsed={elapsed:.2f}s, content={json.dumps(content, ensure_ascii=False) if content else ''}")
-        else:
-            logger.error(f"❌ [Request-{request_id}] 请求失败 - llm_type={request.llm_type}, elapsed={elapsed:.2f}s, error={result.get('error')}")
+        # 补入请求元数据 llm_type，随 result 一起透传返回
+        result["llm_type"] = request.llm_type
 
-        # 返回响应
-        return AEQuestionResponse(
-            status=result["status"],
-            messages=request.messages,
-            response=content,
-            error=result.get("error"),
-            llm_type=request.llm_type,
-            elapsed_seconds=round(result["elapsed_seconds"], 2),
-            timestamp=datetime.now().isoformat()
-        )
+        # 打印整个 result
+        if result.get("status") == "success":
+            logger.info(f"✅ [Request-{request_id}] 请求完成 - llm_type={request.llm_type}, elapsed={elapsed:.2f}s, result={json.dumps(result, ensure_ascii=False)}")
+        else:
+            logger.error(f"❌ [Request-{request_id}] 请求失败 - llm_type={request.llm_type}, elapsed={elapsed:.2f}s, result={json.dumps(result, ensure_ascii=False)}")
+
+        # 返回整个 result（透传 {content, usage, status, error, elapsed_seconds, llm_type}）
+        return result
 
     except HTTPException:
         elapsed = (datetime.now() - start_time).total_seconds()

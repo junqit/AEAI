@@ -10,7 +10,7 @@ from requests.adapters import HTTPAdapter
 from urllib3.util.retry import Retry
 
 from AEAiLevel import AEAiLevel
-from common.llm_utils import fire_progress
+from common.llm_utils import fire_progress, parse_content_json
 
 logger = logging.getLogger(__name__)
 
@@ -225,20 +225,8 @@ class AEQwenModel:
         return str(result)
 
     def _parse_content(self, result: Dict[str, Any]):
-        """从响应中提取 content 文本，去掉代码块围栏，解析为 dict（解析失败返回原文）。"""
-        content_text = self._extract_content(result)
-        content_text = content_text.strip()
-        if content_text.startswith("```"):
-            lines = content_text.splitlines()
-            if lines:
-                lines = lines[1:]
-            if lines and lines[-1].strip().startswith("```"):
-                lines = lines[:-1]
-            content_text = "\n".join(lines).strip()
-        try:
-            return json.loads(content_text)
-        except Exception:
-            return content_text
+        """从响应中提取 content 文本并解析为 JSON（dict/list），解析失败返回原文。"""
+        return parse_content_json(self._extract_content(result))
 
     def get_status(self) -> dict:
         """

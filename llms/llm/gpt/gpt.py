@@ -2,13 +2,14 @@
 GPT API 模型类
 封装 GPT API 的调用、配置和资源管理
 """
+import json
 import re
 import requests
 import logging
 from typing import Optional, List, Dict, Any, Callable
 
 from AEAiLevel import AEAiLevel
-from common.llm_utils import split_system_messages, extract_message_text, fire_progress
+from common.llm_utils import split_system_messages, fire_progress, parse_content_json
 
 logger = logging.getLogger(__name__)
 
@@ -107,18 +108,21 @@ class AEGPTModel:
                 self._strip_thinking(result)
                 logger.info(f"GPT API 调用成功 - model={model}, elapsed={elapsed:.2f}s")
                 # 非流式：拿到完整结果后回调一次最终进度（final=True）
-                fire_progress(
-                    delta_process, extract_message_text(result), max_tokens, True
-                )
-                return result
+                raw_text = self._extract_content(result)
+                fire_progress(delta_process, raw_text, max_tokens, True)
+                parsed_content = self._parse_content(result)
+                return {
+                    "content": parsed_content,
+                    "usage": result.get("usage", {}),
+                }
             else:
                 logger.error(f"GPT API 调用失败 - model={model}, status={response.status_code}, error={response.text[:200]}")
-                return f"请求失败: {response.status_code}"
+                return {"content": None, "error": f"请求失败: {response.status_code}", "usage": {}}
 
         except Exception as e:
             elapsed = (datetime.now() - start_time).total_seconds()
             logger.error(f"GPT API 请求异常 - model={model}, elapsed={elapsed:.2f}s, error={str(e)}")
-            return f"请求异常: {e}"
+            return {"content": None, "error": f"请求异常: {e}", "usage": {}}
 
     @staticmethod
     def _strip_thinking(result: dict):
@@ -126,6 +130,32 @@ class AEGPTModel:
         for item in content:
             if item.get("type") == "text" and item.get("text"):
                 item["text"] = re.sub(r"<think>.*?</think>\s*", "", item["text"], flags=re.DOTALL)
+
+    def _extract_content(self, result: Dict[str, Any]) -> str:
+        """从 Anthropic 兼容响应中提取内容文本。"""
+        if isinstance(result, dict):
+            if "content" in result:
+                content = result["content"]
+                if isinstance(content, list):
+                    parts = []
+                    for block in content:
+                        if isinstance(block, dict) and block.get("type") == "text" and block.get("text"):
+                            parts.append(block["text"])
+                    if parts:
+                        return "".join(parts)
+                    if content:
+                        return str(content[0])
+                elif isinstance(content, str):
+                    return content
+            elif "text" in result:
+                return result["text"]
+            elif "response" in result:
+                return result["response"]
+        return str(result)
+
+    def _parse_content(self, result: Dict[str, Any]):
+        """从响应中提取 content 文本并解析为 JSON（dict/list），解析失败返回原文。"""
+        return parse_content_json(self._extract_content(result))
 
     def get_status(self) -> dict:
         return {

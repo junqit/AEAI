@@ -56,7 +56,7 @@ class AEGeminiProvider(AEBaseProvider):
 
     def _generate(self, question: AEQuestion,
                   think_process: Optional[Callable[[Dict[str, Any]], None]] = None,
-                  delta_process: Optional[Callable[[Dict[str, Any]], None]] = None) -> str:
+                  delta_process: Optional[Callable[[Dict[str, Any]], None]] = None) -> dict:
         try:
             if not self.is_loaded:
                 self.load()
@@ -64,7 +64,7 @@ class AEGeminiProvider(AEBaseProvider):
             messages = self._prepare_messages(question)
 
             # 只传 messages 与 level，模型名/max_tokens/temperature 由 AEGeminiModel 内部决定
-            response = self.gemini_model.generate(
+            result = self.gemini_model.generate(
                 messages=messages,
                 level=question.level,
                 temperature=question.temperature,
@@ -72,12 +72,9 @@ class AEGeminiProvider(AEBaseProvider):
                 delta_process=delta_process,
             )
 
-            # 4. 验证响应是否有效
-            if not response or response.strip() == "":
-                logger.warning("⚠️ Gemini 模型未返回有效响应")
-                return "Gemini 模型未返回有效响应"
-
-            return response
+            if isinstance(result, dict) and "error" in result:
+                raise Exception(result["error"])
+            return result
 
         except Exception as e:
             logger.error(f"❌ Gemini 本地模型调用失败: {str(e)}", exc_info=True)

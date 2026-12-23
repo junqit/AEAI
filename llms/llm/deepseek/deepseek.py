@@ -13,7 +13,7 @@ import logging
 from typing import Optional, List, Dict, Any, Callable
 
 from AEAiLevel import AEAiLevel
-from common.llm_utils import split_system_messages, fire_progress
+from common.llm_utils import split_system_messages, fire_progress, parse_content_json
 
 # 配置日志
 logging.basicConfig(
@@ -297,7 +297,7 @@ class AEDeepSeekModel:
                                     "❌ DeepSeek API 不可重试的客户端错误 - status=%s, error=%s",
                                     response.status_code, response.text[:200],
                                 )
-                                return f"请求失败（不可重试）: {last_error}"
+                                return {"content": None, "error": f"请求失败（不可重试）: {last_error}", "usage": {}}
                             logger.warning(
                                 "⚠️ DeepSeek 调用失败将重试 - status=%s, attempt=%d/%d, %.1fs 后重试, error=%s",
                                 response.status_code, attempt, MAX_RETRY, backoff, response.text[:200],
@@ -310,7 +310,11 @@ class AEDeepSeekModel:
                             logger.info(
                                 f"✅ DeepSeek API 流式调用成功 - model={model}, elapsed={elapsed:.2f}s, status=200, attempt={attempt}"
                             )
-                            return result
+                            parsed_content = self._parse_content(result)
+                            return {
+                                "content": parsed_content,
+                                "usage": result.get("usage", {}),
+                            }
                     finally:
                         response.close()
                 else:
@@ -320,7 +324,13 @@ class AEDeepSeekModel:
                     if response.status_code == 200:
                         result = response.json()
                         logger.info(f"✅ DeepSeek API 调用成功 - model={model}, elapsed={elapsed:.2f}s, status=200, attempt={attempt}")
-                        return result
+                        raw_text = self._extract_content(result)
+                        fire_progress(delta_process, raw_text, max_tokens, True)
+                        parsed_content = self._parse_content(result)
+                        return {
+                            "content": parsed_content,
+                            "usage": result.get("usage", {}),
+                        }
 
                     last_error = f"status={response.status_code}, error={response.text[:200]}"
                     # 4xx 客户端错误（除 429 限流外）不可重试——请求体过大(413)/参数错误(400)等，重试无意义
@@ -329,7 +339,7 @@ class AEDeepSeekModel:
                             "❌ DeepSeek API 不可重试的客户端错误 - status=%s, error=%s",
                             response.status_code, response.text[:200],
                         )
-                        return f"请求失败（不可重试）: {last_error}"
+                        return {"content": None, "error": f"请求失败（不可重试）: {last_error}", "usage": {}}
                     logger.warning(
                         "⚠️ DeepSeek 调用失败将重试 - status=%s, attempt=%d/%d, %.1fs 后重试, error=%s",
                         response.status_code, attempt, MAX_RETRY, backoff, response.text[:200],
@@ -357,7 +367,33 @@ class AEDeepSeekModel:
 
         elapsed = (datetime.now() - start_time).total_seconds()
         logger.error(f"❌ DeepSeek API 重试 {MAX_RETRY} 次仍失败 - elapsed={elapsed:.2f}s, last_error={last_error}")
-        return f"请求失败（重试 {MAX_RETRY} 次）: {last_error}"
+        return {"content": None, "error": f"请求失败（重试 {MAX_RETRY} 次）: {last_error}", "usage": {}}
+
+    def _extract_content(self, result: Dict[str, Any]) -> str:
+        """从 Anthropic 兼容响应中提取内容文本。"""
+        if isinstance(result, dict):
+            if "content" in result:
+                content = result["content"]
+                if isinstance(content, list):
+                    parts = []
+                    for block in content:
+                        if isinstance(block, dict) and block.get("type") == "text" and block.get("text"):
+                            parts.append(block["text"])
+                    if parts:
+                        return "".join(parts)
+                    if content:
+                        return str(content[0])
+                elif isinstance(content, str):
+                    return content
+            elif "text" in result:
+                return result["text"]
+            elif "response" in result:
+                return result["response"]
+        return str(result)
+
+    def _parse_content(self, result: Dict[str, Any]):
+        """从响应中提取 content 文本并解析为 JSON（dict/list），解析失败返回原文。"""
+        return parse_content_json(self._extract_content(result))
 
     def get_status(self) -> dict:
         """

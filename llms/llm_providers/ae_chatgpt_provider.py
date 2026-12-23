@@ -23,7 +23,7 @@ class AEChatGPTProvider(AEBaseProvider):
 
     def _generate(self, question: AEQuestion,
                   think_process: Optional[Callable[[Dict[str, Any]], None]] = None,
-                  delta_process: Optional[Callable[[Dict[str, Any]], None]] = None) -> str:
+                  delta_process: Optional[Callable[[Dict[str, Any]], None]] = None) -> dict:
         if not self.is_loaded:
             self.load()
 
@@ -36,14 +36,9 @@ class AEChatGPTProvider(AEBaseProvider):
             delta_process=delta_process,
         )
 
-        if isinstance(result, str):
-            return result
-
-        content = result.get("content", [])
-        if content and isinstance(content, list):
-            return content[0].get("text", "")
-
-        return str(result)
+        if isinstance(result, dict) and "error" in result:
+            raise Exception(result["error"])
+        return result
 
     def cleanup(self):
         self._gpt.cleanup()
