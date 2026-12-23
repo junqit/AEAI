@@ -106,17 +106,11 @@ class AERoleExecute(AERole):
         payload = AELLMPayload(out_schema=out_schema, deepth=self.deepth, temperature=0.4)
         payload.add_system_message(
             f"{AEScriptSystem().get_system_info()}\n"
-            f"可写目录 {AEScriptSystem().get_work_dir()}，需要写文件时写入此目录"
+            f"可写目录 {AEScriptSystem().get_work_dir()}，任务明确写文件时写入此目录"
         )
         user_msg = (
-            f"用 {self.type} 编写可独立执行的脚本，达成【当前任务】并在 stdout 产出预期结果。\n\n"
-            "输出结构：\n  - script：纯代码\n  - timeout：脚本最长执行秒数（整数），超时即终止\n\n"
-            "要求：\n"
-            "- 解决【当前任务】，不用占位符绕过\n"
-            "- 数据真实获取或计算\n"
-            "- 无人值守执行，无交互输入，参数硬编码或环境变量\n"
-            "- 写文件写入上述可写目录\n"
-            "- stdout 只输出最终结果"
+            f"用 {self.type} 编写完成【当前任务】的脚本，日志与结论通过 stdout 输出。\n\n"
+            "输出结构：\n  - script：脚本代码\n  - timeout：脚本最长执行秒数（整数），超时即终止"
         )
         if self._attempts > 0:
             user_msg += (

@@ -31,7 +31,7 @@ class AELLMPayload:
     # LLM 必须严格按该结构输出（始终存在）
     out_schema: Dict[str, Any]
     deepth: int
-    llm_type: AELLMType = AELLMType.QWEN
+    llm_type: AELLMType = AELLMType.ZHIPU
     level: AEAiLevel = AEAiLevel.default
     temperature: float = 0.7
     _system: List[str] = field(default_factory=list)
@@ -124,11 +124,10 @@ class AELLMPayload:
         node, content_template = self._deepest_out_data_node(self.out_schema)
         template_json = json.dumps(content_template, ensure_ascii=False, indent=2)
         instruction = (
-            "必须以下面的 JSON 结构返回；字段名逐字符精确一致，不得增删改任何字符，包括前缀、后缀、大小写。\n"
+            "必须以下面的完整 JSON 结构返回，字段名逐字符精确一致，不得增删改任何字符。\n"
             "规则：\n"
-            "1. 返回完整 JSON 结构，包含所有字段；\n"
-            "2. 替换 <|描述|> 占位符为实际内容，去掉 <| 和 |> 标记；\n"
-            "3. 数组含单个模板元素时，可生成多个同结构元素，仅限该数组内。\n\n"
+            "1. 替换 <|描述|> 占位符为实际内容，去掉 <| 和 |> 标记；\n"
+            "2. 数组含单个模板元素时，可生成多个同结构元素。\n\n"
             "JSON 结构：\n"
             + template_json
         )
