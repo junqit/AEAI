@@ -172,6 +172,7 @@ class AEQwenModel:
                 "temperature": temperature,
                 "max_tokens": effective_max_tokens,
                 "enable_thinking": False,
+                "response_format": {"type": "json_object"},
             }
 
             logger.info(f"🚀 发送请求到 Qwen API: {url}")
@@ -188,26 +189,26 @@ class AEQwenModel:
                 logger.info("[Qwen] 原始返回: %s", json.dumps(result, ensure_ascii=False, indent=2))
                 parsed_content = self._parse_content(result)
                 return {
-                    "content": parsed_content,
+                    "result": parsed_content,
                     "usage": result.get("usage", {}),
                 }
             else:
                 error_msg = f"请求失败：{response.status_code}"
                 logger.error(f"❌ Qwen API 调用失败 - elapsed={elapsed:.2f}s, status={response.status_code}, error={response.text[:200]}")
-                return {"content": None, "error": error_msg, "usage": {}}
+                return {"result": None, "error": error_msg, "usage": {}}
 
         except requests.exceptions.Timeout as e:
             elapsed = (datetime.now() - start_time).total_seconds()
             logger.error(f"❌ Qwen API 请求超时 - elapsed={elapsed:.2f}s", exc_info=True)
-            return {"content": None, "error": f"请求超时：{str(e)}", "usage": {}}
+            return {"result": None, "error": f"请求超时：{str(e)}", "usage": {}}
         except requests.exceptions.ConnectionError as e:
             elapsed = (datetime.now() - start_time).total_seconds()
             logger.error(f"❌ Qwen API 连接错误 - elapsed={elapsed:.2f}s, url={url}", exc_info=True)
-            return {"content": None, "error": f"连接错误：{str(e)}", "usage": {}}
+            return {"result": None, "error": f"连接错误：{str(e)}", "usage": {}}
         except Exception as e:
             elapsed = (datetime.now() - start_time).total_seconds()
             logger.error(f"❌ Qwen API 请求异常 - elapsed={elapsed:.2f}s, error={str(e)}", exc_info=True)
-            return {"content": None, "error": f"请求异常：{e}", "usage": {}}
+            return {"result": None, "error": f"请求异常：{e}", "usage": {}}
 
     def _extract_content(self, result: Dict[str, Any]) -> str:
         """从 Qwen API 响应中提取 content 文本。"""

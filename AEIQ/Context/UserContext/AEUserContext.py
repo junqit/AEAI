@@ -108,7 +108,7 @@ class AEUserContext:
             1,
         )
         payload.add_system_message(
-            f"运行系统不支持的硬件能力（须通过脚本获取）：{'、'.join(_SYSTEM_UNAVAILABLE)}",
+            f"运行系统不支持的硬件能力：{'、'.join(_SYSTEM_UNAVAILABLE)}",
             2,
         )
         payload.add_system_message(

@@ -49,8 +49,8 @@ class AEQuestionRequest(BaseModel):
 
 
 class AEQuestionResponse(BaseModel):
-    """Question 响应模型 - 透传 result（{content, usage, status, error, elapsed_seconds, llm_type}）"""
-    content: Optional[Any] = None
+    """Question 响应模型 - 透传 result（{result, usage, status, error, elapsed_seconds, llm_type}）"""
+    result: Optional[Any] = None
     usage: Dict[str, Any] = {}
     status: str
     error: Optional[str] = None

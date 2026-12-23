@@ -112,17 +112,17 @@ class AEGPTModel:
                 fire_progress(delta_process, raw_text, max_tokens, True)
                 parsed_content = self._parse_content(result)
                 return {
-                    "content": parsed_content,
+                    "result": parsed_content,
                     "usage": result.get("usage", {}),
                 }
             else:
                 logger.error(f"GPT API 调用失败 - model={model}, status={response.status_code}, error={response.text[:200]}")
-                return {"content": None, "error": f"请求失败: {response.status_code}", "usage": {}}
+                return {"result": None, "error": f"请求失败: {response.status_code}", "usage": {}}
 
         except Exception as e:
             elapsed = (datetime.now() - start_time).total_seconds()
             logger.error(f"GPT API 请求异常 - model={model}, elapsed={elapsed:.2f}s, error={str(e)}")
-            return {"content": None, "error": f"请求异常: {e}", "usage": {}}
+            return {"result": None, "error": f"请求异常: {e}", "usage": {}}
 
     @staticmethod
     def _strip_thinking(result: dict):

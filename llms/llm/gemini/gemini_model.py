@@ -145,13 +145,13 @@ class AEGeminiModel:
             fire_progress(delta_process, answer_text, max_tokens, True)
             parsed_content = self._parse_content(raw_text)
             return {
-                "content": parsed_content,
+                "result": parsed_content,
                 "usage": {},
             }
 
         except Exception as e:
             logger.error(f"❌ Gemini 生成失败: {str(e)}", exc_info=True)
-            return {"content": None, "error": f"Gemini 生成失败: {str(e)}", "usage": {}}
+            return {"result": None, "error": f"Gemini 生成失败: {str(e)}", "usage": {}}
 
 
     def parse_output(self, text: str) -> Dict[str, str]:

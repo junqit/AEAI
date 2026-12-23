@@ -32,7 +32,7 @@ async def send_llm_request(payload: AELLMPayload) -> dict:
         resp = await client.post(LLM_SERVICE_URL, json=request_dic, headers=LLM_HEADERS)
         result = resp.json()
         logger.info("[LLM] 接收响应: %s", json.dumps(result, ensure_ascii=False, indent=2))
-        filled_content = result.get("content")
+        filled_content = result.get("result")
         return payload.fill_content(filled_content)
     except Exception as e:
         logger.error(f"LLM request failed: {e}")

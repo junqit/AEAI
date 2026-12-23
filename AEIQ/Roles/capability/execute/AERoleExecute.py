@@ -8,6 +8,7 @@ import logging
 from dataclasses import field
 from enum import Enum
 
+from Context.Context.AELLMPayload import AELLMPayload
 from WorkFlows.FlowWork.AEFlowInfo import AE_IDENT, AE_CONTENT
 from WorkFlows.FlowWork.AEFlowOutput import AEFlowCompleteResult
 from Tools.Excutor.AERuntimeExcutor import AEFunctional
@@ -25,6 +26,7 @@ class AERoleExecuteFunction(AEFunctional):
     receive_select_type = "receive_select_type"          # 选型回包（type）
     receive_generate = "receive_generate"                # 生成回包（script）
     receive_script_verify = "receive_script_verify"  # 脚本验证回包（score + reason）
+    receive_summary = "receive_summary"              # 脚本验证通过后总结回包
 
 
 class AEScriptType(str, Enum):
@@ -184,6 +186,27 @@ class AERoleExecute(AERole):
             return 30
         return max(1, min(600, n))
 
+    # 验证通过后请求 LLM 汇总脚本执行结论；已有执行结果时 LLM 据其总结。
+    def _summarize_step_result(self) -> None:
+        out_schema = self.generateFlowOutput(AERoleExecuteFunction.receive_summary, self.output.out_schema)
+        payload = AELLMPayload(out_schema=out_schema, deepth=self.deepth, temperature=0.7)
+        content_spec = "结论性表述，准确连贯；结果数据如实照搬，不脱敏、不篡改、不重写，完整、无丢失"
+        user_msg = f"根据【当前任务】整理成 LLM 易于理解的结论。\ncontent 字段：{content_spec}。"
+        if self._current_step.output:
+            user_msg += f"\n\n程序执行结果：\n{self._current_step.output}"
+        payload.add_user_message(user_msg)
+        self.flow_send_request(payload)
+
+    # 脚本执行结论回包：取 content 直接完成 flow
+    def receive_summary(self, data: dict) -> bool:
+        answer = ""
+        if isinstance(data, dict):
+            answer = data.get(AE_CONTENT, "") or ""
+        elif isinstance(data, str):
+            answer = data
+        self.flow_complete(answer)
+        return True
+
     # 脚本验证回包：通过则直接完成；不通过且未达上限则修正重试；达上限则完成并提示需向下拆解
     def receive_script_verify(self, data: dict) -> bool:
         if not isinstance(data, dict):
@@ -192,7 +215,7 @@ class AERoleExecute(AERole):
             self.flow_complete("生成 '评分'，llm 未返回", AEFlowCompleteResult.error)
             return True
         if self._current_step.passed:
-            self.request_summary(AEFunctional.receive_summarize_result, self._current_step.output)
+            self._summarize_step_result()
         else:
             self._attempts += 1
             if self._attempts >= self.MAX_ATTEMPTS:

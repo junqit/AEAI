@@ -150,7 +150,7 @@ class AEZhipuModel:
                     fire_progress(delta_process, raw_text, max_tokens, True)
                     parsed_content = self._parse_content(result)
                     return {
-                        "content": parsed_content,
+                        "result": parsed_content,
                         "usage": result.get("usage", {}),
                     }
 
@@ -161,7 +161,7 @@ class AEZhipuModel:
                         "❌ Zhipu API 不可重试的客户端错误 - status=%s, error=%s",
                         response.status_code, response.text[:200],
                     )
-                    return {"content": None, "error": f"请求失败（不可重试）: {last_error}", "usage": {}}
+                    return {"result": None, "error": f"请求失败（不可重试）: {last_error}", "usage": {}}
                 logger.warning(
                     "⚠️ Zhipu 调用失败将重试 - status=%s, attempt=%d/%d, %.1fs 后重试, error=%s",
                     response.status_code, attempt, MAX_RETRY, backoff, response.text[:200],
@@ -182,7 +182,7 @@ class AEZhipuModel:
 
         elapsed = (datetime.now() - start_time).total_seconds()
         logger.error(f"❌ Zhipu API 重试 {MAX_RETRY} 次仍失败 - elapsed={elapsed:.2f}s, last_error={last_error}")
-        return {"content": None, "error": f"请求失败（重试 {MAX_RETRY} 次）: {last_error}", "usage": {}}
+        return {"result": None, "error": f"请求失败（重试 {MAX_RETRY} 次）: {last_error}", "usage": {}}
 
     def _extract_content(self, result: Dict[str, Any]) -> str:
         """从 Anthropic 兼容响应中提取内容文本。"""

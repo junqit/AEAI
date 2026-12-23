@@ -145,7 +145,7 @@ class AEOrchestrator(AERoleGather, AERoleExecute,
             for k, v in self._action_catalog.items():
                 catalog_lines.append(f"- {k}：{v}")
             payload.add_system_message("\n".join(catalog_lines))
-        action_names = " / ".join(a.value for a in self._available_actions())
+        action_names = "、".join(a.value for a in self._available_actions())
         payload.add_user_message(
             "根据【当前任务】与已有上下文，评估当前任务完成情况，选择下一步 Action。\n"
             f"可用行动：{action_names}\n"

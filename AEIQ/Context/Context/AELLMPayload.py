@@ -88,14 +88,29 @@ class AELLMPayload:
                 break
         return node, child if isinstance(child, (dict, list)) else {}
 
+    # filled 是否包含 template 的所有 key（递归每一层；filled 可多 key，不可少 template 的 key）
+    def _contains_keys(self, filled, template) -> bool:
+        if isinstance(template, dict):
+            if not isinstance(filled, dict):
+                return False
+            return all(k in filled and self._contains_keys(filled[k], v) for k, v in template.items())
+        if isinstance(template, list):
+            if not isinstance(filled, list):
+                return False
+            if not template:
+                return True
+            elem = template[0]
+            return all(self._contains_keys(item, elem) for item in filled) if filled else False
+        return True
+
     def to_llm_request_dic(self) -> dict:
         node, content_template = self._deepest_out_data_node(self.out_schema)
         template_json = json.dumps(content_template, ensure_ascii=False, indent=2)
         instruction = (
-            "必须以下面的 JSON 结构返回。\n"
+            "必须以下面的 JSON 结构返回；字段名逐字符精确一致，不得增删改任何字符，包括前缀、后缀、大小写。\n"
             "规则：\n"
             "1. 返回完整 JSON 结构，包含所有字段；\n"
-            "2. 替换 <|描述|> 占位符为实际内容，去掉 <| 和 |> 标记，字段名与结构不变；\n"
+            "2. 替换 <|描述|> 占位符为实际内容，去掉 <| 和 |> 标记；\n"
             "3. 数组含单个模板元素时，可生成多个同结构元素，仅限该数组内。\n\n"
             "JSON 结构：\n"
             + template_json
@@ -117,7 +132,7 @@ class AELLMPayload:
         envelope = copy.deepcopy(self.out_schema)
         node, template = self._deepest_out_data_node(envelope)
         if isinstance(template, dict):
-            if isinstance(filled_content, dict) and set(filled_content.keys()) == set(template.keys()):
+            if isinstance(filled_content, dict) and self._contains_keys(filled_content, template):
                 node[AE_OUT_DATA] = filled_content
             else:
                 if filled_content is None:
@@ -125,13 +140,10 @@ class AELLMPayload:
                 elif not isinstance(filled_content, dict):
                     logger.warning("fill_content: 非 dict（类型=%s）", type(filled_content).__name__)
                 else:
-                    logger.warning("fill_content: 字段不匹配（期望=%s, 实际=%s）", set(template.keys()), set(filled_content.keys()))
+                    logger.warning("fill_content: 字段不匹配（期望含=%s, 实际=%s）", set(template.keys()), set(filled_content.keys()))
                 node[AE_OUT_DATA] = {}
         elif isinstance(template, list):
-            elem_keys = set(template[0].keys()) if template and isinstance(template[0], dict) else set()
-            if isinstance(filled_content, list) and all(
-                isinstance(item, dict) and set(item.keys()) == elem_keys for item in filled_content
-            ):
+            if isinstance(filled_content, list) and self._contains_keys(filled_content, template):
                 node[AE_OUT_DATA] = filled_content
             else:
                 if filled_content is None:
@@ -139,7 +151,7 @@ class AELLMPayload:
                 elif not isinstance(filled_content, list):
                     logger.warning("fill_content: 非 list（类型=%s）", type(filled_content).__name__)
                 else:
-                    logger.warning("fill_content: 数组元素字段不匹配（期望=%s）", elem_keys)
+                    logger.warning("fill_content: 数组元素字段不匹配（期望=%s）", set(template[0].keys()) if template and isinstance(template[0], dict) else None)
                 node[AE_OUT_DATA] = []
         else:
             logger.warning("fill_content: template 类型非法（类型=%s）", type(template).__name__)
