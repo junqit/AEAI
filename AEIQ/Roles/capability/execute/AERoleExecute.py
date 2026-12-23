@@ -192,7 +192,7 @@ class AERoleExecute(AERole):
             self.flow_complete("生成 '评分'，llm 未返回", AEFlowCompleteResult.error)
             return True
         if self._current_step.passed:
-            self.request_summary(AEFunctional.receive_summarize_result)
+            self.request_summary(AEFunctional.receive_summarize_result, self._current_step.output)
         else:
             self._attempts += 1
             if self._attempts >= self.MAX_ATTEMPTS:
