@@ -5,6 +5,7 @@ LLM 消息处理工具（共享）
 """
 import json
 import re
+from json_repair import repair_json
 from typing import List, Dict, Any, Tuple, Callable
 import logging
 
@@ -151,5 +152,13 @@ def parse_content_json(content_text: str) -> Any:
         except Exception:
             continue
 
-    # 3: 解析失败，返回原文
+    # 3: 文本中夹裸 JSON（思考过程 + JSON 等，无围栏），用 json_repair 提取
+    try:
+        parsed = repair_json(text, return_objects=True)
+        if isinstance(parsed, (dict, list)):
+            return parsed
+    except Exception:
+        pass
+
+    # 4: 解析失败，返回原文
     return content_text

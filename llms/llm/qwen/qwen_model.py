@@ -185,6 +185,7 @@ class AEQwenModel:
             if response.status_code == 200:
                 result = response.json()
                 logger.info(f"✅ Qwen API 调用成功 - elapsed={elapsed:.2f}s, status=200")
+                logger.info("[Qwen] 原始返回: %s", json.dumps(result, ensure_ascii=False, indent=2))
                 parsed_content = self._parse_content(result)
                 return {
                     "content": parsed_content,
@@ -209,20 +210,9 @@ class AEQwenModel:
             return {"content": None, "error": f"请求异常：{e}", "usage": {}}
 
     def _extract_content(self, result: Dict[str, Any]) -> str:
-        """从 Qwen API 响应中提取内容文本。"""
-        if isinstance(result, dict):
-            if "choices" in result and len(result["choices"]) > 0:
-                choice = result["choices"][0]
-                if "message" in choice and "content" in choice["message"]:
-                    return choice["message"]["content"]
-            if "content" in result:
-                content = result["content"]
-                return str(content)
-            elif "text" in result:
-                return result["text"]
-            elif "response" in result:
-                return result["response"]
-        return str(result)
+        """从 Qwen API 响应中提取 content 文本。"""
+        choices = result.get("choices") or []
+        return choices[0].get("message", {}).get("content", "") if choices else ""
 
     def _parse_content(self, result: Dict[str, Any]):
         """从响应中提取 content 文本并解析为 JSON（dict/list），解析失败返回原文。"""

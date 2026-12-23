@@ -141,7 +141,7 @@ class AEOrchestrator(AERoleGather, AERoleExecute,
     def _build_decision_messages(self, payload: "AELLMPayload") -> None:
         """构建 LLM 决策消息：catalog 适用性（system，只读）+ 可用行动与选择指令（user）。"""
         if self._action_catalog:
-            catalog_lines = ["各行动在【当前任务】下的适用性（只读，作为选择依据）："]
+            catalog_lines = ["各行动在【当前任务】下的适用性："]
             for k, v in self._action_catalog.items():
                 catalog_lines.append(f"- {k}：{v}")
             payload.add_system_message("\n".join(catalog_lines))

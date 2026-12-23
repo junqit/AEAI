@@ -61,11 +61,9 @@ class AEActionCatalog(AEFlowInfo):
             logger.info("[%s][d=%s] action catalog 已就绪，跳过生成", self.title, self.deepth)
             getattr(self, ae_function)(None)
             return
-        action_list = "\n".join(f"- {a.value}：{ACTION_DESCRIPTIONS[a]}" for a in actions)
-        catalog = {a.value: llm_generate("该行动在【当前任务】下的适用条件与禁止事项（客观陈述判定条件，不写执行指令）") for a in actions}
+        catalog = {a.value: llm_generate(ACTION_DESCRIPTIONS[a]) for a in actions}
         out_schema = self.generateFlowOutput(ae_function, catalog)
         payload = AELLMPayload(out_schema=out_schema, deepth=self.deepth, temperature=0.3)
-        payload.add_system_message(f"各行动的适用条件与功能：\n{action_list}")
         payload.add_user_message(
             f"围绕【当前任务】，行动列表：{' / '.join(a.value for a in actions)}\n"
             "每个行动字段客观陈述其适用条件与禁止事项，各行动独立描述，不相互引用。"
