@@ -37,8 +37,8 @@ class AEActionComplete(AEFlowInfo):
         payload = AELLMPayload(out_schema=out_schema, deepth=self.deepth, temperature=0.5)
         if self.deepth == DEFAULT_DEEPTH:
             payload.add_user_message(
-                "输出当前任务结果。\n"
-                "synthesis 字段：任务与所得结果融合为最终准确连贯的结论；基于既有事实，不联想臆测；用自然语言表述，连贯、结构清晰，易于阅读理解；不含过程性表述。"
+                "输出【当前任务】的结果。\n"
+                "synthesis 字段：【当前任务】与所得结果融合为最终准确连贯的结论；基于既有事实，不联想臆测；用自然语言表述，连贯、结构清晰，易于阅读理解；不含过程性表述。"
             )
         else:
             payload.add_user_message(
