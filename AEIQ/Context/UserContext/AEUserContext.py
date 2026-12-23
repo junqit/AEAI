@@ -98,7 +98,7 @@ class AEUserContext:
         """在 loop 上 await async LLM，回复到达后回填信封并 dispatch 驱动 flow（与请求同在一个异步线程）。"""
         from ..Context.AELLMClient import send_llm_request
         # system 铁律 + 系统能力，按主体分条 prepend 到最前
-        from Roles.capability.execute.AEScriptSystem import _SYSTEM_UNAVAILABLE
+        from Roles.capability.execute.Script.AEScriptSystem import _SYSTEM_UNAVAILABLE_HARDWARE
         payload.add_system_message(
             "系统无人值守执行：不询问或要求交互确认，所需信息自主获取。",
             0,
@@ -108,7 +108,7 @@ class AEUserContext:
             1,
         )
         payload.add_system_message(
-            f"运行系统不支持的硬件能力：{'、'.join(_SYSTEM_UNAVAILABLE)}",
+            f"运行系统不支持的硬件能力：{'、'.join(_SYSTEM_UNAVAILABLE_HARDWARE)}",
             2,
         )
         payload.add_system_message(

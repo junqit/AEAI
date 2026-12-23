@@ -178,9 +178,9 @@ class AEOrchestrator(AERoleGather, AERoleExecute,
                 payload.add_system_message(
                     "以下含【背景约束】与【当前任务】。\n\n"
                     "规则：\n"
-                    "- 【背景约束】只是上下文，说明任务的演进背景和能力边界，不直接执行。\n"
-                    "- 【当前任务】是唯一需要实际完成并给出结果的目标。\n"
-                    "- 如果背景约束与当前任务冲突，以当前任务为准。",
+                    "- 【背景约束】是上级任务及其约束，仅作上下文，不执行。\n"
+                    "- 【当前任务】是唯一需要完成并给出结果的目标。\n"
+                    "- 两者冲突时，以【当前任务】为准。",
                     0,
                 )
             for result in self.flow_context.get_subflow_results():

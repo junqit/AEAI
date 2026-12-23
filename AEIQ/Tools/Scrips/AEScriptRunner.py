@@ -12,9 +12,8 @@ import logging
 import os
 import platform
 import subprocess
+from enum import Enum
 from typing import Dict, Type, Optional
-
-from Roles.capability.execute.AERoleExecute import AEScriptType
 
 logger = logging.getLogger(__name__)
 
@@ -35,6 +34,13 @@ _SANDBOX_PROFILE = (
 
 # 平台/沙箱不可用告警只打印一次，避免每次执行刷屏
 _sandbox_unavailable_warned = False
+
+
+class AEScriptType(str, Enum):
+    """脚本类型常量枚举"""
+    python = "python"
+    shell = "shell"
+    ruby = "ruby"
 
 
 class AEScriptRunner:
@@ -59,8 +65,8 @@ class AEScriptRunner:
             _sandbox_unavailable_warned = True
         return cmd
 
-    # 执行脚本内容返回 stdout；超时默认 30s，None 不限制；退出码非 0 或未配置抛 RuntimeError
-    def run(self, script_content: str, timeout: Optional[float] = 30) -> str:
+    # 执行脚本内容，返回退出码与程序输出 stdout、stderr；退出码非 0 不抛异常，超时抛 TimeoutExpired
+    def run_capture(self, script_content: str, timeout: Optional[float] = 30) -> dict:
         if not self.interpreter or not self.flag:
             raise RuntimeError(f"{type(self).__name__} 未配置 interpreter/flag")
         command = self._build_command(script_content)
@@ -90,18 +96,27 @@ class AEScriptRunner:
                 stdin=subprocess.DEVNULL,
                 env=env,
             )
-        if result.returncode != 0:
+        return {
+            "returncode": result.returncode,
+            # 确保 stdout、stderr 为字符串
+            "stdout": result.stdout if isinstance(result.stdout, str) else str(result.stdout or ""),
+            "stderr": result.stderr if isinstance(result.stderr, str) else str(result.stderr or ""),
+        }
+
+    # 执行脚本内容返回 stdout；超时默认 30s，None 不限制；退出码非 0 或未配置抛 RuntimeError
+    def run(self, script_content: str, timeout: Optional[float] = 30) -> str:
+        captured = self.run_capture(script_content, timeout)
+        returncode, stdout, stderr = captured["returncode"], captured["stdout"], captured["stderr"]
+        if returncode != 0:
             logger.info(
                 "[%s] 脚本执行结果: 失败 returncode=%d\nstdout: %s\nstderr: %s",
-                self.interpreter, result.returncode, result.stdout.strip(), result.stderr.strip()
+                self.interpreter, returncode, stdout.strip(), stderr.strip()
             )
             raise RuntimeError(
-                f"{self.interpreter} 执行失败(returncode={result.returncode})\n"
-                f"  stdout: {result.stdout.strip()}\n"
-                f"  stderr: {result.stderr.strip()}"
+                f"{self.interpreter} 执行失败(returncode={returncode})\n"
+                f"  stdout: {stdout.strip()}\n"
+                f"  stderr: {stderr.strip()}"
             )
-        # 确保 stdout 为字符串
-        stdout = result.stdout if isinstance(result.stdout, str) else str(result.stdout or "")
         logger.info("[%s] 脚本执行结果: 成功\n%s", self.interpreter, stdout)
         return stdout
 

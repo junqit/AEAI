@@ -65,8 +65,10 @@ class AEScriptStep:
 
     @property
     def output(self) -> str:
-        """执行结果（error 优先，无则 stdout）。"""
-        return self._error if self._error else self._stdout
+        """执行结果：有 error 时为 error 与程序输出，否则为 stdout。"""
+        if self._error and self._stdout:
+            return f"{self._error}\n程序输出：\n{self._stdout}"
+        return self._error or self._stdout
 
     @property
     def passed(self) -> bool:
