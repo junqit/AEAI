@@ -1,4 +1,4 @@
-"""AEActionTarget - 根因生成目标能力 mixin。
+"""AETargetCapability - 根因生成目标能力 mixin。
 
 根据 born_action 的决策原因，请求 LLM 生成单一明确目标；回包按调用方传入的 AEFunction 路由到调用方自己的接收方法，
 由调用方经 apply_target_from_data 写入 input.goal 后 continuation。
@@ -14,7 +14,7 @@ from Tools.Excutor.AERuntimeExcutor import AEFunctional
 logger = logging.getLogger(__name__)
 
 
-class AEActionTarget(AEFlowInfo):
+class AETargetCapability(AEFlowInfo):
     """根因生成目标能力 mixin：根据决策原因请求生成目标，回包路由到调用方自己的接收方法。"""
 
     # 请求 LLM 根据决策原因生成目标；回包按 ae_function 路由到调用方自己的接收方法。

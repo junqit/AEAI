@@ -1,6 +1,6 @@
 """AERole - 角色 Flow 基类（角色属性 + 上下文 hook）。
 
-持有 born_action，继承全部 action 维度能力 mixin（AEActionTarget / AEActionCatalog / AEActionClarify /
+持有 born_action，继承全部 action 维度能力 mixin（AETargetCapability / AEActionCatalog / AEActionClarify /
 AEActionOptimize / AEActionComplete / AEActionAnswer），由 AERole 统一组合使用。
 各 action 继承 AEFlow；title/responsibility 由 AEActionClarify 自带。提供 role_brief / flow_description / flow_complete_info hook。
 """
@@ -9,7 +9,7 @@ from typing import Optional
 
 from WorkFlows.FlowWork.AEFlow import AEFlow
 from Roles.RoleBase.AEAction.AEActionInfo import AEActionInfo
-from Roles.RoleBase.Capability.AEActionTarget import AEActionTarget
+from Roles.RoleBase.Capability.AETargetCapability import AETargetCapability
 from Roles.RoleBase.AEAction.AEActionCatalog import AEActionCatalog
 from Roles.RoleBase.AEAction.AEActionClarify import AEActionClarify
 from Roles.RoleBase.AEAction.AEActionOptimize import AEActionOptimize
@@ -19,7 +19,7 @@ from Roles.RoleBase.AEAction.AEActionAnswer import AEActionAnswer
 logger = logging.getLogger(__name__)
 
 
-class AERole(AEActionTarget, AEActionCatalog, AEActionClarify, AEActionOptimize, AEActionComplete, AEActionAnswer, AEFlow):
+class AERole(AETargetCapability, AEActionCatalog, AEActionClarify, AEActionOptimize, AEActionComplete, AEActionAnswer, AEFlow):
     """角色 Flow 基类：持有 born_action，继承全部 action 维度能力 mixin，
     提供角色上下文 hook（role_brief/flow_description/flow_complete_info）。title/responsibility 由 AEActionClarify 自带。"""
 

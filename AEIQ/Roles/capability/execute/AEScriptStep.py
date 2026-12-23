@@ -16,6 +16,9 @@ class AEScriptStep:
     _score: int = 0
     _reason: str = ""
 
+    # 验证通过分数门槛（> PASS_SCORE 为成功）
+    PASS_SCORE = 90
+
     def __init__(self, script: str = "", stdout: str = "", error: str = "",
                  score: int = 0, reason: str = ""):
         self._script = script
@@ -68,17 +71,21 @@ class AEScriptStep:
     @property
     def passed(self) -> bool:
         """是否通过验证。"""
-        return self._score >= 80
+        return self._score > self.PASS_SCORE
 
-    # 解析验证回包，一次性设置 score + reason
-    def apply_verify_result(self, data: dict) -> None:
-        """从验证回包 data 解析 score + reason，一次性写入。"""
+    # 解析验证回包，一次性设置 score + reason；score 缺失返回 False
+    def apply_verify_result(self, data: dict) -> bool:
+        """从验证回包 data 解析 score + reason，一次性写入；score 缺失返回 False。"""
         if not isinstance(data, dict):
             data = {}
+        score_raw = str(data.get("score", "") or "").strip()
+        if not score_raw:
+            return False
         self._score = self._parse_score(data.get("score"))
         verify_reason = str(data.get("reason", "") or "").strip()
         if verify_reason:
             self._reason = (self._reason + ("；" if self._reason else "") + verify_reason).strip()
+        return True
 
     # 容错解析 0-100 整数分值；失败返回 0
     @staticmethod

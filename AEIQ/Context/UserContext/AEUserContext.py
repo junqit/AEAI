@@ -97,19 +97,23 @@ class AEUserContext:
     async def _do_llm(self, payload) -> None:
         """在 loop 上 await async LLM，回复到达后回填信封并 dispatch 驱动 flow（与请求同在一个异步线程）。"""
         from ..Context.AELLMClient import send_llm_request
-        # system 铁律 + 系统能力，prepend 到最前
+        # system 铁律 + 系统能力，按主体分条 prepend 到最前
         from Roles.capability.execute.AEScriptSystem import _SYSTEM_UNAVAILABLE
         payload.add_system_message(
-            "系统无人值守执行，不得询问或要求交互确认；所需信息须自主获取。\n"
-            "不得编造、臆测或凭空生成未经验证的信息。"
-            "涉及外部数据时须通过脚本获取（运行系统可执行脚本：网络访问、API调用、文件读写、数据处理等）。"
-            "脚本无法获取的，明确说明信息不足。\n"
-            f"运行系统不支持的硬件能力（必须通过脚本获取）: {'、'.join(_SYSTEM_UNAVAILABLE)}",
+            "系统无人值守执行：不询问或要求交互确认，所需信息自主获取。",
             0,
         )
         payload.add_system_message(
-            "涉及真实环境信息（时间、位置、设备、网络、运行环境等）时，以当前系统实际获取到的为准。权限问题说明无权限；其他问题自主解决。",
+            "信息须经验证，不编造、臆测或凭空生成未经验证的内容；外部数据通过脚本获取（网络访问、API调用、文件读写、数据处理等），脚本无法获取的，说明信息不足。",
             1,
+        )
+        payload.add_system_message(
+            f"运行系统不支持的硬件能力（须通过脚本获取）：{'、'.join(_SYSTEM_UNAVAILABLE)}",
+            2,
+        )
+        payload.add_system_message(
+            "真实环境信息包括时间、位置、设备、网络、运行环境，须实时从系统获取，不以模型自身知识或训练时间为准；权限问题说明无权限，其他问题自主解决。",
+            3,
         )
         envelope = await send_llm_request(payload)
         if envelope is None:

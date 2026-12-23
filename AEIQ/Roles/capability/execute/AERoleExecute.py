@@ -42,7 +42,6 @@ class AERoleExecute(AERole):
     """
 
     VALID_TYPES = tuple(t.value for t in AEScriptType)
-    PASS_SCORE = 80
     MAX_ATTEMPTS = 3
 
     type: str = ""
@@ -189,17 +188,19 @@ class AERoleExecute(AERole):
     def receive_script_verify(self, data: dict) -> bool:
         if not isinstance(data, dict):
             data = {}
-        score_raw = str(data.get("score", "") or "").strip()
-        if not score_raw:
+        if not self._current_step.apply_verify_result(data):
             self.flow_complete("生成 '评分'，llm 未返回", AEFlowCompleteResult.error)
             return True
-        self._current_step.apply_verify_result(data)
         if self._current_step.passed:
-            self._complete()
+            self.request_summary(AEFunctional.receive_summarize_result)
         else:
             self._attempts += 1
             if self._attempts >= self.MAX_ATTEMPTS:
-                self.flow_complete("【当前任务】可向下拆解为子任务（脚本多次未通过验证）", AEFlowCompleteResult.error)
+                target = self.input.get_target() if self.input else ""
+                self.flow_complete(
+                    f"目标：{target}\n分数：{self._current_step.score}\n原因：{self._current_step.reason}",
+                    AEFlowCompleteResult.error,
+                )
             else:
                 self._request_generate()
         return True
