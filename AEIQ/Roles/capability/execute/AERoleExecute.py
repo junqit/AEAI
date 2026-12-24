@@ -1,7 +1,7 @@
 """AERoleExecute - 脚本执行能力 mixin。
 
 固定流程：探测环境 → 选脚本类型 → 生成脚本 → 执行 → 验证 → 通过则完成，不通过则回到生成修正。
-各步骤的具体操作（选 type/生成 script/评分 score）由对应步骤的独立 LLM 请求完成。
+各步骤的具体操作（选 script_type/生成 script/评分 score）由对应步骤的独立 LLM 请求完成。
 执行（_run_script）由程序在 generate 后自动触发，验证通过后直接完成。
 """
 import logging
@@ -23,7 +23,7 @@ logger = logging.getLogger(__name__)
 class AERoleExecuteFunction(AEFunctional):
     """AERoleExecute 专属回包功能性方法名。"""
     receive_execute_target = "receive_execute_target"   # 根因生成目标回包接收
-    receive_select_type = "receive_select_type"          # 选型回包（type）
+    receive_select_type = "receive_select_type"          # 选型回包（script_type）
     receive_generate = "receive_generate"                # 生成回包（script）
     receive_script_verify = "receive_script_verify"  # 脚本验证回包（score + reason）
     receive_summary = "receive_summary"              # 脚本验证通过后总结回包
@@ -69,9 +69,9 @@ class AERoleExecute(AERole):
     def _request_select_type(self) -> None:
         from Context.Context.AELLMPayload import AELLMPayload, llm_generate
         out_schema = self.generateFlowOutput(AERoleExecuteFunction.receive_select_type, {
-            "type": llm_generate("选择的脚本类型"),
-            "write": llm_generate("是否需要写文件或数据"),
-            "reason": llm_generate("选择的原因"),
+            "script_type": llm_generate("选择的脚本类型"),
+            "need_write": llm_generate("是否需要写文件或数据"),
+            "choice_reason": llm_generate("选择的原因"),
         })
         payload = AELLMPayload(out_schema=out_schema, deepth=self.deepth, temperature=0.3)
         # 当前系统信息与各脚本类型的信息各自作为独立的 system message
@@ -81,9 +81,9 @@ class AERoleExecute(AERole):
         payload.add_user_message(
             "根据当前系统、脚本、工具链，选择准确快速完成【当前任务】的脚本类型。\n"
             "输出参数：\n"
-            "- type：选择的脚本类型\n"
-            "- write：是否需要写文件或数据\n"
-            "- reason：选择的原因"
+            "- script_type：选择的脚本类型\n"
+            "- need_write：是否需要写文件或数据\n"
+            "- choice_reason：选择的原因"
         )
         logger.info("[%s][d=%s] 请求 LLM 选脚本类型", self.title, self.deepth)
         self.flow_send_request(payload)
@@ -112,15 +112,15 @@ class AERoleExecute(AERole):
     def receive_select_type(self, data: dict) -> bool:
         if not isinstance(data, dict):
             data = {}
-        type_value = data.get("type")
-        type_value = type_value.value if isinstance(type_value, AEScriptType) else type_value
-        if not type_value:
+        script_type = data.get("script_type")
+        script_type = script_type.value if isinstance(script_type, AEScriptType) else script_type
+        if not script_type:
             self.flow_complete("生成 '脚本类型'，llm 未返回", AEFlowCompleteResult.error)
             return True
-        if type_value not in self.VALID_TYPES:
-            self.flow_complete(f"生成 '脚本类型'，llm 返回非法值：{type_value}", AEFlowCompleteResult.error)
+        if script_type not in self.VALID_TYPES:
+            self.flow_complete(f"生成 '脚本类型'，llm 返回非法值：{script_type}", AEFlowCompleteResult.error)
             return True
-        self._script = AEScript(type_value, write=self._parse_write(data.get("write")))
+        self._script = AEScript(script_type, write=self._parse_write(data.get("need_write")))
         logger.info("[%s][d=%s] 选定脚本类型: %s，是否需要写文件: %s", self.title, self.deepth, self._script.script_type, self._script.write)
         self._request_generate()
         return True
@@ -187,7 +187,7 @@ class AERoleExecute(AERole):
         self._script.run(script, timeout)
         step = self._script.get_last_step()
         if step.error:
-            logger.error("[%s][d=%s] 脚本执行失败(type=%s): %s", self.title, self.deepth, self._script.script_type, step.error)
+            logger.error("[%s][d=%s] 脚本执行失败(script_type=%s): %s", self.title, self.deepth, self._script.script_type, step.error)
         # script + 执行结果作为一次完整 LLM response 记入 flowContext.llm_history（验证方经历史上下文可见）
         self.flow_context.record_llm_response(f"{script}\n程序输出：\n{step.output}")
         self._request_verify()
