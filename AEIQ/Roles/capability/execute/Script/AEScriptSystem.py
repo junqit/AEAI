@@ -29,7 +29,6 @@ _SYSTEM_UNAVAILABLE_HARDWARE = [
     "蓝牙",
     "摄像头",
     "传感器",
-    "短信电话",
     "NFC",
     "生物识别",
     "USB 设备",

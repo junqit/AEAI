@@ -134,12 +134,13 @@ class AELLMPayload:
         messages = self.messages.copy()
         user_messages = [m for m in messages if m.get(AE_ROLE) == AEConentRole.USER.value]
         non_user = [m for m in messages if m.get(AE_ROLE) != AEConentRole.USER.value]
-        # 返回要求（含 JSON 结构）作为 system message；user message 的内容之后列举输出结构，没有 user message 时单独作为 user message
+        # 返回要求（含 JSON 结构）作为 system message；user message 的内容之后说明必须按 JSON 结构输出并列出结构，没有 user message 时单独作为 user message
+        structure = f"必须按下面的 JSON 结构输出：\n{template_json}"
         non_user.append({AE_ROLE: AEConentRole.SYSTEM.value, AE_CONTENT: instruction})
         if user_messages:
-            user_messages[-1][AE_CONTENT] = f"{user_messages[-1][AE_CONTENT]}\n\n{template_json}"
+            user_messages[-1][AE_CONTENT] = f"{user_messages[-1][AE_CONTENT]}\n\n{structure}"
         else:
-            user_messages.append({AE_ROLE: AEConentRole.USER.value, AE_CONTENT: template_json})
+            user_messages.append({AE_ROLE: AEConentRole.USER.value, AE_CONTENT: structure})
         # 内部消息的内容字段名为 AE_CONTENT；模型接口规定为 content，发送前在此转换
         messages = [{AE_ROLE: m[AE_ROLE], "content": m[AE_CONTENT]} for m in non_user + user_messages]
         return {
