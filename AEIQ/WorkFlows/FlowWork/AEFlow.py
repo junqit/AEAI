@@ -40,10 +40,10 @@ class AEFlow(AEFlowInfo, AEFlowDelegateImpl, AEFlowInterfaceImpl):
 
     # ==================== 接口实现 ====================
 
-    # 子 flow 完成通知：success 记录结果到 flow_context，error 不记录；其余交 super 路由
+    # 子 flow 完成通知：结果（成功或失败）记录到 flow_context；其余交 super 路由
     def receive_flow_complete(self, flowOutput) -> bool:
         sub_flow = self.sub_flow_manager.get_flow(flowOutput.source_ident)
-        if sub_flow is not None and flowOutput.result == AEFlowCompleteResult.success:
+        if sub_flow is not None:
             self.flow_context.record_subflow_result(sub_flow)
         return super().receive_flow_complete(flowOutput)
 

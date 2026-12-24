@@ -28,7 +28,7 @@ class AEActionAnswer(AEFlowInfo):
         if self.deepth == DEFAULT_DEEPTH:
             content_spec = "结论性表述，准确连贯；自然语言，易于阅读"
         else:
-            content_spec = "结论性表述，准确连贯；结果数据如实照搬，不脱敏、不篡改、不重写，完整、无丢失"
+            content_spec = "【当前任务】与已有结果融合为最终准确连贯的结论；与【当前任务】直接相关的信息与数据，相关数据值如实照搬，不脱敏、不篡改、不重写，完整、无丢失"
         # 输出结构沿用 flow 自身的 out_schema，只把 content 字段的说明换成对结论的要求
         out_data = dict(self.output.out_schema)
         if AE_CONTENT in out_data:

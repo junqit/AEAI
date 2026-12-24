@@ -109,7 +109,7 @@ class AEUserContext:
             1,
         )
         payload.add_system_message(
-            f"当前运行系统不提供以下硬件接口，无法通过任何脚本或系统调用获取：{'、'.join(_SYSTEM_UNAVAILABLE_HARDWARE)}。不得尝试调用。",
+            f"当前运行系统不提供 GPS、蓝牙、摄像头、传感器、NFC、生物识别、USB 等硬件接口，无法获取这些硬件数据；文本、网络、系统配置、环境变量等非硬件信息可通过脚本获取。",
             2,
         )
         payload.add_system_message(
