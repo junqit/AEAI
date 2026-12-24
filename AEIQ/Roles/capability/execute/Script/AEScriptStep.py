@@ -80,10 +80,11 @@ class AEScriptStep:
         """从验证回包 data 解析 score + reason，一次性写入；score 缺失返回 False。"""
         if not isinstance(data, dict):
             data = {}
-        score_raw = str(data.get("score", "") or "").strip()
-        if not score_raw:
+        score = data.get("score")
+        # 仅在评分缺失或为空字符串时视为未返回；数字 0 是合法分值
+        if score is None or (isinstance(score, str) and not score.strip()):
             return False
-        self._score = self._parse_score(data.get("score"))
+        self._score = self._parse_score(score)
         verify_reason = str(data.get("reason", "") or "").strip()
         if verify_reason:
             self._reason = (self._reason + ("；" if self._reason else "") + verify_reason).strip()

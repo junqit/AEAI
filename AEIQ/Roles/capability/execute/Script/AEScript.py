@@ -46,10 +46,7 @@ class AEScript:
             else:
                 step.stdout = captured["stdout"]
         self._steps.append(step)
-        if step.error:
-            logger.info("[AEScript] %s 脚本执行失败: %s", self.script_type, step.error)
-        else:
-            logger.info("[AEScript] %s 脚本执行成功", self.script_type)
+        logger.info("[AEScript] %s 脚本执行结果: %s\n程序输出:\n%s", self.script_type, step.error or "成功", step.stdout)
 
     # 最近一次执行的步骤；尚未执行时返回 None
     def get_last_step(self) -> Optional[AEScriptStep]:
