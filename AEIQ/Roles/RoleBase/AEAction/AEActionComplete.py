@@ -31,14 +31,17 @@ class AEActionComplete(AEFlowInfo):
         """输出最终结果到 flow.output。LLM 判定 complete：发 LLM 汇总（llm_history + subflow 结果），synthesis 空兜底。"""
         # 发 LLM 汇总历次交互 + subflow 结果（flow_send_request 自动加 llm_history + subflow_results 到消息）
         # synthesis 空 input.goal 兜底在 receive_complete_synthesis
+        if self.deepth == DEFAULT_DEEPTH:
+            synthesis_spec = "【当前任务】与所得结果融合为最终准确连贯的结论；基于既有事实，不联想臆测；用自然语言表述，连贯、结构清晰，易于阅读理解；不含过程性表述"
+            user_msg = "输出【当前任务】的结果。"
+        else:
+            synthesis_spec = "【当前任务】与已有结果融合为最终准确连贯的结论；与【当前任务】直接相关的信息与数据，相关数据值如实照搬，不脱敏、不篡改、不重写，完整、无丢失"
+            user_msg = "根据【当前任务】与已有结果，汇总为完整结论。"
         out_schema = self.generateFlowOutput(AEActionCompleteFunction.receive_complete_synthesis, {
-            "synthesis": llm_generate("综合已有上下文与所有任务结果，给出最终结论"),
+            "synthesis": llm_generate(synthesis_spec),
         })
         payload = AELLMPayload(out_schema=out_schema, deepth=self.deepth, temperature=0.5)
-        if self.deepth == DEFAULT_DEEPTH:
-            payload.add_user_message("输出【当前任务】的结果。")
-        else:
-            payload.add_user_message("根据【当前任务】与已有结果，汇总为完整结论。")
+        payload.add_user_message(user_msg)
         logger.info("[%s][d=%s] 请求 LLM 汇总（llm_history + subflow 结果）", self.title, self.deepth)
         self.flow_send_request(payload)
 

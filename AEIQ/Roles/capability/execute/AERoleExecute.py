@@ -191,7 +191,7 @@ class AERoleExecute(AERole):
     def _request_verify(self) -> None:
         from Context.Context.AELLMPayload import AELLMPayload, llm_generate
         out_schema = self.generateFlowOutput(AERoleExecuteFunction.receive_script_verify, {
-            "score": llm_generate("0-100 整数分值"),
+            "score": llm_generate("0-100 整数分值，100 为完全符合"),
             "reason": llm_generate("不达标原因；达标留空"),
         })
         payload = AELLMPayload(out_schema=out_schema, deepth=self.deepth, temperature=0.3)
@@ -229,7 +229,12 @@ class AERoleExecute(AERole):
 
     # 验证通过后请求 LLM 汇总脚本执行结论；已有执行结果时 LLM 据其总结。
     def _summarize_step_result(self) -> None:
-        out_schema = self.generateFlowOutput(AERoleExecuteFunction.receive_summary, self.output.out_schema)
+        from Context.Context.AELLMPayload import AELLMPayload, llm_generate
+        # 输出结构沿用 flow 自身的 out_schema，只把 content 字段的说明换成对结论的要求
+        out_data = dict(self.output.out_schema)
+        if AE_CONTENT in out_data:
+            out_data[AE_CONTENT] = llm_generate("结论性表述，准确连贯；结果数据如实照搬，不脱敏、不篡改、不重写，完整、无丢失")
+        out_schema = self.generateFlowOutput(AERoleExecuteFunction.receive_summary, out_data)
         payload = AELLMPayload(out_schema=out_schema, deepth=self.deepth, temperature=0.7)
         user_msg = "根据【当前任务】整理成 LLM 易于理解的结论。"
         step = self._script.get_last_step()

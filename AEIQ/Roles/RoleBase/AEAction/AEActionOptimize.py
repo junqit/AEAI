@@ -33,7 +33,7 @@ class AEActionOptimize(AEFlowInfo):
             return
         out_schema = self.generateFlowOutput(AEActionOptimizeFunction.receiveOptimizeInput, {
             AE_CONTENT: llm_generate("优化后的目标（只填目标，不含约束）"),
-            AE_CONSTRAINT: llm_generate("针对优化后的目标的子任务约束（只填约束）"),
+            AE_CONSTRAINT: llm_generate("针对优化后的目标的子任务约束，子任务须遵守，围绕【当前任务】、与【当前任务】直接相关，客观陈述，不含输出格式规则（只填约束）"),
         })
         payload = AELLMPayload(out_schema=out_schema, deepth=self.deepth, temperature=0.3)
         payload.add_user_message(

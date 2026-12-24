@@ -7,8 +7,8 @@ AEActionAnswer - LLM 作答能力 mixin。
 """
 import logging
 
-from Context.Context.AELLMPayload import AELLMPayload
-from WorkFlows.FlowWork.AEFlowInfo import AE_CONTENT, AE_IDENT
+from Context.Context.AELLMPayload import AELLMPayload, llm_generate
+from WorkFlows.FlowWork.AEFlowInfo import AE_CONTENT, AE_IDENT, DEFAULT_DEEPTH
 from Tools.Excutor.AERuntimeExcutor import AEFunctional
 from WorkFlows.FlowWork.AEFlowInfo import AEFlowInfo
 from WorkFlows.FlowWork.AEFlowOutput import AEFlowCompleteResult
@@ -25,7 +25,15 @@ class AEActionAnswer(AEFlowInfo):
             logger.warning("[%s][d=%s] 生成 '回答'，llm 未返回，以错误完成本 flow 避免卡死", self.title, self.deepth)
             self.flow_complete("生成 '回答'，llm 未返回", AEFlowCompleteResult.error)
             return False
-        out_schema = self.generateFlowOutput(AEFunctional.receive_summarize_result, self.output.out_schema)
+        if self.deepth == DEFAULT_DEEPTH:
+            content_spec = "结论性表述，准确连贯；自然语言，易于阅读"
+        else:
+            content_spec = "结论性表述，准确连贯；结果数据如实照搬，不脱敏、不篡改、不重写，完整、无丢失"
+        # 输出结构沿用 flow 自身的 out_schema，只把 content 字段的说明换成对结论的要求
+        out_data = dict(self.output.out_schema)
+        if AE_CONTENT in out_data:
+            out_data[AE_CONTENT] = llm_generate(content_spec)
+        out_schema = self.generateFlowOutput(AEFunctional.receive_summarize_result, out_data)
         payload = AELLMPayload(out_schema=out_schema, deepth=self.deepth, temperature=0.7)
         payload.add_user_message("根据【当前任务】作答。")
         self.flow_send_request(payload)
