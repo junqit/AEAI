@@ -65,7 +65,13 @@ class AEActionCatalog(AEFlowInfo):
         out_schema = self.generateFlowOutput(ae_function, catalog)
         payload = AELLMPayload(out_schema=out_schema, deepth=self.deepth, temperature=0.3)
         payload.add_user_message(
-            "围绕【当前任务】，每个字段填该行动的适用条件与禁止事项，各行动独立描述，不相互引用。\n"
+            "围绕【当前任务】，为 JSON 结构中的每个字段写两段描述：必选、不做，每个字段对应一个行动。\n"
+            "\n"
+            "要求：\n"
+            "1. 必选写必须选择该行动的条件；不做写该行动不涉及、不负责、不应执行的内容。\n"
+            "2. 只描述行动本身，不评价当前任务是否满足条件、是否需要或适合该行动。\n"
+            "3. 每个行动独立描述，不引用其他行动，不比较优劣。\n"
+            "4. 每个字段只写必选、不做两段内容，不写选择结果、推荐或总结。\n"
             f"行动包括 {len(actions)} 个，行动名 {' '.join(a.value for a in actions)}"
         )
         logger.info("[%s][d=%s] 生成 action catalog", self.title, self.deepth)

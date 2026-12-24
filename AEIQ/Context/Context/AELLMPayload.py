@@ -12,16 +12,16 @@ from WorkFlows.FlowWork.AEFlowInfo import AE_CONTENT
 logger = logging.getLogger(__name__)
 
 
-# LLM 生成占位符：<|描述|>；发送时作模板占位，回包由 LLM 替换
+# LLM 生成占位符：{{描述}}；发送时作模板占位，回包由 LLM 替换
 def llm_generate(description: str = "描述信息") -> str:
-    return f"<|{description}|>"
+    return "{{" + description + "}}"
 
 
-# 占位符正则：<|...|> 形式的字符串均为 LLM 占位符
-LLM_PLACEHOLDER_RE = re.compile(r"^<\|(.+)\|>$")
+# 占位符正则：{{...}} 形式的字符串均为 LLM 占位符
+LLM_PLACEHOLDER_RE = re.compile(r"^\{\{(.+)\}\}$")
 
 
-# 判断 value 是否为 LLM 占位符（<|描述|> 形式）
+# 判断 value 是否为 LLM 占位符（{{描述}} 形式）
 def is_llm_placeholder(value: Any) -> bool:
     return isinstance(value, str) and bool(LLM_PLACEHOLDER_RE.match(value))
 
@@ -31,7 +31,7 @@ class AELLMPayload:
     # LLM 必须严格按该结构输出（始终存在）
     out_schema: Dict[str, Any]
     deepth: int
-    llm_type: AELLMType = AELLMType.ZHIPU
+    llm_type: AELLMType = AELLMType.QWEN
     level: AEAiLevel = AEAiLevel.default
     temperature: float = 0.7
     _system: List[str] = field(default_factory=list)
@@ -126,7 +126,7 @@ class AELLMPayload:
         instruction = (
             "必须以下面的完整 JSON 结构返回。所有键名必须原样保留，逐字符一致，不得省略、不得留空、不得改名。\n"
             "规则：\n"
-            "1. <| 与 |> 以及它们之间的文字只是占位符，输出时将整个占位符替换为对应的实际内容；\n"
+            "1. {{ 与 }} 以及它们之间的文字只是占位符，输出时将整个占位符替换为对应的实际内容；\n"
             "2. 数组含单个模板元素时，可生成多个同结构元素。\n\n"
             "JSON 结构：\n"
             + template_json
@@ -140,7 +140,8 @@ class AELLMPayload:
             user_messages[-1][AE_CONTENT] = f"{user_messages[-1][AE_CONTENT]}\n\n{template_json}"
         else:
             user_messages.append({AE_ROLE: AEConentRole.USER.value, AE_CONTENT: template_json})
-        messages = non_user + user_messages
+        # 内部消息的内容字段名为 AE_CONTENT；模型接口规定为 content，发送前在此转换
+        messages = [{AE_ROLE: m[AE_ROLE], "content": m[AE_CONTENT]} for m in non_user + user_messages]
         return {
             "messages": messages,
             "llm_type": self.llm_type.value,

@@ -26,7 +26,7 @@ AE_TITLE = "title"
 AE_RESPONSIBILITY = "responsibility"
 
 # 输出数据内默认 answer 字段名
-AE_CONTENT = "content"
+AE_CONTENT = "response"
 
 # 约束字段名
 AE_CONSTRAINT = "constraint"
