@@ -27,6 +27,7 @@ class AERoleExecuteFunction(AEFunctional):
     receive_generate = "receive_generate"                # 生成回包（script）
     receive_script_verify = "receive_script_verify"  # 脚本验证回包（score + reason）
     receive_summary = "receive_summary"              # 脚本验证通过后总结回包
+    receive_failure_summary = "receive_failure_summary"  # 脚本多次未通过验证后失败原因回包
 
 
 class AERoleExecute(AERole):
@@ -130,7 +131,7 @@ class AERoleExecute(AERole):
             "script": llm_generate("可执行的脚本文本"),
             "timeout": llm_generate("脚本最长执行秒数（整数），超时即终止"),
         })
-        payload = AELLMPayload(out_schema=out_schema, deepth=self.deepth, temperature=0.4)
+        payload = AELLMPayload(out_schema=out_schema, deepth=self.deepth, temperature=0.2)
         user_msg = (
             f"脚本背景信息：{self._script.get_background_info()}\n\n"
             "根据脚本背景信息，编写完成【当前任务】的脚本，日志与结论通过 stdout 输出。"
@@ -189,7 +190,7 @@ class AERoleExecute(AERole):
             "score": llm_generate("0-100 整数分值，100 为完全符合"),
             "reason": llm_generate("不达标原因；达标留空"),
         })
-        payload = AELLMPayload(out_schema=out_schema, deepth=self.deepth, temperature=0.3)
+        payload = AELLMPayload(out_schema=out_schema, deepth=self.deepth, temperature=0.2)
         step = self._script.get_last_step()
         payload.add_user_message(
             "评判执行结果是否达成【当前任务】。\n"
@@ -211,11 +212,7 @@ class AERoleExecute(AERole):
         if step.passed:
             self._summarize_step_result()
         elif self._script.get_attempts() >= self.MAX_ATTEMPTS:
-            target = self.input.get_target() if self.input else ""
-            failure = f"执行完成目标 {target} 的脚本 {self._script.get_attempts()} 次，均失败。"
-            if step.reason:
-                failure += f"\n失败的原因 {step.reason}"
-            self.flow_complete(failure, AEFlowCompleteResult.error)
+            self._summarize_failure()
         else:
             self._request_generate()
         return True
@@ -230,7 +227,7 @@ class AERoleExecute(AERole):
         if AE_CONTENT in out_data:
             out_data[AE_CONTENT] = llm_generate("结论性表述，准确连贯；结果数据如实照搬，不脱敏、不篡改、不重写，完整、无丢失")
         out_schema = self.generateFlowOutput(AERoleExecuteFunction.receive_summary, out_data)
-        payload = AELLMPayload(out_schema=out_schema, deepth=self.deepth, temperature=0.7)
+        payload = AELLMPayload(out_schema=out_schema, deepth=self.deepth, temperature=0.5)
         user_msg = "根据【当前任务】整理成 LLM 易于理解的结论。"
         step = self._script.get_last_step()
         if step.output:
@@ -246,4 +243,32 @@ class AERoleExecute(AERole):
         elif isinstance(data, str):
             answer = data
         self.flow_complete(answer)
+        return True
+
+    # 多次未通过验证时，请求 LLM 说明脚本类型与各次未通过验证的原因
+    def _summarize_failure(self) -> None:
+        from Context.Context.AELLMPayload import AELLMPayload, llm_generate
+        out_data = dict(self.output.out_schema)
+        if AE_CONTENT in out_data:
+            out_data[AE_CONTENT] = llm_generate(f"脚本类型 {self._script.script_type}，使用过的方法，以及这些方法未能完成的内容，只陈述事实，供上级任务再次选择行动时参考")
+        out_schema = self.generateFlowOutput(AERoleExecuteFunction.receive_failure_summary, out_data)
+        payload = AELLMPayload(out_schema=out_schema, deepth=self.deepth, temperature=0.5)
+        attempts = "\n\n".join(f"第 {i} 次：\n{step.to_prompt()}" for i, step in enumerate(self._script.get_steps(), 1))
+        user_msg = (
+            f"【当前任务】的 {self._script.script_type} 脚本执行 {self._script.get_attempts()} 次，均未通过验证。"
+            f"\n\n各次执行情况：\n{attempts}"
+        )
+        payload.add_user_message(user_msg)
+        self.flow_send_request(payload)
+
+    # 失败原因回包：以说明的原因完成 flow；LLM 未返回时使用默认说明
+    def receive_failure_summary(self, data: dict) -> bool:
+        summary = ""
+        if isinstance(data, dict):
+            summary = str(data.get(AE_CONTENT, "") or "").strip()
+        elif isinstance(data, str):
+            summary = data.strip()
+        if not summary:
+            summary = f"【当前任务】的 {self._script.script_type} 脚本执行 {self._script.get_attempts()} 次，均未通过验证。"
+        self.flow_complete(summary, AEFlowCompleteResult.error)
         return True

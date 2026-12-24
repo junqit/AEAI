@@ -52,6 +52,10 @@ class AEScript:
     def get_last_step(self) -> Optional[AEScriptStep]:
         return self._steps[-1] if self._steps else None
 
+    # 全部执行步骤，按执行顺序
+    def get_steps(self) -> List[AEScriptStep]:
+        return list(self._steps)
+
     # 已执行的次数
     def get_attempts(self) -> int:
         return len(self._steps)

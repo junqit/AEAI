@@ -34,7 +34,7 @@ class AEActionAnswer(AEFlowInfo):
         if AE_CONTENT in out_data:
             out_data[AE_CONTENT] = llm_generate(content_spec)
         out_schema = self.generateFlowOutput(AEFunctional.receive_summarize_result, out_data)
-        payload = AELLMPayload(out_schema=out_schema, deepth=self.deepth, temperature=0.7)
+        payload = AELLMPayload(out_schema=out_schema, deepth=self.deepth, temperature=0.5)
         payload.add_user_message("根据【当前任务】作答。")
         self.flow_send_request(payload)
         return True
