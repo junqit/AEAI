@@ -109,12 +109,12 @@ class AEUserContext:
             1,
         )
         payload.add_system_message(
-            f"当前运行系统不支持以下硬件能力，也不提供相应的系统接口直接获取，不得尝试调用：{'、'.join(_SYSTEM_UNAVAILABLE_HARDWARE)}。",
+            f"当前运行系统不提供以下硬件接口，无法通过任何脚本或系统调用获取：{'、'.join(_SYSTEM_UNAVAILABLE_HARDWARE)}。不得尝试调用。",
             2,
         )
         payload.add_system_message(
-            "时间、位置、设备、网络、运行环境等环境信息，必须以系统实时获取的结果为准，不得用模型训练数据或自身知识替代。"
-            "能通过脚本获取的，自行获取；因权限无法获取的，说明无权限，不得编造。",
+            "时间、位置、设备、网络、运行环境等环境信息，必须使用实时获取的结果；"
+            "无法实时获取的，明确说明信息不足，不得用模型训练数据或自身知识替代，不得编造。",
             3,
         )
         envelope = await send_llm_request(payload)

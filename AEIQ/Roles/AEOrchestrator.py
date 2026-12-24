@@ -12,7 +12,7 @@ AERoleDecompose/AEActionAnswer/AERoleExecute）作为 action handler 被调用�
 import logging
 from typing import Dict, Optional
 
-from WorkFlows.FlowWork.AEFlowInfo import AE_IDENT, AE_CONTENT, AE_CONSTRAINT, DEFAULT_DEEPTH
+from WorkFlows.FlowWork.AEFlowInfo import AE_IDENT, AE_CONTENT, AE_CONSTRAINT
 from WorkFlows.FlowWork.AEFlowInput import AEFlowInput
 from WorkFlows.FlowWork.AEFlowOutput import AEFlowOutput, AE_OUT_DATA, AEFlowCompleteResult
 from Context.Context.AELLMPayload import AELLMPayload, llm_generate
@@ -168,20 +168,9 @@ class AEOrchestrator(AERoleGather, AERoleExecute,
             if user_content:
                 self.flow_context.record_llm_request(user_content)
         elif goal:
-            constraint = self.input.get_constraint() if self.input else ""
-            bg_content = f"任务：{goal}"
-            if constraint:
-                bg_content += f"\n约束（适用于后续所有子任务）：{constraint}"
-            payload.add_system_message(f"【背景约束】，明确不要执行（第 {self.deepth} 级）\n{bg_content}", 0)
-            if self.deepth == DEFAULT_DEEPTH and payload.deepth > 1:
-                payload.add_system_message(
-                    "以下含【背景约束】与【当前任务】。\n\n"
-                    "规则：\n"
-                    "- 【背景约束】是上级任务及其约束，仅作上下文，不执行。\n"
-                    "- 【当前任务】是唯一需要完成并给出结果的目标。\n"
-                    "- 两者冲突时，以【当前任务】为准。",
-                    0,
-                )
+            payload.add_system_message(
+                f"【背景约束】第 {self.deepth} 级任务：{goal.rstrip('。')}。此任务不作为本轮目标，仅约束【当前任务】的上下文。", 0,
+            )
             for result in self.flow_context.get_subflow_results():
                 payload.add_system_message(result)
         super().flow_send_request(payload)
