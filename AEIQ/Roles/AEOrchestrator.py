@@ -148,8 +148,7 @@ class AEOrchestrator(AERoleGather, AERoleExecute,
         action_names = "、".join(a.value for a in self._available_actions())
         payload.add_user_message(
             "根据【当前任务】与已有上下文，评估当前任务完成情况，选择下一步 Action。\n"
-            f"可用行动：{action_names}\n"
-            "action 字段：选定的行动名；reason 字段：选择该行动的原因。"
+            f"可用行动：{action_names}"
         )
 
     # ==================== LLM 请求：统一加角色身份与上下文 ====================

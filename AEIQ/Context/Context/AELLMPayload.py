@@ -126,7 +126,7 @@ class AELLMPayload:
         instruction = (
             "必须以下面的完整 JSON 结构返回。所有键名必须原样保留，逐字符一致，不得省略、不得留空、不得改名。\n"
             "规则：\n"
-            "1. 替换 <|描述|> 占位符为实际内容，去掉 <| 和 |> 标记；\n"
+            "1. <| 与 |> 以及它们之间的文字只是占位符，输出时将整个占位符替换为对应的实际内容；\n"
             "2. 数组含单个模板元素时，可生成多个同结构元素。\n\n"
             "JSON 结构：\n"
             + template_json
@@ -134,7 +134,12 @@ class AELLMPayload:
         messages = self.messages.copy()
         user_messages = [m for m in messages if m.get(AE_ROLE) == AEConentRole.USER.value]
         non_user = [m for m in messages if m.get(AE_ROLE) != AEConentRole.USER.value]
+        # 返回要求（含 JSON 结构）作为 system message；user message 的内容之后列举输出结构，没有 user message 时单独作为 user message
         non_user.append({AE_ROLE: AEConentRole.SYSTEM.value, AE_CONTENT: instruction})
+        if user_messages:
+            user_messages[-1][AE_CONTENT] = f"{user_messages[-1][AE_CONTENT]}\n\n{template_json}"
+        else:
+            user_messages.append({AE_ROLE: AEConentRole.USER.value, AE_CONTENT: template_json})
         messages = non_user + user_messages
         return {
             "messages": messages,

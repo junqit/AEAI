@@ -26,8 +26,7 @@ class AEParallelCapability(AEFlowInfo):
         payload = AELLMPayload(out_schema=out_schema, deepth=self.deepth, temperature=0.3)
         payload.add_user_message(
             "将【当前任务】拆解为多个互不依赖、可同时独立执行的并行子任务。"
-            "每个子任务独立执行并产出结果，不依赖其他子任务的输出。\n"
-            "target 字段：并行子任务的目标；reason 字段：该子任务的作用。"
+            "每个子任务独立执行并产出结果，不依赖其他子任务的输出。"
         )
         self.flow_send_request(payload)
 

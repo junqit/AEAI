@@ -26,8 +26,7 @@ class AETargetCapability(AEFlowInfo):
         })
         payload = AELLMPayload(out_schema=out_schema, deepth=self.deepth, temperature=0.3)
         payload.add_user_message(
-            f"根据【决策原因】，生成一个概括该决策原因的单一目标（只输出一个整体目标，不拆解为多个步骤或子任务）。\n"
-            "content 字段：单一目标，解决决策原因；constraint 字段：目标约束，围绕决策原因涉及的任务内容，客观陈述，不含输出格式规则。\n"
+            "根据【决策原因】，生成一个概括该决策原因的单一整体目标，不拆解为多个步骤或子任务。\n"
             "\n"
             f"【决策原因】\n{reason}"
         )
