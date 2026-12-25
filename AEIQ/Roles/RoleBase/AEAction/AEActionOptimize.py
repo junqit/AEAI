@@ -6,7 +6,7 @@
 import logging
 
 from WorkFlows.FlowWork.AEFlowInfo import AE_CONTENT, AE_CONSTRAINT
-from Context.Context.AELLMPayload import AELLMPayload, llm_generate
+from Context.Context.AELLMPayload import AELLMPayload, LLM_PLACEHOLDER
 from Tools.Excutor.AERuntimeExcutor import AEFunctional
 from WorkFlows.FlowWork.AEFlowInfo import AEFlowInfo
 from WorkFlows.FlowWork.AEFlowOutput import AEFlowCompleteResult
@@ -32,8 +32,8 @@ class AEActionOptimize(AEFlowInfo):
                 self.input.set_goal("")
             return
         out_schema = self.generateFlowOutput(AEActionOptimizeFunction.receiveOptimizeInput, {
-            AE_CONTENT: llm_generate("优化后的目标（只填目标，不含约束）"),
-            AE_CONSTRAINT: llm_generate("针对优化后的目标的子任务约束（只填约束）"),
+            AE_CONTENT: LLM_PLACEHOLDER,
+            AE_CONSTRAINT: LLM_PLACEHOLDER,
         })
         payload = AELLMPayload(out_schema=out_schema, deepth=self.deepth, temperature=0.3)
         payload.add_user_message(

@@ -98,21 +98,20 @@ class AEUserContext:
         """在 loop 上 await async LLM，回复到达后回填信封并 dispatch 驱动 flow（与请求同在一个异步线程）。"""
         from ..Context.AELLMClient import send_llm_request
         # system 铁律 + 系统能力，按主体分条 prepend 到最前
-        from Roles.capability.execute.Script.AEScriptSystem import _SYSTEM_UNAVAILABLE_HARDWARE
         payload.add_system_message(
             "系统无人值守执行：不询问或要求交互确认，所需信息自主获取。",
             0,
         )
         payload.add_system_message(
-            "信息须经验证，不编造、臆测或凭空生成未经验证的内容；外部数据通过脚本获取（网络访问、API调用、文件读写、数据处理等），脚本无法获取的，说明信息不足。",
+            "所有信息都必须经过验证，不得编造或臆测。外部数据通过脚本获取。脚本可以访问网络、调用 API、读写文件、处理数据。脚本无法获取的信息，说明信息不足。",
             1,
         )
         payload.add_system_message(
-            f"运行系统不支持的硬件能力：{'、'.join(_SYSTEM_UNAVAILABLE_HARDWARE)}",
+            "当前系统无法通过硬件获取位置。需要位置信息时，必须改用其他方式获取并验证，例如通过公网 IP 查询大致位置。",
             2,
         )
         payload.add_system_message(
-            "真实环境信息包括时间、位置、设备、网络、运行环境，以系统实时获取的结果为准，不以模型训练数据为准；权限问题说明无权限，其他问题自主解决。",
+            "时间、位置、设备、网络、运行环境等真实环境信息，必须通过系统实时获取，不能使用模型训练数据中的内容代替。遇到权限问题时，说明没有权限。其他问题自行解决。",
             3,
         )
         envelope = await send_llm_request(payload)

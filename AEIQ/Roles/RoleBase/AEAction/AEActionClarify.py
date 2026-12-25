@@ -3,7 +3,7 @@ title / responsibility 由本 mixin 自身定义与持有。"""
 import logging
 
 from WorkFlows.FlowWork.AEFlowInfo import AE_TITLE, AE_RESPONSIBILITY
-from Context.Context.AELLMPayload import AELLMPayload, llm_generate
+from Context.Context.AELLMPayload import AELLMPayload, LLM_PLACEHOLDER
 from Tools.Excutor.AERuntimeExcutor import AEFunctional
 from WorkFlows.FlowWork.AEFlowInfo import AEFlowInfo
 from WorkFlows.FlowWork.AEFlowOutput import AEFlowCompleteResult
@@ -29,8 +29,8 @@ class AEActionClarify(AEFlowInfo):
     # 请求 LLM 生成 title / responsibility（一次请求），回包经 receiveRoleInfomation 写入
     def do_clarify(self, action_result: AEActionInfo) -> None:
         out_schema = self.generateFlowOutput(AEActionClarifyFunction.receiveRoleInfomation, {
-            AE_TITLE: llm_generate("准确匹配【当前任务】所需的角色身份"),
-            AE_RESPONSIBILITY: llm_generate("解决【当前任务】的职责范围，明确能做什么、如何解决及职责边界，不含【当前任务】本身"),
+            AE_TITLE: LLM_PLACEHOLDER,
+            AE_RESPONSIBILITY: LLM_PLACEHOLDER,
         })
         payload = AELLMPayload(out_schema=out_schema, deepth=self.deepth, temperature=0.3)
         payload.add_user_message(

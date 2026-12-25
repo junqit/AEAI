@@ -6,7 +6,6 @@
 """
 import logging
 
-from Context.Context.AELLMPayload import AELLMPayload, llm_generate
 from Tools.Excutor.AERuntimeExcutor import AEFunctional
 from Roles.RoleBase.AERole import AERole
 from Roles.RoleBase.Capability.AEParallelCapability import AEParallelCapability

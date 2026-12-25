@@ -10,7 +10,7 @@ from Network.Core import AENetReq, AENetRsp
 from Network.Core.AENetReq import AENetCont, AENetQues, AENetReqInfo
 from Network.Core.AENetRsp import AENetRspCode
 from Roles.AEOrchestrator import AEOrchestrator
-from WorkFlows.FlowWork.AEFlowInfo import AE_IDENT, AE_CONTENT
+from WorkFlows.FlowWork.AEFlowInfo import AE_IDENT
 from WorkFlows.FlowWork.AEFlowInput import AEFlowInput
 from WorkFlows.FlowWork.AEFlowOutput import AEFlowOutput, AE_OUT_DATA
 from .AEContextType import AEContextType
@@ -73,11 +73,11 @@ class AEBaseContext:
         if question is None:
             logger.error("[Context] 收到的 AENetQues 为空，忽略")
             return
-        from .AELLMPayload import llm_generate
+        from .AELLMPayload import LLM_PLACEHOLDER
         chat_ident = uuid.uuid4().hex
         chat = AEOrchestrator(
             ident=chat_ident,
-            flowOutput=AEFlowOutput(ident=chat_ident, out_schema={AE_CONTENT: llm_generate("对用户的回复")}),
+            flowOutput=AEFlowOutput(ident=chat_ident, out_schema={AE_OUT_DATA: LLM_PLACEHOLDER}),
         )
         chat.req = req
         chat.set_delegate(self)

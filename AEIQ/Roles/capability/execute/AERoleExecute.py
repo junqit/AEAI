@@ -8,8 +8,8 @@ import logging
 from typing import Optional
 
 from Context.Context.AELLMPayload import AELLMPayload
-from WorkFlows.FlowWork.AEFlowInfo import AE_IDENT, AE_CONTENT
-from WorkFlows.FlowWork.AEFlowOutput import AEFlowCompleteResult
+from WorkFlows.FlowWork.AEFlowInfo import AE_IDENT
+from WorkFlows.FlowWork.AEFlowOutput import AE_OUT_DATA, AEFlowCompleteResult
 from Tools.Excutor.AERuntimeExcutor import AEFunctional
 from Tools.Scrips.AEScriptRunner import AEScriptType
 from Roles.RoleBase.AERole import AERole
@@ -67,11 +67,11 @@ class AERoleExecute(AERole):
 
     # 选型：请求 LLM 选脚本类型（python/shell/ruby）。
     def _request_select_type(self) -> None:
-        from Context.Context.AELLMPayload import AELLMPayload, llm_generate
+        from Context.Context.AELLMPayload import AELLMPayload, LLM_PLACEHOLDER
         out_schema = self.generateFlowOutput(AERoleExecuteFunction.receive_select_type, {
-            "type": llm_generate("选择的脚本类型"),
-            "write": llm_generate("是否需要写文件或数据"),
-            "reason": llm_generate("选择的原因"),
+            "type": LLM_PLACEHOLDER,
+            "write": LLM_PLACEHOLDER,
+            "reason": LLM_PLACEHOLDER,
         })
         payload = AELLMPayload(out_schema=out_schema, deepth=self.deepth, temperature=0.3)
         # 当前系统信息与各脚本类型的信息各自作为独立的 system message
@@ -136,10 +136,10 @@ class AERoleExecute(AERole):
 
     # 生成：请求 LLM 生成或修正脚本（重试时带上次失败原因 + 程序输出）。
     def _request_generate(self) -> None:
-        from Context.Context.AELLMPayload import AELLMPayload, llm_generate
+        from Context.Context.AELLMPayload import AELLMPayload, LLM_PLACEHOLDER
         out_schema = self.generateFlowOutput(AERoleExecuteFunction.receive_generate, {
-            "script": llm_generate("可执行的脚本文本"),
-            "timeout": llm_generate("脚本最长执行秒数（整数），超时即终止"),
+            "script": LLM_PLACEHOLDER,
+            "timeout": LLM_PLACEHOLDER,
         })
         payload = AELLMPayload(out_schema=out_schema, deepth=self.deepth, temperature=0.4)
         user_msg = (
@@ -196,10 +196,10 @@ class AERoleExecute(AERole):
 
     # 验证：请求 LLM 评判执行结果（0-100）。
     def _request_verify(self) -> None:
-        from Context.Context.AELLMPayload import AELLMPayload, llm_generate
+        from Context.Context.AELLMPayload import AELLMPayload, LLM_PLACEHOLDER
         out_schema = self.generateFlowOutput(AERoleExecuteFunction.receive_script_verify, {
-            "score": llm_generate("0-100 整数分值"),
-            "reason": llm_generate("不达标原因；达标留空"),
+            "score": LLM_PLACEHOLDER,
+            "reason": LLM_PLACEHOLDER,
         })
         payload = AELLMPayload(out_schema=out_schema, deepth=self.deepth, temperature=0.3)
         step = self._script.get_last_step()
@@ -238,10 +238,10 @@ class AERoleExecute(AERole):
 
     # 验证通过后请求 LLM 汇总脚本执行结论；已有执行结果时 LLM 据其总结。
     def _summarize_step_result(self) -> None:
-        out_schema = self.generateFlowOutput(AERoleExecuteFunction.receive_summary, self.output.out_schema)
+        out_schema = self.generateFlowOutput(AERoleExecuteFunction.receive_summary)
         payload = AELLMPayload(out_schema=out_schema, deepth=self.deepth, temperature=0.7)
         content_spec = "结论性表述，准确连贯；结果数据如实照搬，不脱敏、不篡改、不重写，完整、无丢失"
-        user_msg = f"根据【当前任务】整理成 LLM 易于理解的结论。\ncontent 字段：{content_spec}。"
+        user_msg = f"根据【当前任务】整理成 LLM 易于理解的结论。\n返回内容：{content_spec}。"
         step = self._script.get_last_step()
         if step.output:
             user_msg += f"\n\n程序执行结果：\n{step.output}"
@@ -252,7 +252,7 @@ class AERoleExecute(AERole):
     def receive_summary(self, data: dict) -> bool:
         answer = ""
         if isinstance(data, dict):
-            answer = data.get(AE_CONTENT, "") or ""
+            answer = data.get(AE_OUT_DATA, "") or ""
         elif isinstance(data, str):
             answer = data
         self.flow_complete(answer)

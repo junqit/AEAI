@@ -9,7 +9,7 @@ output（AEFlowOutput，本 flow 输出结构）创建时必传，规范结构�
 根 flow 留空则内部回填为自身 ident。input（AEFlowInput）可在创建时传入（默认 None），未传时由 on_flow_start 设置。
 """
 import uuid
-from typing import Optional
+from typing import Optional, Union
 
 from .AEFlowInput import AEFlowInput, AEFlowStatus
 from .AEFlowOutput import AEFlowOutput, AE_OUT_DATA
@@ -77,13 +77,18 @@ class AEFlowInfo:
 
     # 生成 out_schema（AELLMPayload 的输出模板），结构为 {ident, funcationkey, out_data}。
     # functional: 功能性方法名，直接用于注册临时处理方法；回包由 flow_receive_response 按 AE_funcationkey 路由到对应方法。
-    # out_data: LLM 要填充的字段模板；不传则为空 dict。
-    def generateFlowOutput(self, functional: AEFunctional, out_data: dict = None) -> dict:
+    # out_data: LLM 要填充的模板，只含 key、结构与占位符，值的含义在 User 信息中说明；可为 dict、list 或 str。
+    #   不传时使用 flow 自身 out_schema 中 AE_OUT_DATA 对应的模板。
+    def generateFlowOutput(self, functional: AEFunctional, out_data: Optional[Union[dict, list, str]] = None) -> dict:
+        if out_data is None:
+            out_data = self.output.out_schema[AE_OUT_DATA]
+        elif not isinstance(out_data, (dict, list, str)):
+            raise TypeError(f"out_data 须为 dict、list 或 str，实际为 {type(out_data).__name__}")
         funcationkey = self.registerFunctional(functional)
         return {
             AE_IDENT: self.ident,
             AE_funcationkey: funcationkey,
-            AE_OUT_DATA: out_data if out_data is not None else {},
+            AE_OUT_DATA: out_data,
         }
 
     # 注册临时功能性方法，返回随机 funcident（回包按 funcident 路由到 method）

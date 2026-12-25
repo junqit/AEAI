@@ -6,7 +6,7 @@
 """
 import logging
 
-from Context.Context.AELLMPayload import AELLMPayload, llm_generate
+from Context.Context.AELLMPayload import AELLMPayload, LLM_PLACEHOLDER
 from Tools.Excutor.AERuntimeExcutor import AEFunctional
 from WorkFlows.FlowWork.AEFlowInfo import AEFlowInfo
 
@@ -20,8 +20,8 @@ class AESerialCapability(AEFlowInfo):
     # ae_function: 调用方接收方法的 AEFunctional（方法名），回包经 funcationkey 路由到 self.<ae_function>。
     def request_serial(self, ae_function: AEFunctional) -> None:
         out_schema = self.generateFlowOutput(ae_function, [{
-            "target": llm_generate("串行子任务的目标"),
-            "reason": llm_generate("该步骤的作用及与前后步骤的衔接"),
+            "target": LLM_PLACEHOLDER,
+            "reason": LLM_PLACEHOLDER,
         }])
         payload = AELLMPayload(out_schema=out_schema, deepth=self.deepth, temperature=0.3)
         payload.add_user_message(

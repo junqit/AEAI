@@ -8,7 +8,7 @@ import logging
 from WorkFlows.FlowWork.AEFlowInfo import AE_CONTENT, AE_CONSTRAINT, AEFlowInfo
 from WorkFlows.FlowWork.AEFlowOutput import AEFlowCompleteResult
 from Roles.RoleBase.AEAction.AEActionType import AEAction
-from Context.Context.AELLMPayload import AELLMPayload, llm_generate
+from Context.Context.AELLMPayload import AELLMPayload, LLM_PLACEHOLDER
 from Tools.Excutor.AERuntimeExcutor import AEFunctional
 
 logger = logging.getLogger(__name__)
@@ -21,8 +21,8 @@ class AETargetCapability(AEFlowInfo):
     def requestTargetFromReason(self, ae_function: AEFunctional) -> None:
         reason = self.born_action.reason if self.born_action is not None else ""
         out_schema = self.generateFlowOutput(ae_function, {
-            AE_CONTENT: llm_generate("单一总目标（只填目标，不含约束，不拆解为多项）"),
-            AE_CONSTRAINT: llm_generate("针对该目标的约束（只填约束）"),
+            AE_CONTENT: LLM_PLACEHOLDER,
+            AE_CONSTRAINT: LLM_PLACEHOLDER,
         })
         payload = AELLMPayload(out_schema=out_schema, deepth=self.deepth, temperature=0.3)
         payload.add_user_message(

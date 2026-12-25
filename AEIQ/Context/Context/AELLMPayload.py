@@ -1,5 +1,4 @@
 import json
-import re
 import logging
 from dataclasses import dataclass, field
 from typing import List, Dict, Any, Optional
@@ -12,18 +11,22 @@ from WorkFlows.FlowWork.AEFlowInfo import AE_CONTENT
 logger = logging.getLogger(__name__)
 
 
-# LLM 生成占位符：<|描述|>；发送时作模板占位，回包由 LLM 替换
-def llm_generate(description: str = "描述信息") -> str:
-    return f"<|{description}|>"
+# LLM 占位符：out_data 中每个值的位置只放该占位符，值的含义在 User 信息中说明
+LLM_PLACEHOLDER = "{{LLM填写}}"
 
 
-# 占位符正则：<|...|> 形式的字符串均为 LLM 占位符
-LLM_PLACEHOLDER_RE = re.compile(r"^<\|(.+)\|>$")
-
-
-# 判断 value 是否为 LLM 占位符（<|描述|> 形式）
+# 判断 value 是否为未被替换的 LLM 占位符
 def is_llm_placeholder(value: Any) -> bool:
-    return isinstance(value, str) and bool(LLM_PLACEHOLDER_RE.match(value))
+    return isinstance(value, str) and value == LLM_PLACEHOLDER
+
+
+# 递归判断 dict / list 中是否仍有值未被替换（仍为 LLM 占位符）
+def has_llm_placeholder(value: Any) -> bool:
+    if isinstance(value, dict):
+        return any(has_llm_placeholder(v) for v in value.values())
+    if isinstance(value, list):
+        return any(has_llm_placeholder(v) for v in value)
+    return is_llm_placeholder(value)
 
 
 @dataclass
@@ -76,7 +79,7 @@ class AELLMPayload:
             result.append({AE_ROLE: AEConentRole.USER.value, AE_CONTENT: self._user})
         return result
 
-    # 沿 out_data 链走到最内层的父节点（node[AE_OUT_DATA] 即只需要生成的内容）
+    # 沿 out_data 链走到最内层的父节点（node[AE_OUT_DATA] 即只需要生成的内容：dict / list / str，其他类型视为空 dict）
     def _deepest_out_data_node(self, root):
         node = root
         child = None
@@ -86,7 +89,7 @@ class AELLMPayload:
                 node = child
             else:
                 break
-        return node, child if isinstance(child, (dict, list)) else {}
+        return node, child if isinstance(child, (dict, list, str)) else {}
 
     # filled 的字段名包含 template 的字段名则匹配，替换成 template 字段名；不包含返回 None（错误）
     def _match_and_extract(self, filled, template):
@@ -120,17 +123,26 @@ class AELLMPayload:
             return result
         return filled
 
+    # 按最内层 out_data 的类型组装 instruction：dict / list 用 JSON 结构指令，str 用文本结构指令
     def to_llm_request_dic(self) -> dict:
-        node, content_template = self._deepest_out_data_node(self.out_schema)
-        template_json = json.dumps(content_template, ensure_ascii=False, indent=2)
-        instruction = (
-            "必须以下面的完整 JSON 结构返回，字段名逐字符精确一致，不得增删改任何字符。\n"
-            "规则：\n"
-            "1. 替换 <|描述|> 占位符为实际内容，去掉 <| 和 |> 标记；\n"
-            "2. 数组含单个模板元素时，可生成多个同结构元素。\n\n"
-            "JSON 结构：\n"
-            + template_json
-        )
+        _, content_template = self._deepest_out_data_node(self.out_schema)
+        if isinstance(content_template, str):
+            instruction = (
+                f"必须按下面的结构返回。{LLM_PLACEHOLDER} 表示待填写的内容，按用户消息中的说明填写，不得输出其他内容。\n\n"
+                "结构：\n"
+                + content_template
+            )
+        else:
+            template_json = json.dumps(content_template, ensure_ascii=False, indent=2)
+            instruction = (
+                "必须以下面的完整 JSON 结构返回，字段名逐字符精确一致，不得增删改任何字符。\n"
+                "规则：\n"
+                f'1. "{LLM_PLACEHOLDER}" 表示该字段的值待填写。按用户消息中对该字段的说明填写，值的内容和类型都以说明为准；\n'
+                f'2. 所有 "{LLM_PLACEHOLDER}" 都必须替换，不得保留；\n'
+                "3. 数组含单个模板元素时，可生成多个同结构元素。\n\n"
+                "JSON 结构：\n"
+                + template_json
+            )
         messages = self.messages.copy()
         user_messages = [m for m in messages if m.get(AE_ROLE) == AEConentRole.USER.value]
         non_user = [m for m in messages if m.get(AE_ROLE) != AEConentRole.USER.value]
@@ -150,11 +162,14 @@ class AELLMPayload:
         if isinstance(template, dict):
             if isinstance(filled_content, dict):
                 matched = self._match_and_extract(filled_content, template)
-                if matched is not None:
-                    node[AE_OUT_DATA] = matched
-                else:
+                if matched is None:
                     logger.warning("fill_content: 字段不匹配（期望含=%s, 实际=%s）", set(template.keys()), set(filled_content.keys()))
                     node[AE_OUT_DATA] = {}
+                elif has_llm_placeholder(matched):
+                    logger.warning("fill_content: 占位符未被替换，回包作废")
+                    node[AE_OUT_DATA] = {}
+                else:
+                    node[AE_OUT_DATA] = matched
             else:
                 if filled_content is None:
                     logger.warning("fill_content: LLM 未返回有效 JSON")
@@ -164,18 +179,36 @@ class AELLMPayload:
         elif isinstance(template, list):
             if isinstance(filled_content, list):
                 matched = self._match_and_extract(filled_content, template)
-                if matched is not None:
-                    node[AE_OUT_DATA] = matched
-                else:
+                if matched is None:
                     logger.warning("fill_content: 数组元素字段不匹配（期望=%s）", set(template[0].keys()) if template and isinstance(template[0], dict) else None)
                     node[AE_OUT_DATA] = []
+                elif has_llm_placeholder(matched):
+                    logger.warning("fill_content: 占位符未被替换，回包作废")
+                    node[AE_OUT_DATA] = []
+                else:
+                    node[AE_OUT_DATA] = matched
             else:
                 if filled_content is None:
                     logger.warning("fill_content: LLM 未返回有效 JSON")
                 else:
                     logger.warning("fill_content: 非 list（类型=%s）", type(filled_content).__name__)
                 node[AE_OUT_DATA] = []
+        elif isinstance(template, str):
+            node[AE_OUT_DATA] = self._fill_text(filled_content)
         else:
             logger.warning("fill_content: template 类型非法（类型=%s）", type(template).__name__)
             node[AE_OUT_DATA] = {}
         return envelope
+
+    # string 模板回填：文本原样写入，数字、布尔等标量转为字符串；占位符未被替换或回复不是文本时返回空字符串
+    @staticmethod
+    def _fill_text(filled) -> str:
+        if is_llm_placeholder(filled):
+            logger.warning("fill_content: 占位符未被替换，回包作废")
+            return ""
+        if isinstance(filled, str):
+            return filled
+        if isinstance(filled, (dict, list)) or filled is None:
+            logger.warning("fill_content: string 模板未收到文本（类型=%s）", type(filled).__name__)
+            return ""
+        return str(filled)

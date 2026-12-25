@@ -12,10 +12,10 @@ AERoleDecompose/AEActionAnswer/AERoleExecute）作为 action handler 被调用�
 import logging
 from typing import Dict, Optional
 
-from WorkFlows.FlowWork.AEFlowInfo import AE_IDENT, AE_CONTENT, AE_CONSTRAINT, DEFAULT_DEEPTH
+from WorkFlows.FlowWork.AEFlowInfo import AE_IDENT, AE_CONSTRAINT, DEFAULT_DEEPTH
 from WorkFlows.FlowWork.AEFlowInput import AEFlowInput
 from WorkFlows.FlowWork.AEFlowOutput import AEFlowOutput, AE_OUT_DATA, AEFlowCompleteResult
-from Context.Context.AELLMPayload import AELLMPayload, llm_generate
+from Context.Context.AELLMPayload import AELLMPayload, LLM_PLACEHOLDER
 from Tools.Excutor.AERuntimeExcutor import AEFunctional
 from Roles.RoleBase.AEAction.AEActionType import AEAction
 from Roles.RoleBase.AEAction.AEActionCatalog import ACTION_DESCRIPTIONS
@@ -101,8 +101,8 @@ class AEOrchestrator(AERoleGather, AERoleExecute,
         if data is not None:
             self._apply_catalog_data(data)
         out_schema = self.generateFlowOutput(AEOrchestratorFunction.receive_orchestrate, {
-            "action": llm_generate("选择的行动名"),
-            "reason": llm_generate("选择该行动的原因，不含行动名"),
+            "action": LLM_PLACEHOLDER,
+            "reason": LLM_PLACEHOLDER,
         })
         payload = AELLMPayload(out_schema=out_schema, deepth=self.deepth, temperature=0.3)
         self._build_decision_messages(payload)
@@ -200,7 +200,7 @@ class AEOrchestrator(AERoleGather, AERoleExecute,
         """创建子 flow 处理独立目标（已 add_flow，未 on_flow_start，由调用方决定启动）。"""
         from Roles.AEOrchestrator import AEOrchestrator
         sub = AEOrchestrator(
-            flowOutput=AEFlowOutput(ident=self.ident, out_schema={AE_CONTENT: llm_generate("任务结论")}),
+            flowOutput=AEFlowOutput(ident=self.ident, out_schema={AE_OUT_DATA: LLM_PLACEHOLDER}),
         )
         sub.update_flow_input(AEFlowInput(content=target, ident=sub.ident))
         self.add_flow(sub)

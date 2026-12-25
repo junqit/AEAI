@@ -6,7 +6,7 @@ LLM 根据【当前任务】 + 各 action 固定功能，为每个 action 生成
 """
 import logging
 
-from Context.Context.AELLMPayload import AELLMPayload, llm_generate
+from Context.Context.AELLMPayload import AELLMPayload, LLM_PLACEHOLDER
 from Tools.Excutor.AERuntimeExcutor import AEFunctional
 from WorkFlows.FlowWork.AEFlowInfo import AEFlowInfo
 from WorkFlows.FlowWork.AEFlowOutput import AEFlowCompleteResult
@@ -61,12 +61,13 @@ class AEActionCatalog(AEFlowInfo):
             logger.info("[%s][d=%s] action catalog 已就绪，跳过生成", self.title, self.deepth)
             getattr(self, ae_function)(None)
             return
-        catalog = {a.value: llm_generate(ACTION_DESCRIPTIONS[a]) for a in actions}
+        catalog = {a.value: LLM_PLACEHOLDER for a in actions}
         out_schema = self.generateFlowOutput(ae_function, catalog)
         payload = AELLMPayload(out_schema=out_schema, deepth=self.deepth, temperature=0.3)
+        meanings = "\n".join(f"- {a.value}：{ACTION_DESCRIPTIONS[a]}" for a in actions)
         payload.add_user_message(
-            "围绕【当前任务】，每个字段填该行动的适用条件与禁止事项，各行动独立描述，不相互引用。\n"
-            f"行动包括 {len(actions)} 个，行动名 {' '.join(a.value for a in actions)}"
+            "围绕【当前任务】，为下列每个行动填写适用条件与禁止事项，各行动独立描述，不相互引用。\n"
+            f"字段含义：\n{meanings}"
         )
         logger.info("[%s][d=%s] 生成 action catalog", self.title, self.deepth)
         self.flow_send_request(payload)
