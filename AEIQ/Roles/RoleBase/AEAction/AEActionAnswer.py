@@ -31,7 +31,7 @@ class AEActionAnswer(AEFlowInfo):
             content_spec = "结论性表述，准确连贯；自然语言，易于阅读"
         else:
             content_spec = "结论性表述，准确连贯；结果数据如实照搬，不脱敏、不篡改、不重写，完整、无丢失"
-        payload.add_user_message(f"根据【当前任务】作答。\n返回内容：{content_spec}。")
+        payload.add_user_message(f"根据【当前任务】作答。\n填写内容：{content_spec}。")
         self.flow_send_request(payload)
         return True
 

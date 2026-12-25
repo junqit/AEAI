@@ -11,11 +11,13 @@
 - 占位符统一为常量 `LLM_PLACEHOLDER = "{{LLM填写}}"`，值的位置只放占位符。嵌套时保留容器结构，每个叶子值都是 `{{LLM填写}}`。string 形态整个 `out_data` 就是一个值的位置，内容为 `{{LLM填写}}`。
 - `generateFlowOutput(functional, out_data)` 接受 dict / list / str / None，只做包装。不传时使用 flow 自身 `out_schema` 中 `AE_OUT_DATA` 对应的模板；其他类型直接抛 `TypeError`。
 - `to_llm_request_dic` 按 `out_data` 的类型组装 instruction：
-  - dict / list：JSON 结构指令。规则说明 `"{{LLM填写}}"` 表示该字段的值待填写，按用户消息中对该字段的说明填写，值的内容和类型都以说明为准，所有 `"{{LLM填写}}"` 都必须替换。
+  - dict / list：JSON 结构指令。规则说明 `"{{LLM填写}}"` 只出现在值的位置、按用户消息中对该字段的说明填写、必须全部替换且不得留空或用 null 替代、键名逐字符保留、JSON 之外不输出其他文字、无法确定的字段也要输出并把值写为「无法确定」。
   - str：模板就是 `"{{LLM填写}}"`，发文本结构指令，不发 JSON 结构。
 - `fill_content` 支持 string 模板：把 LLM 回复的文本写入 `out_data`。
 - `fill_content` 增加占位符校验：回填结果里只要有值仍为 `{{LLM填写}}`，就视为未填充。dict 模板写入 `{}`，list 模板写入 `[]`，string 模板写入空字符串，并打印 warning。
 - 所有调用方改用 `LLM_PLACEHOLDER`。action catalog 的 User 信息补上每个行动的含义。
+- 各请求的 User 信息明确写出必须返回的字段：以「必须返回以下 N 个字段，缺一不可：」开头，每个字段单独一行说明含义。
+- 回包不完整时自动重新请求：回包缺少必需字段、占位符未被替换、结构不符合模板或未返回内容时，重新发送同一请求，最多 3 次。仍不完整时按未返回处理。
 - flow 自身的 `out_schema` 统一为 `{AE_OUT_DATA: 模板}`，包括根对话和子 flow。请求自身输出时，包括作答、脚本总结、完成汇总，把 `out_schema` 中 `AE_OUT_DATA` 对应的模板直接传给 `generateFlowOutput`，信封的 `out_data` 里就是模板本身，不再多包一层。LLM 按模板直接返回，接收方法收到的是模板对应的输出。
 - 删除 `llm_generate`、`LLM_PLACEHOLDER_RE`。`is_llm_placeholder` 改为判断值是否等于 `{{LLM填写}}`，供回填校验使用。
 
@@ -50,11 +52,14 @@
 dict 或 list：
 
 ```
-必须以下面的完整 JSON 结构返回，字段名逐字符精确一致，不得增删改任何字符。
+必须以下面的完整 JSON 结构返回。
 规则：
-1. "{{LLM填写}}" 表示该字段的值待填写。按用户消息中对该字段的说明填写，值的内容和类型都以说明为准；
-2. 所有 "{{LLM填写}}" 都必须替换，不得保留；
-3. 数组含单个模板元素时，可生成多个同结构元素。
+1. "{{LLM填写}}" 只出现在值的位置，表示该值待填写；按用户消息对该字段的说明填写。
+2. 所有 "{{LLM填写}}" 都必须替换为实际内容，不得保留、不得留空、不得用 null 替代。
+3. 键名必须逐字符保留，不增删、改名或改大小写。
+4. 不得在 JSON 之外输出任何解释、分析或前缀文字。
+5. 如果无法确定某个字段的内容，也必须输出该字段，值写“无法确定”，不得跳过。
+6. 数组含单个模板元素时，可生成多个同结构元素。
 
 JSON 结构：
 <模板的 JSON>
@@ -89,6 +94,12 @@ str：
 | dict | `{}` |
 | list | `[]` |
 | string | 空字符串 |
+
+### 重新请求（`AELLMClient.send_llm_request`）
+
+`fill_content` 把未通过校验的原因记入 `AELLMPayload.fill_error`，通过校验时为空字符串。`send_llm_request` 每次请求后检查 `fill_error`：为空则返回信封；不为空则打印 warning 并重新发送同一请求，最多 `MAX_ATTEMPTS = 3` 次。请求本身抛出异常时按未返回内容处理，同样计入次数。达到上限后返回最后一次的信封，其中 `out_data` 为 `{}`、`[]` 或空字符串，由各流程按「llm 未返回」处理。
+
+重新请求时不修改请求内容。
 
 ### `generateFlowOutput`
 
@@ -126,15 +137,4 @@ out_data                      flow_send_request 的外层包装
 
 ### 测试
 
-两个测试文件，文件内把仓库根目录和 `AEIQ/` 加入 `sys.path`，按服务运行时的方式导入顶层包。
-
-- `AEIQ/Context/Context/test_llm_payload.py`
-  - dict 模板：instruction 含 `"{{LLM填写}}"` 和新的规则 1。
-  - list 模板：instruction 含单个模板元素的 JSON。
-  - str 模板：instruction 含 `{{LLM填写}}` 和「将 {{LLM填写}} 整体替换为实际内容」，不含 JSON 结构。
-  - `fill_content`：dict 模板和 list 模板的回填结果正确。
-  - string 模板：str、标量、dict、None 四种回复分别写入预期内容。
-  - 占位符校验：dict、嵌套 dict、list 的回填结果里有值仍为 `{{LLM填写}}` 时分别得到 `{}`、`{}`、`[]`。string 模板的回复为 `{{LLM填写}}` 时得到空字符串。
-- `AEIQ/WorkFlows/FlowWork/test_flow_info.py`
-  - dict、list、str 原样放入 `out_data`，None 变成 `{}`。
-  - 传入 int 等不支持的类型时抛 `TypeError`。
+本次工作过程中为 `generateFlowOutput`、`AELLMPayload`、`AELLMClient` 和各接收方法编写过 unittest 风格的测试脚本，提交前按要求全部删除，仓库内不保留测试脚本。删除前的最后一次运行结果为 4 个文件共 34 个测试全部通过。

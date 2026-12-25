@@ -31,6 +31,9 @@ AE_CONTENT = "content"
 # 约束字段名
 AE_CONSTRAINT = "constraint"
 
+# 目标字段名（LLM 生成目标类请求的结果 key，按业务含义命名）
+AE_TARGET = "target"
+
 # 输出数据内「需要提问者确认的信息」字段名
 AE_CONFIRM = "confirm"
 

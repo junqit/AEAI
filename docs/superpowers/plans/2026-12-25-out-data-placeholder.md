@@ -18,11 +18,14 @@
 - JSON 结构指令（dict / list 模板）逐字如下，`<模板的 JSON>` 为 `json.dumps(template, ensure_ascii=False, indent=2)`：
 
 ```
-必须以下面的完整 JSON 结构返回，字段名逐字符精确一致，不得增删改任何字符。
+必须以下面的完整 JSON 结构返回。
 规则：
-1. "{{LLM填写}}" 表示该字段的值待填写。按用户消息中对该字段的说明填写，值的内容和类型都以说明为准；
-2. 所有 "{{LLM填写}}" 都必须替换，不得保留；
-3. 数组含单个模板元素时，可生成多个同结构元素。
+1. "{{LLM填写}}" 只出现在值的位置，表示该值待填写；按用户消息对该字段的说明填写。
+2. 所有 "{{LLM填写}}" 都必须替换为实际内容，不得保留、不得留空、不得用 null 替代。
+3. 键名必须逐字符保留，不增删、改名或改大小写。
+4. 不得在 JSON 之外输出任何解释、分析或前缀文字。
+5. 如果无法确定某个字段的内容，也必须输出该字段，值写“无法确定”，不得跳过。
+6. 数组含单个模板元素时，可生成多个同结构元素。
 
 JSON 结构：
 <模板的 JSON>
@@ -550,3 +553,33 @@ Expected: `OK`（3 个）、`OK`（16 个）、`OK`（7 个）。
 - [ ] **Step 3: 指令改为引用常量**
 - [ ] **Step 4: 运行确认通过**：`OK`（3 个、16 个、7 个）
 - [ ] **Step 5: 静态检查**：`ruff check --no-cache` 通过
+
+---
+
+### Task 10: 必须返回的字段明确写出，回包缺字段时自动重新请求
+
+**Files:**
+- Create: `AEIQ/Context/Context/test_llm_client.py`
+- Modify: `AEIQ/Context/Context/AELLMPayload.py`（`fill_content` 记录未通过校验的原因 `fill_error`）
+- Modify: `AEIQ/Context/Context/AELLMClient.py`（`send_llm_request` 回包不完整时重新请求，最多 `MAX_ATTEMPTS = 3` 次）
+- Modify: 各请求的 User 信息（决策、选择脚本类型、生成脚本、脚本验证、角色信息、目标优化、串行拆解、并行拆解、生成目标）
+
+**Interfaces:**
+- Produces: `AELLMPayload.fill_error: str`，`fill_content` 未通过校验时为原因，通过时为空字符串。
+- Produces: `AELLMClient.MAX_ATTEMPTS = 3`；`send_llm_request` 在 `payload.fill_error` 非空时重新请求，达到上限后返回最后一次的信封。
+
+- [ ] **Step 1: 写失败的测试**（`test_llm_client.py`，用按顺序返回预设回包的假客户端替换网络调用）
+  - 回包完整：只请求 1 次。
+  - 回包缺字段、占位符未替换、回包不是 JSON：重新请求，第二次完整时返回完整结果，共请求 2 次。
+  - 始终不完整或请求始终失败：请求 3 次后返回 `{}`。
+- [ ] **Step 2: 运行确认失败**
+- [ ] **Step 3: 实现 `fill_error` 与重新请求**
+- [ ] **Step 4: 运行确认通过**
+- [ ] **Step 5: 改写各请求的 User 信息**：以「必须返回以下 N 个字段，缺一不可：」开头，每个字段一行，字段说明保持客观准确、无指向性。
+- [ ] **Step 6: 全部测试、静态检查、导入检查、括号核对**
+
+---
+
+### Task 11: 删除本次工作新增的测试脚本
+
+按用户要求，删除 Task 1 至 Task 10 中新增的 4 个测试脚本：`test_flow_info.py`、`test_llm_payload.py`、`test_flow_output_receive.py`、`test_llm_client.py`。仓库内不保留本次新增的测试脚本。删除前的最后一次运行结果为 4 个文件共 34 个测试全部通过。

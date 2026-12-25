@@ -107,7 +107,7 @@ class AEUserContext:
             1,
         )
         payload.add_system_message(
-            "当前系统无法通过硬件获取位置。需要位置信息时，必须改用其他方式获取并验证，例如通过公网 IP 查询大致位置。",
+            "当前系统不提供 GPS 等硬件定位接口。位置信息可通过脚本获取，脚本可访问网络、调用 API、读取系统配置",
             2,
         )
         payload.add_system_message(

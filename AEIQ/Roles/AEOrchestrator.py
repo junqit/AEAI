@@ -147,9 +147,11 @@ class AEOrchestrator(AERoleGather, AERoleExecute,
             payload.add_system_message("\n".join(catalog_lines))
         action_names = "、".join(a.value for a in self._available_actions())
         payload.add_user_message(
-            "根据【当前任务】与已有上下文，评估当前任务完成情况，选择下一步 Action。\n"
+            "根据【当前任务】与已有上下文，评估当前任务的完成情况，选择下一步行动。\n"
             f"可用行动：{action_names}\n"
-            "action 字段：选定的行动名；reason 字段：选择该行动的原因。"
+            "必须填写以下两个字段，缺一不可：\n"
+            "- action：选定的行动名，取自可用行动\n"
+            "- reason：选择该行动的原因"
         )
 
     # ==================== LLM 请求：统一加角色身份与上下文 ====================
@@ -172,8 +174,8 @@ class AEOrchestrator(AERoleGather, AERoleExecute,
             constraint = self.input.get_constraint() if self.input else ""
             bg_content = f"任务：{goal}"
             if constraint:
-                bg_content += f"\n约束（适用于后续所有子任务）：{constraint}"
-            payload.add_system_message(f"【背景约束】，明确不要执行（第 {self.deepth} 级）\n{bg_content}", 0)
+                bg_content += f"\n约束，适用于后续所有子任务：{constraint}"
+            payload.add_system_message(f"【背景约束】，第 {self.deepth} 级，明确不要执行\n{bg_content}", 0)
             if self.deepth == DEFAULT_DEEPTH and payload.deepth > 1:
                 payload.add_system_message(
                     "以下含【背景约束】与【当前任务】。\n\n"

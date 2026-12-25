@@ -66,7 +66,10 @@ class AEActionCatalog(AEFlowInfo):
         payload = AELLMPayload(out_schema=out_schema, deepth=self.deepth, temperature=0.3)
         meanings = "\n".join(f"- {a.value}：{ACTION_DESCRIPTIONS[a]}" for a in actions)
         payload.add_user_message(
-            "围绕【当前任务】，为下列每个行动填写适用条件与禁止事项，各行动独立描述，不相互引用。\n"
+            "围绕【当前任务】，为下列每个行动填写两项内容：\n"
+            "1. 必选：在什么条件下必须选择该行动。只写条件，不判断当前任务是否满足。\n"
+            "2. 不做：该行动不涉及、不负责、不应执行的内容。只写边界，不写当前任务是否需要。\n"
+            "各行动独立描述，不引用其他行动，不比较优劣，不判断该行动对当前任务是否适用，不下选择结论。\n"
             f"字段含义：\n{meanings}"
         )
         logger.info("[%s][d=%s] 生成 action catalog", self.title, self.deepth)

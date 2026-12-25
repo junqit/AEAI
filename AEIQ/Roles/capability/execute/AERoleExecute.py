@@ -79,11 +79,11 @@ class AERoleExecute(AERole):
         payload.add_system_message(system.get_system_info())
         payload.add_system_message("已安装的脚本类型：" + self._build_scripts_info(system.get_scripts_info()))
         payload.add_user_message(
-            "根据当前系统、脚本、工具链，选择准确快速完成【当前任务】的脚本类型。\n"
-            "输出参数：\n"
-            "- type：选择的脚本类型\n"
+            "根据当前系统、脚本和工具链，选择能够准确、快速完成【当前任务】的脚本类型。\n"
+            "必须填写以下三个字段，缺一不可：\n"
+            "- type：选定的脚本类型，取自已安装的脚本类型\n"
             "- write：是否需要写文件或数据\n"
-            "- reason：选择的原因"
+            "- reason：选择该脚本类型的原因"
         )
         logger.info("[%s][d=%s] 请求 LLM 选脚本类型", self.title, self.deepth)
         self.flow_send_request(payload)
@@ -104,7 +104,7 @@ class AERoleExecute(AERole):
                 total = f"共 {len(info['libs'])} 个"
                 if len(info["libs"]) > AERoleExecute.MAX_LIBS_SHOWN:
                     total += f"，列前 {AERoleExecute.MAX_LIBS_SHOWN} 个"
-                details.append(f"工具包 {libs}（{total}）")
+                details.append(f"工具包 {libs}，{total}")
             items.append("，".join(details))
         return "；".join(items)
 
@@ -145,7 +145,9 @@ class AERoleExecute(AERole):
         user_msg = (
             f"脚本背景信息：{self._script.get_background_info()}\n\n"
             "根据脚本背景信息，编写完成【当前任务】的脚本，日志与结论通过 stdout 输出。\n\n"
-            "输出结构：\n  - script：脚本代码\n  - timeout：脚本最长执行秒数（整数），超时即终止"
+            "必须填写以下两个字段，缺一不可：\n"
+            "- script：脚本代码\n"
+            "- timeout：脚本最长执行秒数，整数，超时即终止"
         )
         attempts = self._script.get_attempts()
         if attempts > 0:
@@ -204,9 +206,10 @@ class AERoleExecute(AERole):
         payload = AELLMPayload(out_schema=out_schema, deepth=self.deepth, temperature=0.3)
         step = self._script.get_last_step()
         payload.add_user_message(
-            "评判执行结果是否达成【当前任务】，含以下字段：\n"
-            "  - score：0 到 100 的整数分值（100 为完全符合）\n"
-            "  - reason：不达标给出原因；达标留空\n"
+            "评判执行结果是否达成【当前任务】。\n"
+            "必须填写以下两个字段，缺一不可：\n"
+            "- score：0 到 100 的整数分值\n"
+            "- reason：不达标的原因；达标时留空\n"
             "按执行脚本与执行结果进行真实公正评分，通读脚本与结果综合判断，不只看结果即下结论。\n\n"
             f"执行脚本：\n{step.script}\n\n"
             f"执行结果：\n{step.output}"
@@ -241,7 +244,7 @@ class AERoleExecute(AERole):
         out_schema = self.generateFlowOutput(AERoleExecuteFunction.receive_summary)
         payload = AELLMPayload(out_schema=out_schema, deepth=self.deepth, temperature=0.7)
         content_spec = "结论性表述，准确连贯；结果数据如实照搬，不脱敏、不篡改、不重写，完整、无丢失"
-        user_msg = f"根据【当前任务】整理成 LLM 易于理解的结论。\n返回内容：{content_spec}。"
+        user_msg = f"根据【当前任务】整理成 LLM 易于理解的结论。\n填写内容：{content_spec}。"
         step = self._script.get_last_step()
         if step.output:
             user_msg += f"\n\n程序执行结果：\n{step.output}"

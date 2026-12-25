@@ -25,8 +25,9 @@ class AESerialCapability(AEFlowInfo):
         }])
         payload = AELLMPayload(out_schema=out_schema, deepth=self.deepth, temperature=0.3)
         payload.add_user_message(
-            "将【当前任务】拆解为一组有序、前后衔接的串行子任务，按序执行以完成任务目标。"
-            "每个子任务的输出作为下一步的输入；返回按执行顺序排列的子任务列表。\n"
-            "target 字段：串行子任务的目标；reason 字段：该步骤的作用及与前后步骤的衔接。"
+            "将【当前任务】拆解为一组有序、前后衔接的串行子任务，按序执行以完成任务目标，每个子任务的输出作为下一步的输入。\n"
+            "按执行顺序填写子任务列表，每个子任务必须填写以下两个字段，缺一不可：\n"
+            "- target：该子任务的目标\n"
+            "- reason：该步骤的作用，以及与前后步骤的衔接"
         )
         self.flow_send_request(payload)

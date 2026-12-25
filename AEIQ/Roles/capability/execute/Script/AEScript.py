@@ -35,7 +35,7 @@ class AEScript:
         try:
             captured = get_runner(self.script_type).run_capture(script, timeout)
         except subprocess.TimeoutExpired as e:
-            step.error = f"脚本执行超时（{timeout}s）"
+            step.error = f"脚本执行超时，上限 {timeout} 秒"
             step.stdout = self._merge_output(e.stdout, e.stderr)
         except Exception as e:
             step.error = str(e)

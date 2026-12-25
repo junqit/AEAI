@@ -5,7 +5,7 @@
 """
 import logging
 
-from WorkFlows.FlowWork.AEFlowInfo import AE_CONTENT, AE_CONSTRAINT, AEFlowInfo
+from WorkFlows.FlowWork.AEFlowInfo import AE_TARGET, AE_CONSTRAINT, AEFlowInfo
 from WorkFlows.FlowWork.AEFlowOutput import AEFlowCompleteResult
 from Roles.RoleBase.AEAction.AEActionType import AEAction
 from Context.Context.AELLMPayload import AELLMPayload, LLM_PLACEHOLDER
@@ -21,21 +21,22 @@ class AETargetCapability(AEFlowInfo):
     def requestTargetFromReason(self, ae_function: AEFunctional) -> None:
         reason = self.born_action.reason if self.born_action is not None else ""
         out_schema = self.generateFlowOutput(ae_function, {
-            AE_CONTENT: LLM_PLACEHOLDER,
+            AE_TARGET: LLM_PLACEHOLDER,
             AE_CONSTRAINT: LLM_PLACEHOLDER,
         })
         payload = AELLMPayload(out_schema=out_schema, deepth=self.deepth, temperature=0.3)
         payload.add_user_message(
-            f"根据【决策原因】，生成一个概括该决策原因的单一目标（只输出一个整体目标，不拆解为多个步骤或子任务）。\n"
-            "content 字段：单一目标，解决决策原因；constraint 字段：目标约束，围绕决策原因涉及的任务内容，客观陈述，不含输出格式规则。\n"
-            "\n"
-            f"【决策原因】\n{reason}"
+            "根据决策原因生成一个目标。\n"
+            "必须填写以下两个字段，缺一不可：\n"
+            "- target：单一的整体目标，概括决策原因要解决的问题，不拆解为多个目标\n"
+            "- constraint：该目标的约束，只写与决策原因直接相关的任务内容，不写输出格式方面的要求\n"
+            f"决策原因：{reason}"
         )
         self.flow_send_request(payload)
 
     # 从 LLM 回包提取目标写入 input.goal，返回是否成功
     def apply_target_from_data(self, data) -> bool:
-        goal = data.get(AE_CONTENT) if isinstance(data, dict) else None
+        goal = data.get(AE_TARGET) if isinstance(data, dict) else None
         if goal is None and isinstance(data, str):
             goal = data
         goal = str(goal or "").strip()
