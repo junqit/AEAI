@@ -20,9 +20,8 @@ from ..Context.AEPermissionContext import AEPermissionContext
 from ..Context.AEDirectoryContext import AEDirectoryContext
 from ..Context.AEWorkSpaceContext import AEWorkSpaceContext
 from WorkFlows.FlowWork.AEFlowOutput import AE_OUT_DATA
-from WorkFlows.FlowWork.AEFlowInfo import AE_IDENT
-from WorkFlows.FlowWork.AEFlowInfo import AE_TITLE
-
+from WorkFlows.FlowWork.AEFlowKeys import AE_IDENT
+from WorkFlows.FlowWork.AEFlowKeys import AE_TITLE
 logger = logging.getLogger(__name__)
 
 

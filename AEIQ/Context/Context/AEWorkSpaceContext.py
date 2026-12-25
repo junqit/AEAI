@@ -4,8 +4,7 @@ from typing import TYPE_CHECKING
 from .AEBaseContext import AEBaseContext
 from .AEContextType import AEContextType
 from WorkFlows.FlowWork.AEFlowOutput import AE_OUT_DATA
-from WorkFlows.FlowWork.AEFlowInfo import AE_IDENT
-
+from WorkFlows.FlowWork.AEFlowKeys import AE_IDENT
 if TYPE_CHECKING:
     from .AELLMPayload import AELLMPayload
 

@@ -14,12 +14,6 @@ import logging
 # - "context"：AEIQ 中用于承载上下文/角色信息（工作目录、role prompt 等）
 SYSTEM_ROLES = {"system", "context"}
 
-# Anthropic message 结构字段键与取值（不可变常量）
-_KEY_CONTENT = "content"
-_KEY_TYPE = "type"
-_KEY_TEXT = "text"
-_VAL_TEXT_BLOCK = "text"
-
 
 def split_system_messages(messages: List[Dict[str, Any]]) -> Tuple[str, List[Dict[str, Any]]]:
     """
@@ -46,29 +40,6 @@ def split_system_messages(messages: List[Dict[str, Any]]) -> Tuple[str, List[Dic
             chat.append(m)
     return "\n\n".join(system_parts), chat
 
-
-def extract_message_text(result: Any) -> str:
-    """
-    从 Anthropic 兼容的 message 响应中提取全部 text 块文本并拼接。
-
-    用于进度回调：在非流式调用拿到完整结果后，统计「生成累计长度」。
-
-    Args:
-        result: API 响应（dict，含 content 块数组）
-
-    Returns:
-        str: 所有 type==text 的 content 块文本拼接结果；非预期结构返回空串
-    """
-    if not isinstance(result, dict):
-        return ""
-    content = result.get(_KEY_CONTENT)
-    if not isinstance(content, list):
-        return ""
-    parts: List[str] = []
-    for block in content:
-        if isinstance(block, dict) and block.get(_KEY_TYPE) == _VAL_TEXT_BLOCK:
-            parts.append(block.get(_KEY_TEXT, ""))
-    return "".join(parts)
 
 
 def make_progress_info(content: str, max_tokens: int, final: bool) -> Dict[str, Any]:

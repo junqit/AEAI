@@ -5,7 +5,7 @@
 """
 import logging
 
-from WorkFlows.FlowWork.AEFlowInfo import AE_TARGET, AE_CONSTRAINT
+from WorkFlows.FlowWork.AEFlowKeys import AE_TARGET, AE_CONSTRAINT
 from Context.Context.AELLMPayload import AELLMPayload, LLM_PLACEHOLDER
 from Tools.Excutor.AERuntimeExcutor import AEFunctional
 from WorkFlows.FlowWork.AEFlowInfo import AEFlowInfo

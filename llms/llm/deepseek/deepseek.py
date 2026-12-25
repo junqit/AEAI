@@ -2,7 +2,7 @@
 DeepSeek API 模型类
 封装 DeepSeek API 的调用、配置和资源管理
 
-key 与接口访问参照 zhipu：复用同一内部网关与同一 auth_token，
+key 与接口访问参照 zhipu：复用同一内部网关与同一密钥，
 通过 OpenAI 兼容的 /v1/chat/completions 接口访问，并附带
 X-Model-Provider-Id: ppio 头指定网关后端供应商，模型名替换为 deepseek-v4.1-flash。
 """
@@ -47,16 +47,14 @@ class AEDeepSeekModel(AELLMInterface):
     # 网关后端供应商
     PROVIDER_ID = "ppio"
 
-    def __init__(self, base_url: str = None, auth_token: str = None):
+    def __init__(self, base_url: str = None):
         """
         初始化 DeepSeek 模型
 
         Args:
             base_url: API 基础 URL（内部网关 OpenAI 兼容入口）
-            auth_token: 认证 token（与 Zhipu 共用同一 key）
         """
         self.base_url = base_url or "https://api.llm.mioffice.cn"
-        self.auth_token = auth_token or ""
         self.is_loaded = False
         logger.info(f"🚀 初始化 DeepSeek 模型 - base_url={self.base_url}")
 
@@ -70,8 +68,6 @@ class AEDeepSeekModel(AELLMInterface):
             logger.info("🔄 开始加载 DeepSeek API 配置...")
             if not self.base_url:
                 raise ValueError("base_url 不能为空")
-            if not self.auth_token:
-                raise ValueError("auth_token 不能为空")
 
             self.is_loaded = True
             logger.info(f"✅ DeepSeek API 配置成功 - base_url={self.base_url}")
@@ -132,11 +128,14 @@ class AEDeepSeekModel(AELLMInterface):
     def generate(
         self,
         messages: List[Dict[str, str]],
+        auth_key: str,
         temperature: float = 0.7,
         think_process: Optional[Callable[[Dict[str, Any]], None]] = None,
         delta_process: Optional[Callable[[Dict[str, Any]], None]] = None,
         max_tokens: int = None,
     ) -> Dict[str, Any]:
+        if not auth_key:
+            raise ValueError("auth_key 不能为空")
         if not self.is_loaded:
             self.load()
 
@@ -154,7 +153,7 @@ class AEDeepSeekModel(AELLMInterface):
 
         url = f"{self.base_url}/v1/chat/completions"
         headers = {
-            "Authorization": f"Bearer {self.auth_token}",
+            "Authorization": f"Bearer {auth_key}",
             "X-Model-Provider-Id": self.PROVIDER_ID,
             "Content-Type": "application/json",
         }
@@ -253,26 +252,18 @@ class AEDeepSeekModel(AELLMInterface):
 _deepseek_model_instance: Optional[AEDeepSeekModel] = None
 
 
-def get_deepseek_model(base_url: str = None, auth_token: str = None) -> AEDeepSeekModel:
+def get_deepseek_model(base_url: str = None) -> AEDeepSeekModel:
     """
     获取 DeepSeek 模型单例实例
 
     Args:
         base_url: API 基础 URL（仅首次调用时有效）
-        auth_token: 认证 token（仅首次调用时有效）
 
     Returns:
         AEDeepSeekModel: DeepSeek 模型实例
     """
     global _deepseek_model_instance
     if _deepseek_model_instance is None:
-        _deepseek_model_instance = AEDeepSeekModel(base_url, auth_token)
+        _deepseek_model_instance = AEDeepSeekModel(base_url)
     return _deepseek_model_instance
 
-
-def cleanup_deepseek_model():
-    """清理全局 DeepSeek 模型实例"""
-    global _deepseek_model_instance
-    if _deepseek_model_instance is not None:
-        _deepseek_model_instance.cleanup()
-        _deepseek_model_instance = None

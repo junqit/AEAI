@@ -14,6 +14,7 @@ class AELLMInterface(ABC):
     def generate(
         self,
         messages: List[Dict[str, str]],
+        auth_key: str,
         temperature: float = 0.7,
         think_process: Optional[Callable[[Dict[str, Any]], None]] = None,
         delta_process: Optional[Callable[[Dict[str, Any]], None]] = None,
@@ -24,6 +25,7 @@ class AELLMInterface(ABC):
 
         Args:
             messages: 对话消息列表，每条消息含 role 与 content
+            auth_key: 访问 LLM 的密钥，必传，由调用方在每次请求时提供；为空时抛出 ValueError
             temperature: 采样温度
             think_process: 思考内容的进度回调。流式模型每收到一段思考内容回调一次
             delta_process: 回答内容的进度回调。流式模型每收到一段回答内容回调一次，结束时以完整回答再回调一次；

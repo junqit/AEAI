@@ -2,8 +2,8 @@
 AECapability - LLM 能力协议（Protocol，非父类）。
 
 规范三件事：
-  1. 能力：Provider / Model 支持什么（模态、输出格式、问题类型、上限）
-  2. 触发条件：什么场景下该选此 Provider（question_type / modality 匹配）
+  1. 能力：Provider / Model 支持什么（请求类型、输出格式、上限）
+  2. 触发条件：什么场景下该选此 Provider（请求的格式匹配）
   3. 接收参数：调用方应传哪些参数（必选 / 可选），参数值用于规范输出
 
 协议用途：供 RAG 或路由层按能力描述检索 / 匹配合适的 Provider，
@@ -11,24 +11,8 @@ AECapability - LLM 能力协议（Protocol，非父类）。
 """
 from dataclasses import dataclass, field
 from typing import List, Set, Any, Optional
-from enum import Enum
-from common.AELLMEnums import AELLMType, AEQuestionType
-from common.AELLMKeys import AE_LLM_TYPE, AE_MESSAGES, AE_TEMPERATURE
-
-
-class AEModality(str, Enum):
-    """输入模态"""
-    text = "text"
-    image = "image"
-    audio = "audio"
-    video = "video"
-
-
-class AEOutputFormat(str, Enum):
-    """输出格式"""
-    text = "text"
-    json = "json"
-    image = "image"
+from common.AELLMEnums import AELLMType, AELLMInputType, AELLMOutputFormat
+from common.AELLMKeys import AE_INPUT_FORMAT, AE_LLM_TYPE, AE_MESSAGES, AE_OUTPUT_FORMAT, AE_TEMPERATURE
 
 
 @dataclass
@@ -63,9 +47,9 @@ class AECapability:
     name: str = ""                     # 能力名称（如 "Qwen 多模态问答"）
 
     # ==================== 1. 能力 ====================
-    input_modalities: Set[AEModality] = field(default_factory=lambda: {AEModality.text})
-    output_formats: Set[AEOutputFormat] = field(default_factory=lambda: {AEOutputFormat.text})
-    question_types: Set[AEQuestionType] = field(default_factory=lambda: {AEQuestionType.text})
+    output_formats: Set[AELLMOutputFormat] = field(default_factory=lambda: {AELLMOutputFormat.text})
+    # 支持的请求类型
+    input_formats: Set[AELLMInputType] = field(default_factory=lambda: {AELLMInputType.text})
     max_context_tokens: int = 0
     max_output_tokens: int = 0
     supports_streaming: bool = False
@@ -73,16 +57,16 @@ class AECapability:
 
     # ==================== 2. 触发条件 ====================
     # 满足以下条件时，此能力可被选中（RAG 按这些字段匹配）
-    trigger_question_types: Set[AEQuestionType] = field(default_factory=lambda: {AEQuestionType.text})
-    trigger_modalities: Set[AEModality] = field(default_factory=lambda: {AEModality.text})
+    trigger_input_formats: Set[AELLMInputType] = field(default_factory=lambda: {AELLMInputType.text})
     trigger_keywords: List[str] = field(default_factory=list)   # RAG 关键词检索用
 
     # ==================== 3. 接收参数（规范输出） ====================
     params: List[AEParamSpec] = field(default_factory=lambda: [
         AEParamSpec(name=AE_MESSAGES, required=True, param_type="list", description="消息列表"),
+        AEParamSpec(name=AE_OUTPUT_FORMAT, required=False, param_type="str", default="text", description="输出格式"),
         AEParamSpec(name=AE_TEMPERATURE, required=False, param_type="float", default=0.7, min_value=0.0, max_value=1.0, description="采样温度"),
         AEParamSpec(name="max_tokens", required=False, param_type="int", default=4096, min_value=1, description="最大生成 token"),
-        AEParamSpec(name="question_type", required=False, param_type="str", default="text", description="问题类型"),
+        AEParamSpec(name=AE_INPUT_FORMAT, required=False, param_type="str", default="text", description="请求的格式"),
     ])
 
     # ==================== 匹配方法（供 RAG / 路由调用） ====================
@@ -98,15 +82,13 @@ class AECapability:
         return {
             AE_LLM_TYPE: self.llm_type.value,
             "name": self.name,
-            "input_modalities": [m.value for m in self.input_modalities],
             "output_formats": [f.value for f in self.output_formats],
-            "question_types": [t.value for t in self.question_types],
+            "input_formats": [t.value for t in self.input_formats],
             "max_context_tokens": self.max_context_tokens,
             "max_output_tokens": self.max_output_tokens,
             "supports_streaming": self.supports_streaming,
             "supports_tool_calls": self.supports_tool_calls,
-            "trigger_question_types": [t.value for t in self.trigger_question_types],
-            "trigger_modalities": [m.value for m in self.trigger_modalities],
+            "trigger_input_formats": [t.value for t in self.trigger_input_formats],
             "trigger_keywords": self.trigger_keywords,
             "params": [p.to_dict() for p in self.params],
         }

@@ -17,7 +17,7 @@ import logging
 from typing import Protocol, TYPE_CHECKING, runtime_checkable
 
 from .AEFlowOutput import AEFlowOutput, AE_OUT_DATA
-from .AEFlowInfo import AE_IDENT, AE_CONTENT
+from .AEFlowKeys import AE_IDENT
 from .AEFlowInput import AEFlowStatus
 
 if TYPE_CHECKING:

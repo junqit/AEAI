@@ -3,7 +3,6 @@ Gemini 本地模型类
 封装 Gemini 模型的加载、生成和资源管理
 使用 mlx_lm 库进行模型加载和推理
 """
-import json
 from typing import Optional, List, Dict, Any, Callable
 import logging
 from mlx_lm import load, generate
@@ -70,6 +69,7 @@ class AEGeminiModel(AELLMInterface):
     def generate(
         self,
         messages: List[Dict[str, str]],
+        auth_key: str,
         temperature: float = 0.7,
         think_process: Optional[Callable[[Dict[str, Any]], None]] = None,
         delta_process: Optional[Callable[[Dict[str, Any]], None]] = None,
@@ -239,11 +239,3 @@ def get_gemini_model(model_path: str = None) -> AEGeminiModel:
         logger.info("✅ 创建 Gemini 模型单例实例")
     return _gemini_model_instance
 
-
-def cleanup_gemini_model():
-    """清理全局 Gemini 模型实例"""
-    global _gemini_model_instance
-    if _gemini_model_instance is not None:
-        _gemini_model_instance.cleanup()
-        _gemini_model_instance = None
-        logger.info("✅ 全局 Gemini 模型实例已清理")

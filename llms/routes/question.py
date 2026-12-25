@@ -13,7 +13,7 @@ import sys
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
-from question.AEQuestion import AELLMType, AEQuestion
+from question.AEQuestion import AELLMType, AEQuestion, AELLMInputType, AELLMOutputFormat
 from AELlmManager import get_ae_llm_manager
 from common.AELLMKeys import AE_LLM_TYPE
 
@@ -31,6 +31,8 @@ class AEQuestionRequest(BaseModel):
     messages: List[Dict[str, Any]]  # 已组装好的消息列表（包含 user、assistant 等）
     llm_type: Optional[str] = "claude"  # LLM 类型
     temperature: float = 0.7  # 采样温度（0.0-1.0，默认 0.7）
+    input_format: Optional[str] = None  # 请求的格式：text、image、video；未传时按 text 处理
+    output_format: Optional[str] = None  # 输出格式：text、image、video；未传时按 text 处理
     system: Optional[str] = None  # 系统提示词
     tools: Optional[List[Dict[str, Any]]] = None  # 工具列表
     context: Optional[Dict[str, Any]] = None  # 上下文信息
@@ -101,10 +103,24 @@ async def process_question(request: AEQuestionRequest):
 
         logger.info(f"🔄 [Request-{request_id}] 开始处理 - LLM={llm_type.value}")
 
+        # 解析输出格式；无法识别时按文字处理
+        try:
+            output_format = AELLMOutputFormat((request.output_format or "text").lower())
+        except ValueError:
+            output_format = AELLMOutputFormat.text
+
+        # 解析请求的格式；无法识别时按文字处理
+        try:
+            input_format = AELLMInputType((request.input_format or "text").lower())
+        except ValueError:
+            input_format = AELLMInputType.text
+
         # 创建 AEQuestion 对象
         question = AEQuestion(
             messages=request.messages,
             llm_type=llm_type,
+            input_format=input_format,
+            output_format=output_format,
             temperature=request.temperature,
         )
 

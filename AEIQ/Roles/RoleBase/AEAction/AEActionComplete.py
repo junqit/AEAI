@@ -6,7 +6,7 @@
 """
 import logging
 
-from WorkFlows.FlowWork.AEFlowInfo import AE_IDENT, DEFAULT_DEEPTH
+from WorkFlows.FlowWork.AEFlowInfo import DEFAULT_DEEPTH
 from Context.Context.AELLMPayload import AELLMPayload
 from Tools.Excutor.AERuntimeExcutor import AEFunctional
 from WorkFlows.FlowWork.AEFlowInfo import AEFlowInfo

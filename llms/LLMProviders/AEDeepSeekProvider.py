@@ -2,7 +2,7 @@
 AE DeepSeek Provider - DeepSeek API 提供商
 负责组装 DeepSeek API 需要的所有信息
 
-key 与接口访问参照 zhipu_provider：复用同一内部网关与同一 auth_token，
+key 与接口访问参照 zhipu_provider：复用同一内部网关与同一密钥，
 通过 OpenAI 兼容的 /v1/chat/completions 接口访问（附带 X-Model-Provider-Id: ppio），
 模型名替换为 DeepSeek 系列；图片消息保持 OpenAI 格式，无需转换。
 """
@@ -14,7 +14,8 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
 from typing import Optional, Callable, Dict, Any
-from .AEBaseProvider import AEBaseProvider, load_llm_keys
+from .AEBaseProvider import AEBaseProvider
+from common.AELLMEnums import AELLMType
 from AEQuestion import AEQuestion
 
 # 配置日志
@@ -28,6 +29,7 @@ logger = logging.getLogger(__name__)
 
 class AEDeepSeekProvider(AEBaseProvider):
     """DeepSeek API 提供商"""
+    LLM_TYPE = AELLMType.DEEPSEEK.value
 
     MAX_CONCURRENCY: int = 10
 
@@ -46,7 +48,7 @@ class AEDeepSeekProvider(AEBaseProvider):
             from llm.deepseek import get_deepseek_model
 
             logger.info(f"🔄 正在初始化 {self.name}...")
-            self.deepseek_model = get_deepseek_model(**load_llm_keys("deepseek"))
+            self.deepseek_model = get_deepseek_model()
 
             # 加载配置
             self.deepseek_model.load()
@@ -70,6 +72,7 @@ class AEDeepSeekProvider(AEBaseProvider):
             # 只传 messages 与 level，模型名与 max_tokens 由 AEDeepSeekModel 内部决定
             result = self.deepseek_model.generate(
                 messages=messages,
+                auth_key=self.auth_key,
                 temperature=question.temperature,
                 think_process=think_process,
                 delta_process=delta_process,

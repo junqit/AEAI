@@ -1,14 +1,13 @@
 import json
 import logging
 from dataclasses import dataclass, field
-from typing import List, Dict, Any, Optional
+from typing import List, Dict, Any, Optional, Tuple
 
 from common.AELLMEnums import AELLMType
-from common.AELLMKeys import AE_LLM_TYPE, AE_MESSAGES, AE_TEMPERATURE
+from common.AELLMKeys import AE_INPUT_FORMAT, AE_LLM_TYPE, AE_MESSAGES, AE_OUTPUT_FORMAT, AE_TEMPERATURE
 from Roles.RoleBase.AERoleType import AEConentRole, AE_ROLE
 from WorkFlows.FlowWork.AEFlowOutput import AE_OUT_DATA
-from WorkFlows.FlowWork.AEFlowInfo import AE_CONTENT
-
+from WorkFlows.FlowWork.AEFlowKeys import AE_CONTENT
 logger = logging.getLogger(__name__)
 
 
@@ -54,12 +53,14 @@ class AELLMPayload:
     deepth: int
     llm_type: AELLMType = AELLMType.DEEPSEEK
     temperature: float = 0.7
+    # 请求的格式：text、image、video；为 None 时由 LLM 服务按 text 处理
+    input_format: str = None
+    # 输出的格式：text、image、video；为 None 时由 LLM 服务按 text 处理
+    output_format: str = None
     _system: List[str] = field(default_factory=list)
     _context: List[str] = field(default_factory=list)
     # user 消息；发送时合并为一条，避免出现连续的 user 消息
     _user: List[str] = field(default_factory=list)
-    # 最近一次 fill_content 未通过校验的原因；为空表示回填成功
-    fill_error: str = field(default="", repr=False)
 
     def __post_init__(self):
         if not (0.0 <= self.temperature <= 1.0):
@@ -174,28 +175,29 @@ class AELLMPayload:
         messages = non_user + user_messages
         return {
             AE_MESSAGES: messages,
+            AE_INPUT_FORMAT: self.input_format,
             AE_LLM_TYPE: self.llm_type.value,
+            AE_OUTPUT_FORMAT: self.output_format,
             AE_TEMPERATURE: self.temperature,
         }
 
-    # 回填 LLM 回包：先校验回包与模板是否完整匹配，全部通过才写入 out_data；
-    # 未通过时 out_data 写为空容器或空字符串，原因记入 fill_error
-    def fill_content(self, filled_content) -> dict:
+    # 回填 LLM 回包：先校验回包与模板是否完整匹配，全部通过才写入 out_data，此时返回的原因为空字符串；
+    # 未通过时 out_data 写为空容器或空字符串，并返回未通过的原因
+    def fill_content(self, filled_content) -> Tuple[dict, str]:
         import copy
         envelope = copy.deepcopy(self.out_schema)
         node, template = self._deepest_out_data_node(envelope)
-        self.fill_error = ""
         if isinstance(template, dict):
-            node[AE_OUT_DATA], self.fill_error = self._fill_container(filled_content, template, {}, "JSON 对象")
+            node[AE_OUT_DATA], error = self._fill_container(filled_content, template, {}, "JSON 对象")
         elif isinstance(template, list):
-            node[AE_OUT_DATA], self.fill_error = self._fill_container(filled_content, template, [], "JSON 数组")
+            node[AE_OUT_DATA], error = self._fill_container(filled_content, template, [], "JSON 数组")
         elif isinstance(template, str):
-            node[AE_OUT_DATA], self.fill_error = self._fill_text(filled_content)
+            node[AE_OUT_DATA], error = self._fill_text(filled_content)
         else:
             logger.warning("fill_content: template 类型非法（类型=%s）", type(template).__name__)
             node[AE_OUT_DATA] = {}
-            self.fill_error = f"模板类型不支持，类型 {type(template).__name__}"
-        return envelope
+            error = f"模板类型不支持，类型 {type(template).__name__}"
+        return envelope, error
 
     # dict / list 模板回填：先按字段名匹配，再确认没有值仍是占位符；未通过时返回空容器与原因
     def _fill_container(self, filled, template, empty, expected: str):

@@ -5,7 +5,9 @@
 """
 import logging
 
-from WorkFlows.FlowWork.AEFlowInfo import AE_TARGET, AE_CONSTRAINT, AEFlowInfo
+from WorkFlows.FlowWork.AEFlowKeys import AE_TARGET, AE_CONSTRAINT
+
+from WorkFlows.FlowWork.AEFlowInfo import AEFlowInfo
 from WorkFlows.FlowWork.AEFlowOutput import AEFlowCompleteResult
 from Roles.RoleBase.AEAction.AEActionType import AEAction
 from Context.Context.AELLMPayload import AELLMPayload, LLM_PLACEHOLDER

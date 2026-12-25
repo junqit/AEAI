@@ -1,20 +1,13 @@
 """
 AELlmManager - 统一的 LLM 管理器
-支持多种 LLM 类型：Claude、ChatGPT、DeepSeek、Gemini、Qwen 等
-使用独立的 Provider 类管理各个 LLM
+
+按请求的类型，即文字、图片、视频，调用对应的 Provider；请求中的 llm_type 不参与选择。
 """
-import os
 import logging
 from typing import Optional, Callable, Dict, Any
-from question.AEQuestion import AELLMType, AEQuestion
-from common.AELLMKeys import AE_LLM_TYPE
-from LLMProviders import (
-    AEClaudeProvider,
-    AEChatGPTProvider,
-    AEDeepSeekProvider,
-    AEZhipuProvider,
-    AEQwenProvider
-)
+from question.AEQuestion import AEQuestion
+from common.AELLMEnums import AELLMInputType
+from LLMProviders import create_providers
 
 logger = logging.getLogger(__name__)
 
@@ -22,7 +15,7 @@ logger = logging.getLogger(__name__)
 class AELlmManager:
     """
     统一的 LLM 管理器
-    根据配置的 LLM 类型，调用对应的 Provider
+    根据请求的类型，调用对应的 Provider
     """
 
     _instance = None  # 单例模式
@@ -39,39 +32,24 @@ class AELlmManager:
             return
 
         self._initialized = True
-        self.llm_type = None
-        self.providers = {}  # Provider 实例缓存
+        self.providers: Dict[AELLMInputType, object] = {}  # 请求类型 -> Provider
 
         # 初始化所有 Provider
         self._init_providers()
 
-        # 从环境变量获取默认 LLM 类型（直接用枚举值反查，无需维护字符串映射表）
-        default_llm = os.getenv("DEFAULT_LLM_TYPE", "zhipu").lower()
-        try:
-            self.llm_type = AELLMType(default_llm)
-        except ValueError:
-            self.llm_type = AELLMType.CLAUDE
-
     def _init_providers(self):
         """初始化所有 Provider 并加载模型"""
 
-        # 实例化所有 Provider
-        self.providers = {
-            AELLMType.CLAUDE: AEClaudeProvider(),
-            AELLMType.CHATGPT: AEChatGPTProvider(),
-            AELLMType.DEEPSEEK: AEDeepSeekProvider(),
-            AELLMType.ZHIPU: AEZhipuProvider(),
-            AELLMType.QWEN: AEQwenProvider()
-            # AELLMType.GEMINI: AEGeminiProvider()
-        }
+        # 按请求类型实例化 Provider：文字、图片、视频
+        self.providers = create_providers()
 
-        # 加载每个 Provider（如果需要预加载）
-        for llm_type, provider in self.providers.items():
+        # 加载每个 Provider
+        for input_format, provider in self.providers.items():
             try:
                 if hasattr(provider, 'load') and not provider.is_loaded:
                     provider.load()
             except Exception as e:
-                logger.warning("Failed to load %s provider: %s", llm_type.value, e)
+                logger.warning("Failed to load %s provider: %s", input_format.value, e)
                 # 继续加载其他 Provider，不中断整个初始化过程
 
     @staticmethod
@@ -89,7 +67,7 @@ class AELlmManager:
         生成回复
 
         Args:
-            question: AEQuestion 对象，包含所有必要信息（messages、llm_type、level、max_tokens、system、context、tools）
+            question: AEQuestion 对象，包含所有必要信息（messages、input_format、temperature、output_format）
             think_process: 流式逐 delta（思考过程）进度回调，接收 make_progress_info 字典
                 （progress / content / generated_length / max_tokens / remaining / final，final=False）。
                 为 None 时使用默认回调打印；仅流式模型（DeepSeek）会触发，非流式模型不回调。
@@ -107,8 +85,8 @@ class AELlmManager:
         """
         import time
 
-        # 从 question 对象中获取所有参数
-        llm_type = question.llm_type
+        # 请求的格式决定使用哪个 Provider
+        input_format = question.input_format
 
         # 未提供回调时使用默认打印回调（进度信息统一在此输出，模型层不再打印 stream 日志）
         if think_process is None:
@@ -119,13 +97,13 @@ class AELlmManager:
         start_time = time.time()
 
         # 获取对应的 Provider 并生成
-        provider = self.providers.get(llm_type)
+        provider = self.providers.get(input_format)
         if provider is None:
             elapsed = time.time() - start_time
             return {
                 "response": None,
                 "status": "error",
-                "error": f"不支持的 LLM 类型: {llm_type}",
+                "error": f"不支持的请求格式: {input_format.value}",
                 "elapsed_seconds": elapsed
             }
 
@@ -148,18 +126,17 @@ class AELlmManager:
             return {
                 "result": None,
                 "status": "error",
-                "error": f"{llm_type.value} 调用失败: {str(e)}",
+                "error": f"{input_format.value} 请求调用失败: {str(e)}",
                 "elapsed_seconds": elapsed
             }
 
     def get_status(self) -> Dict[str, Any]:
         """获取 LLM 管理器状态"""
         providers_status = {}
-        for llm_type, provider in self.providers.items():
-            providers_status[llm_type.value] = provider.get_status()
+        for input_format, provider in self.providers.items():
+            providers_status[input_format.value] = provider.get_status()
 
         return {
-            AE_LLM_TYPE: self.llm_type.value,
             "available": True,
             "providers": providers_status
         }
@@ -179,11 +156,11 @@ def cleanup_ae_llm_manager():
     global _manager_instance
     if _manager_instance is not None:
         # 清理所有 Provider
-        for llm_type, provider in _manager_instance.providers.items():
+        for input_format, provider in _manager_instance.providers.items():
             try:
                 provider.cleanup()
             except Exception as e:
-                logger.error("Error cleaning up %s: %s", llm_type.value, e)
+                logger.error("Error cleaning up %s: %s", input_format.value, e)
 
         _manager_instance = None
 

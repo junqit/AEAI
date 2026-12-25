@@ -1,6 +1,6 @@
 """
 Claude 模型模块
 """
-from .claude import AEClaudeModel, get_claude_model, cleanup_claude_model
+from .claude import AEClaudeModel, get_claude_model
 
-__all__ = ['AEClaudeModel', 'get_claude_model', 'cleanup_claude_model']
+__all__ = ['AEClaudeModel', 'get_claude_model']

@@ -2,7 +2,7 @@
 title / responsibility 由本 mixin 自身定义与持有。"""
 import logging
 
-from WorkFlows.FlowWork.AEFlowInfo import AE_TITLE, AE_RESPONSIBILITY
+from WorkFlows.FlowWork.AEFlowKeys import AE_TITLE, AE_RESPONSIBILITY
 from Context.Context.AELLMPayload import AELLMPayload, LLM_PLACEHOLDER
 from Tools.Excutor.AERuntimeExcutor import AEFunctional
 from WorkFlows.FlowWork.AEFlowInfo import AEFlowInfo

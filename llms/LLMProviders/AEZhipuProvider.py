@@ -2,7 +2,7 @@
 AE Zhipu Provider - 智谱 Zhipu API 提供商
 负责组装 Zhipu API 需要的所有信息
 
-key 与接口访问参照 claude_provider：复用同一内部网关与同一 auth_token，
+key 与接口访问参照 claude_provider：复用同一内部网关与同一密钥，
 模型名替换为智谱 GLM 系列。
 """
 import sys
@@ -13,7 +13,8 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
 from typing import Optional, Callable, Dict, Any
-from .AEBaseProvider import AEBaseProvider, load_llm_keys
+from .AEBaseProvider import AEBaseProvider
+from common.AELLMEnums import AELLMType
 from AEQuestion import AEQuestion
 
 # 配置日志
@@ -27,6 +28,7 @@ logger = logging.getLogger(__name__)
 
 class AEZhipuProvider(AEBaseProvider):
     """Zhipu (智谱) API 提供商"""
+    LLM_TYPE = AELLMType.ZHIPU.value
 
     MAX_CONCURRENCY: int = 10
 
@@ -45,7 +47,7 @@ class AEZhipuProvider(AEBaseProvider):
             from llm.zhipu import get_zhipu_model
 
             logger.info(f"🔄 正在初始化 {self.name}...")
-            self.zhipu_model = get_zhipu_model(**load_llm_keys("zhipu"))
+            self.zhipu_model = get_zhipu_model()
 
             # 加载配置
             self.zhipu_model.load()
@@ -69,6 +71,7 @@ class AEZhipuProvider(AEBaseProvider):
             # 只传 messages 与 level，模型名与 max_tokens 由 AEZhipuModel 内部决定
             result = self.zhipu_model.generate(
                 messages=messages,
+                auth_key=self.auth_key,
                 temperature=question.temperature,
                 think_process=think_process,
                 delta_process=delta_process,

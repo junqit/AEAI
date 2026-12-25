@@ -2,7 +2,6 @@
 Claude API 模型类
 封装 Claude API 的调用、配置和资源管理
 """
-import json
 import requests
 import logging
 from typing import Optional, List, Dict, Any, Callable
@@ -27,16 +26,14 @@ class AEClaudeModel(AELLMInterface):
     # max_tokens 按 LLM 不同在模型内部设置
     MAX_TOKENS = 128000
 
-    def __init__(self, base_url: str = None, auth_token: str = None):
+    def __init__(self, base_url: str = None):
         """
         初始化 Claude 模型
 
         Args:
             base_url: API 基础 URL
-            auth_token: 认证 token
         """
         self.base_url = base_url or "http://model.mify.ai.srv/anthropic"
-        self.auth_token = auth_token or ""
         self.is_loaded = False
         logger.info(f"🚀 初始化 Claude 模型 - base_url={self.base_url}")
 
@@ -56,8 +53,6 @@ class AEClaudeModel(AELLMInterface):
             # 验证配置
             if not self.base_url:
                 raise ValueError("base_url 不能为空")
-            if not self.auth_token:
-                raise ValueError("auth_token 不能为空")
 
             self.is_loaded = True
             logger.info(f"✅ Claude API 配置成功 - base_url={self.base_url}")
@@ -70,11 +65,14 @@ class AEClaudeModel(AELLMInterface):
     def generate(
         self,
         messages: List[Dict[str, str]],
+        auth_key: str,
         temperature: float = 0.7,
         think_process: Optional[Callable[[Dict[str, Any]], None]] = None,
         delta_process: Optional[Callable[[Dict[str, Any]], None]] = None,
         max_tokens: int = None,
     ) -> Dict[str, Any]:
+        if not auth_key:
+            raise ValueError("auth_key 不能为空")
         if not self.is_loaded:
             self.load()
 
@@ -92,7 +90,7 @@ class AEClaudeModel(AELLMInterface):
             url = f"{self.base_url}/v1/messages"
 
             headers = {
-                "x-api-key": self.auth_token,
+                "x-api-key": auth_key,
                 "anthropic-version": "2023-06-01",
                 "content-type": "application/json"
             }
@@ -189,29 +187,21 @@ class AEClaudeModel(AELLMInterface):
 _claude_model_instance: Optional[AEClaudeModel] = None
 
 
-def get_claude_model(base_url: str = None, auth_token: str = None) -> AEClaudeModel:
+def get_claude_model(base_url: str = None) -> AEClaudeModel:
     """
     获取 Claude 模型单例实例
 
     Args:
         base_url: API 基础 URL（仅首次调用时有效）
-        auth_token: 认证 token（仅首次调用时有效）
 
     Returns:
         AEClaudeModel: Claude 模型实例
     """
     global _claude_model_instance
     if _claude_model_instance is None:
-        _claude_model_instance = AEClaudeModel(base_url, auth_token)
+        _claude_model_instance = AEClaudeModel(base_url)
     return _claude_model_instance
 
-
-def cleanup_claude_model():
-    """清理全局 Claude 模型实例"""
-    global _claude_model_instance
-    if _claude_model_instance is not None:
-        _claude_model_instance.cleanup()
-        _claude_model_instance = None
 
 
 # def call_claude_api_stream(message, system=None, tools=None):
@@ -223,7 +213,6 @@ def cleanup_claude_model():
 
 #     url = f"{base_url}/v1/messages"
 #     headers = {
-#         "x-api-key": auth_token,
 #         "anthropic-version": "2023-06-01",
 #         "content-type": "application/json"
 #     }

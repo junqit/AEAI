@@ -10,7 +10,8 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
 from typing import Optional, Callable, Dict, Any
-from .AEBaseProvider import AEBaseProvider, load_llm_keys
+from .AEBaseProvider import AEBaseProvider
+from common.AELLMEnums import AELLMType
 from AEQuestion import AEQuestion
 
 # 配置日志
@@ -24,6 +25,7 @@ logger = logging.getLogger(__name__)
 
 class AEQwenProvider(AEBaseProvider):
     """Qwen API 提供商"""
+    LLM_TYPE = AELLMType.QWEN.value
 
     # 本地部署模型，默认 2 并行
     MAX_CONCURRENCY: int = 2
@@ -43,7 +45,7 @@ class AEQwenProvider(AEBaseProvider):
             from llm.qwen import get_qwen_model
 
             logger.info(f"🔄 正在初始化 {self.name}...")
-            self.qwen_model = get_qwen_model(**load_llm_keys("qwen"))
+            self.qwen_model = get_qwen_model()
 
             # 加载配置
             self.qwen_model.load()
@@ -66,6 +68,7 @@ class AEQwenProvider(AEBaseProvider):
 
             result = self.qwen_model.generate(
                 messages=messages,
+                auth_key=self.auth_key,
                 temperature=question.temperature,
                 think_process=think_process,
                 delta_process=delta_process,

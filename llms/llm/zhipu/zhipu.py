@@ -2,10 +2,9 @@
 Zhipu (智谱) API 模型类
 封装 Zhipu API 的调用、配置和资源管理
 
-key 与接口访问参照 claude_provider：复用同一内部网关与同一 auth_token，
+key 与接口访问参照 claude_provider：复用同一内部网关与同一密钥，
 通过 Anthropic 兼容的 /v1/messages 接口访问，仅模型名替换为智谱 GLM 系列。
 """
-import json
 import requests
 import time
 import logging
@@ -35,16 +34,14 @@ class AEZhipuModel(AELLMInterface):
     # max_tokens 按 LLM 不同在模型内部设置
     MAX_TOKENS = 128000
 
-    def __init__(self, base_url: str = None, auth_token: str = None):
+    def __init__(self, base_url: str = None):
         """
         初始化 Zhipu 模型
 
         Args:
             base_url: API 基础 URL（与 Claude 共用同一内部网关）
-            auth_token: 认证 token（与 Claude 共用同一 key）
         """
         self.base_url = base_url or "http://model.mify.ai.srv/anthropic"
-        self.auth_token = auth_token or ""
         self.is_loaded = False
         logger.info(f"🚀 初始化 Zhipu 模型 - base_url={self.base_url}")
 
@@ -64,8 +61,6 @@ class AEZhipuModel(AELLMInterface):
             # 验证配置
             if not self.base_url:
                 raise ValueError("base_url 不能为空")
-            if not self.auth_token:
-                raise ValueError("auth_token 不能为空")
 
             self.is_loaded = True
             logger.info(f"✅ Zhipu API 配置成功 - base_url={self.base_url}")
@@ -78,11 +73,14 @@ class AEZhipuModel(AELLMInterface):
     def generate(
         self,
         messages: List[Dict[str, str]],
+        auth_key: str,
         temperature: float = 0.7,
         think_process: Optional[Callable[[Dict[str, Any]], None]] = None,
         delta_process: Optional[Callable[[Dict[str, Any]], None]] = None,
         max_tokens: int = None,
     ) -> Dict[str, Any]:
+        if not auth_key:
+            raise ValueError("auth_key 不能为空")
         if not self.is_loaded:
             self.load()
 
@@ -99,7 +97,7 @@ class AEZhipuModel(AELLMInterface):
         url = f"{self.base_url}/v1/messages"
 
         headers = {
-            "x-api-key": self.auth_token,
+            "x-api-key": auth_key,
             "anthropic-version": "2023-06-01",
             "content-type": "application/json"
         }
@@ -214,26 +212,18 @@ class AEZhipuModel(AELLMInterface):
 _zhipu_model_instance: Optional[AEZhipuModel] = None
 
 
-def get_zhipu_model(base_url: str = None, auth_token: str = None) -> AEZhipuModel:
+def get_zhipu_model(base_url: str = None) -> AEZhipuModel:
     """
     获取 Zhipu 模型单例实例
 
     Args:
         base_url: API 基础 URL（仅首次调用时有效）
-        auth_token: 认证 token（仅首次调用时有效）
 
     Returns:
         AEZhipuModel: Zhipu 模型实例
     """
     global _zhipu_model_instance
     if _zhipu_model_instance is None:
-        _zhipu_model_instance = AEZhipuModel(base_url, auth_token)
+        _zhipu_model_instance = AEZhipuModel(base_url)
     return _zhipu_model_instance
 
-
-def cleanup_zhipu_model():
-    """清理全局 Zhipu 模型实例"""
-    global _zhipu_model_instance
-    if _zhipu_model_instance is not None:
-        _zhipu_model_instance.cleanup()
-        _zhipu_model_instance = None

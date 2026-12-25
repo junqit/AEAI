@@ -8,7 +8,7 @@ AEActionAnswer - LLM 作答能力 mixin。
 import logging
 
 from Context.Context.AELLMPayload import AELLMPayload
-from WorkFlows.FlowWork.AEFlowInfo import AE_IDENT, DEFAULT_DEEPTH
+from WorkFlows.FlowWork.AEFlowInfo import DEFAULT_DEEPTH
 from Tools.Excutor.AERuntimeExcutor import AEFunctional
 from WorkFlows.FlowWork.AEFlowInfo import AEFlowInfo
 from WorkFlows.FlowWork.AEFlowOutput import AE_OUT_DATA, AEFlowCompleteResult

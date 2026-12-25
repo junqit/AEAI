@@ -4,6 +4,7 @@
 用 AEIQ 实际生成的请求走完整流程：请求交给 AEDeepSeekModel 发送，伪造的网关按 OpenAI 格式流式返回，
 回复再交回 AEIQ 回填校验。覆盖三种模板：JSON 结构、列表结构、文本结构，以及接口签名与异常处理。
 """
+import importlib
 import inspect
 import json
 import math
@@ -15,11 +16,11 @@ from unittest import mock
 _ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 sys.path[:0] = [os.path.join(_ROOT, "llms"), _ROOT, os.path.join(_ROOT, "AEIQ")]
 
-from LLMProviders import AEBaseProvider as base_provider  # noqa: E402
+base_provider = importlib.import_module("LLMProviders.AEBaseProvider")  # noqa: E402
 from llm.AELLMInterface import AELLMInterface  # noqa: E402
 from llm.deepseek import deepseek as ds  # noqa: E402
 from Context.Context.AELLMPayload import AELLMPayload, LLM_PLACEHOLDER  # noqa: E402
-from WorkFlows.FlowWork.AEFlowInfo import AE_CONSTRAINT, AE_IDENT, AE_TARGET  # noqa: E402
+from WorkFlows.FlowWork.AEFlowKeys import AE_CONSTRAINT, AE_IDENT, AE_TARGET  # noqa: E402
 from WorkFlows.FlowWork.AEFlowOutput import AE_OUT_DATA  # noqa: E402
 
 # 回复里特意包含「久」：它的 UTF-8 编码带有 0x85 字节，按错误编码解码时这个字节会被当作换行，导致内容丢失
@@ -111,8 +112,8 @@ def _send(payload, gateway, **kwargs):
     request = payload.to_llm_request_dic()
     thinks, deltas = [], []
     with mock.patch.object(ds.requests, "post", side_effect=gateway.post), mock.patch.object(ds.time, "sleep"):
-        result = ds.AEDeepSeekModel(auth_token=TEST_KEY).generate(
-            request["messages"], temperature=request["temperature"],
+        result = ds.AEDeepSeekModel().generate(
+            request["messages"], auth_key=TEST_KEY, temperature=request["temperature"],
             think_process=thinks.append, delta_process=deltas.append, **kwargs,
         )
     return result, thinks, deltas
@@ -169,8 +170,8 @@ class TestRoundTrip(unittest.TestCase):
         self.assertEqual(result["result"], DICT_REPLY)
         self.assertEqual(result["usage"], {"prompt_tokens": 7, "completion_tokens": 9})
         self._check_stream_progress(thinks, deltas, reply)
-        envelope = payload.fill_content(result["result"])
-        self.assertEqual(payload.fill_error, "")
+        envelope, error = payload.fill_content(result["result"])
+        self.assertEqual(error, "")
         self.assertEqual(envelope[AE_OUT_DATA], DICT_REPLY)
 
     def test_list_template(self):
@@ -180,8 +181,8 @@ class TestRoundTrip(unittest.TestCase):
         result, thinks, deltas = _send(payload, gateway)
         self.assertEqual(result["result"], LIST_REPLY)
         self._check_stream_progress(thinks, deltas, reply)
-        envelope = payload.fill_content(result["result"])
-        self.assertEqual(payload.fill_error, "")
+        envelope, error = payload.fill_content(result["result"])
+        self.assertEqual(error, "")
         self.assertEqual(envelope[AE_OUT_DATA], LIST_REPLY)
 
     def test_text_template(self):
@@ -190,8 +191,8 @@ class TestRoundTrip(unittest.TestCase):
         result, thinks, deltas = _send(payload, gateway)
         self.assertEqual(result["result"], TEXT_REPLY)
         self._check_stream_progress(thinks, deltas, TEXT_REPLY)
-        envelope = payload.fill_content(result["result"])
-        self.assertEqual(payload.fill_error, "")
+        envelope, error = payload.fill_content(result["result"])
+        self.assertEqual(error, "")
         self.assertEqual(envelope[AE_OUT_DATA], TEXT_REPLY)
 
 
@@ -232,7 +233,7 @@ class TestInterface(unittest.TestCase):
         gateway = _FakeGateway([_StreamResponse(_stream_lines(reply))])
         payload = _payload({AE_TARGET: LLM_PLACEHOLDER, AE_CONSTRAINT: LLM_PLACEHOLDER})
         with mock.patch.object(ds.requests, "post", side_effect=gateway.post):
-            result = ds.AEDeepSeekModel(auth_token=TEST_KEY).generate(payload.to_llm_request_dic()["messages"], max_tokens=100)
+            result = ds.AEDeepSeekModel().generate(payload.to_llm_request_dic()["messages"], auth_key=TEST_KEY, max_tokens=100)
         self.assertEqual(result["result"], DICT_REPLY)
         self.assertEqual(gateway.requests[0]["payload"]["model"], "deepseek-v4.1-flash")
 
@@ -240,26 +241,29 @@ class TestInterface(unittest.TestCase):
 class TestKeys(unittest.TestCase):
     """密钥不写在代码里，由 provider 从密钥文件读取后传给模型。"""
 
-    def test_model_without_key_fails_to_load(self):
+    def test_generate_requires_key(self):
+        messages = [{"role": "user", "content": "你好"}]
+        with self.assertRaises(TypeError):
+            ds.AEDeepSeekModel().generate(messages)
         with self.assertRaises(ValueError):
-            ds.AEDeepSeekModel().generate([{"role": "user", "content": "你好"}])
+            ds.AEDeepSeekModel().generate(messages, auth_key="")
 
     def test_provider_loads_keys_from_file(self):
         import json
         import tempfile
-        from LLMProviders.AEBaseProvider import load_llm_keys
+        from LLMProviders.AEBaseProvider import load_llm_key
 
         with tempfile.TemporaryDirectory() as folder:
             path = os.path.join(folder, "AELLMKeys.json")
             with open(path, "w", encoding="utf-8") as f:
-                json.dump({"deepseek": {"auth_token": "file-key"}}, f)
+                json.dump({"deepseek": "file-key"}, f)
             with mock.patch.object(base_provider, "LLM_KEYS_FILE", path), mock.patch.object(base_provider, "_llm_keys_cache", None):
-                self.assertEqual(load_llm_keys("deepseek"), {"auth_token": "file-key"})
-                self.assertEqual(load_llm_keys("gemini"), {})
+                self.assertEqual(load_llm_key("deepseek"), "file-key")
+                self.assertEqual(load_llm_key("gemini"), "")
             with mock.patch.object(base_provider, "LLM_KEYS_FILE", os.path.join(folder, "missing.json")), \
                     mock.patch.object(base_provider, "_llm_keys_cache", None):
                 with self.assertRaises(FileNotFoundError):
-                    load_llm_keys("deepseek")
+                    load_llm_key("deepseek")
 
 
 if __name__ == "__main__":

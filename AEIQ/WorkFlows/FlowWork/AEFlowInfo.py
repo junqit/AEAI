@@ -12,33 +12,10 @@ import uuid
 from typing import Optional, Union
 
 from .AEFlowInput import AEFlowInput, AEFlowStatus
+from .AEFlowKeys import AE_IDENT, AE_funcationkey
 from .AEFlowOutput import AEFlowOutput, AE_OUT_DATA
 from Tools.Excutor.AERuntimeExcutor import AEFunctional, AERuntimeExcutor
 
-
-# out_schema / 路由信封内 ident 字段名
-AE_IDENT = "ident"
-
-# out_schema / 路由信封内 title 字段名（字段常量保留，信封不再写入）
-AE_TITLE = "title"
-
-# out_schema / 路由信封内 responsibility 字段名
-AE_RESPONSIBILITY = "responsibility"
-
-# 输出数据内默认 answer 字段名
-AE_CONTENT = "content"
-
-# 约束字段名
-AE_CONSTRAINT = "constraint"
-
-# 目标字段名（LLM 生成目标类请求的结果 key，按业务含义命名）
-AE_TARGET = "target"
-
-# 输出数据内「需要提问者确认的信息」字段名
-AE_CONFIRM = "confirm"
-
-# out_schema 内功能性调用唯一标识字段名（每次 generateFlowOutput 随机生成）
-AE_funcationkey = "excutor"
 
 # flow 默认深度（根 flow）；子 flow = 父 deepth + 1（见 AEFlowDelegate.add_flow）
 DEFAULT_DEEPTH = 1

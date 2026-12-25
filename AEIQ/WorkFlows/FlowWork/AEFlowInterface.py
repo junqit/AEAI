@@ -9,8 +9,7 @@ from typing import Protocol, runtime_checkable, TYPE_CHECKING, Optional
 
 from .AEFlowOutput import AE_OUT_DATA, AEFlowCompleteResult
 from .AEFlowInput import AEFlowStatus
-from .AEFlowInfo import AE_IDENT, AE_CONTENT, AE_funcationkey
-
+from .AEFlowKeys import AE_IDENT, AE_funcationkey
 if TYPE_CHECKING:
     from .AEFlowDelegate import AEFlowDelegate
 

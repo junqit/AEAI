@@ -2,7 +2,6 @@ import json
 import logging
 
 import httpx
-from json_repair import repair_json
 
 from .AELLMPayload import AELLMPayload
 
@@ -43,44 +42,9 @@ async def send_llm_request(payload: AELLMPayload) -> dict:
             filled_content = result.get("result")
         except Exception as e:
             logger.error(f"LLM request failed: {e}")
-        envelope = payload.fill_content(filled_content)
-        if not payload.fill_error:
+        envelope, error = payload.fill_content(filled_content)
+        if not error:
             return envelope
-        logger.warning("[LLM] 回包不完整，第 %d/%d 次请求：%s", attempt, MAX_ATTEMPTS, payload.fill_error)
+        logger.warning("[LLM] 回包不完整，第 %d/%d 次请求：%s", attempt, MAX_ATTEMPTS, error)
     return envelope
 
-
-def _strip_code_fence(text: str) -> str:
-    """去掉 LLM 回复可能包裹的 ```json ... ``` 代码块围栏。"""
-    t = text.strip()
-    if t.startswith("```"):
-        lines = t.splitlines()
-        if lines:
-            lines = lines[1:]
-        if lines and lines[-1].strip().startswith("```"):
-            lines = lines[:-1]
-        t = "\n".join(lines)
-    return t
-
-
-def _parse_content_json(reply: str):
-    """解析 LLM 回包为 dict 或 list；非 dict/list 返回 None（LLM 未按 JSON 结构返回）。"""
-    if not reply:
-        return None
-    stripped = _strip_code_fence(reply)
-    try:
-        parsed = repair_json(stripped, return_objects=True)
-    except Exception as e:
-        logger.error("内容 JSON 解析失败: %s\nreply(前2000字符)=%s", e, reply[:2000])
-        return None
-    if not isinstance(parsed, (dict, list)):
-        logger.warning("LLM 未按 JSON 结构输出（得到 %s）", type(parsed).__name__)
-        return None
-    return parsed
-
-
-async def close_client():
-    global _async_client
-    if _async_client and not _async_client.is_closed:
-        await _async_client.aclose()
-        _async_client = None

@@ -1,14 +1,16 @@
 from dataclasses import dataclass
 from typing import List, Dict, Any
-from common.AELLMEnums import AELLMType, AEQuestionType  # noqa: F401  (re-export)
+from common.AELLMEnums import AELLMType, AELLMInputType, AELLMOutputFormat  # noqa: F401  (re-export)
 
 
 @dataclass
 class AEQuestion:
     messages: List[Dict[str, Any]]
     llm_type: AELLMType
-    # 问题类型：标识用途与模态，供 provider 按类型适配（默认纯文本）
-    question_type: AEQuestionType = AEQuestionType.text
+    # 请求的格式：文字、图片或视频，决定使用哪个 provider，并供 provider 按格式适配（默认文字）
+    input_format: AELLMInputType = AELLMInputType.text
+    # 输出格式：文字、图片或视频（默认文字）
+    output_format: AELLMOutputFormat = AELLMOutputFormat.text
     # 采样温度，范围 0.0 - 1.0（默认 0.7；供 provider 读取，按问题指定生成温度）
     temperature: float = 0.7
     # 流式生成过程中累计拼接的内容

@@ -2,7 +2,6 @@
 GPT API 模型类
 封装 GPT API 的调用、配置和资源管理
 """
-import json
 import re
 import requests
 import logging
@@ -25,18 +24,17 @@ class AEGPTModel(AELLMInterface):
     MAX_TOKENS = 128_000
 
     BASE_URL = "http://model.mify.ai.srv/anthropic"
-    def __init__(self, base_url: str = None, auth_token: str = None):
+    def __init__(self, base_url: str = None):
         self.base_url = base_url or self.BASE_URL
-        self.auth_token = auth_token or ""
         self.is_loaded = False
 
     def load(self):
         if self.is_loaded:
             return
 
-        if not self.base_url or not self.auth_token:
-            logger.error("GPT API 配置失败: base_url 或 auth_token 为空")
-            raise ValueError("base_url 或 auth_token 不能为空")
+        if not self.base_url:
+            logger.error("GPT API 配置失败: base_url 为空")
+            raise ValueError("base_url 不能为空")
 
         self.is_loaded = True
         logger.info("GPT API 加载成功")
@@ -44,11 +42,14 @@ class AEGPTModel(AELLMInterface):
     def generate(
         self,
         messages: List[Dict[str, str]],
+        auth_key: str,
         temperature: float = 0.7,
         think_process: Optional[Callable[[Dict[str, Any]], None]] = None,
         delta_process: Optional[Callable[[Dict[str, Any]], None]] = None,
         max_tokens: int = None,
     ) -> Dict[str, Any]:
+        if not auth_key:
+            raise ValueError("auth_key 不能为空")
         if not self.is_loaded:
             self.load()
 
@@ -66,7 +67,7 @@ class AEGPTModel(AELLMInterface):
             url = f"{self.base_url}/v1/messages"
 
             headers = {
-                "x-api-key": self.auth_token,
+                "x-api-key": auth_key,
                 "anthropic-version": "2023-06-01",
                 "content-type": "application/json"
             }
@@ -152,15 +153,9 @@ class AEGPTModel(AELLMInterface):
 _gpt_model_instance: Optional[AEGPTModel] = None
 
 
-def get_gpt_model(base_url: str = None, auth_token: str = None) -> AEGPTModel:
+def get_gpt_model(base_url: str = None) -> AEGPTModel:
     global _gpt_model_instance
     if _gpt_model_instance is None:
-        _gpt_model_instance = AEGPTModel(base_url, auth_token)
+        _gpt_model_instance = AEGPTModel(base_url)
     return _gpt_model_instance
 
-
-def cleanup_gpt_model():
-    global _gpt_model_instance
-    if _gpt_model_instance is not None:
-        _gpt_model_instance.cleanup()
-        _gpt_model_instance = None

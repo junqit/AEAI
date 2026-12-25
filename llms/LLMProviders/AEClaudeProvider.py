@@ -10,7 +10,8 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
 from typing import Optional, Callable, Dict, Any
-from .AEBaseProvider import AEBaseProvider, load_llm_keys
+from .AEBaseProvider import AEBaseProvider
+from common.AELLMEnums import AELLMType
 from AEQuestion import AEQuestion
 
 # 配置日志
@@ -24,6 +25,7 @@ logger = logging.getLogger(__name__)
 
 class AEClaudeProvider(AEBaseProvider):
     """Claude API 提供商"""
+    LLM_TYPE = AELLMType.CLAUDE.value
 
     MAX_CONCURRENCY: int = 10
 
@@ -42,7 +44,7 @@ class AEClaudeProvider(AEBaseProvider):
             from llm.claude import get_claude_model
 
             logger.info(f"🔄 正在初始化 {self.name}...")
-            self.claude_model = get_claude_model(**load_llm_keys("claude"))
+            self.claude_model = get_claude_model()
 
             # 加载配置
             self.claude_model.load()
@@ -66,6 +68,7 @@ class AEClaudeProvider(AEBaseProvider):
             # 只传 messages 与 level，模型名与 max_tokens 由 AEClaudeModel 内部决定
             result = self.claude_model.generate(
                 messages=messages,
+                auth_key=self.auth_key,
                 temperature=question.temperature,
                 think_process=think_process,
                 delta_process=delta_process,

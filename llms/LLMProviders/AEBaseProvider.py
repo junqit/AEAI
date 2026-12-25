@@ -2,10 +2,10 @@
 AE Base Provider - LLM 提供商基类
 
 各 LLM 的密钥保存在同目录的 AELLMKeys.json 中，该文件不提交到仓库。
-文件按 LLM 类型分组，每组内为模型构造参数，例如：
+文件记录每个 LLM 类型的访问密钥，例如：
 {
-  "deepseek": {"auth_token": "密钥"},
-  "qwen": {"api_key": "密钥"}
+  "deepseek": "密钥",
+  "qwen": "密钥"
 }
 """
 import json
@@ -16,24 +16,24 @@ from concurrent.futures import ThreadPoolExecutor
 from typing import Optional, Callable, Dict, Any
 from abc import ABC, abstractmethod
 from AEQuestion import AEQuestion
-from common.AELLMEnums import AEQuestionType
+from common.AELLMEnums import AELLMInputType
 
 logger = logging.getLogger(__name__)
 
-# 密钥文件：与本文件同目录，按 LLM 类型分组，每组内为模型构造参数
+# 密钥文件：与本文件同目录，记录 LLM 类型 -> 访问密钥
 LLM_KEYS_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "AELLMKeys.json")
 _llm_keys_cache: Optional[dict] = None
 
 
-def load_llm_keys(llm_type: str) -> dict:
+def load_llm_key(llm_type: str) -> str:
     """
-    读取指定 LLM 的密钥参数。
+    读取指定 LLM 的访问密钥。
 
     Args:
         llm_type: LLM 类型，取值为 AELLMType 的值，如 "zhipu"
 
     Returns:
-        dict: 该 LLM 的模型构造参数，如 {"auth_token": "..."}；文件中没有该 LLM 时返回空字典
+        str: 该 LLM 的访问密钥；文件中没有该 LLM 时返回空字符串
 
     Raises:
         FileNotFoundError: 密钥文件不存在
@@ -44,18 +44,24 @@ def load_llm_keys(llm_type: str) -> dict:
             raise FileNotFoundError(f"未找到 LLM 密钥文件 {LLM_KEYS_FILE}，文件格式见本文件开头的说明")
         with open(LLM_KEYS_FILE, encoding="utf-8") as f:
             _llm_keys_cache = json.load(f)
-    return dict(_llm_keys_cache.get(llm_type) or {})
+    return str(_llm_keys_cache.get(llm_type) or "")
 
 
 class AEBaseProvider(ABC):
     """LLM 提供商基类"""
 
     MAX_TOKENS: int = 4096
+    # 对应的 LLM 类型，取值为 AELLMType 的值；子类必须指定，初始化时据此读取访问密钥
+    LLM_TYPE: str = ""
     # per-provider 并行上限：provider 专属线程池的 max_workers，限制同时执行 _generate 的请求数；子类按后端能力覆盖
     MAX_CONCURRENCY: int = 10
 
     def __init__(self):
         self.name = self.__class__.__name__
+        if not self.LLM_TYPE:
+            raise ValueError(f"{self.name} 未指定 LLM_TYPE")
+        # 访问密钥：初始化时从密钥文件读取，调用 generate 时传给模型
+        self.auth_key = load_llm_key(self.LLM_TYPE)
         self.is_loaded = False
         # provider 专属线程池（并行队列）：max_workers=并发上限，超出的请求在线程池内排队等待
         self._executor: Optional[ThreadPoolExecutor] = None
@@ -74,9 +80,8 @@ class AEBaseProvider(ABC):
                        think_process: Optional[Callable[[Dict[str, Any]], None]] = None,
                        delta_process: Optional[Callable[[Dict[str, Any]], None]] = None) -> str:
         # 打印完整的请求 messages（JSON）与回复内容，统一在此处输出；各 provider 内不再打印
-        qt = question.question_type
-        logger.info("[%s] 发送 question_type=%s messages=%s",
-                    self.name, qt.value,
+        logger.info("[%s] 发送 input_format=%s messages=%s",
+                    self.name, question.input_format.value,
                     json.dumps(question.messages, ensure_ascii=False, indent=2))
         # 提交到 provider 专属线程池（并行队列）：超出 max_workers 的请求排队等待，
         # 同步 _generate 不阻塞事件循环
@@ -107,12 +112,12 @@ class AEBaseProvider(ABC):
             "loaded": self.is_loaded
         }
 
-    # ==================== AEQuestionType 适配 ====================
+    # ==================== AELLMInputType 适配 ====================
 
     def _prepare_messages(self, question: AEQuestion) -> list:
-        """按 question_type 适配 messages；子类可覆写 _adapt_image_messages 处理图片格式转换。"""
+        """按请求的格式适配 messages；子类可覆写 _adapt_image_messages 处理图片格式转换。"""
         messages = question.messages
-        if question.question_type == AEQuestionType.image:
+        if question.input_format == AELLMInputType.image:
             messages = self._adapt_image_messages(messages)
         return messages
 

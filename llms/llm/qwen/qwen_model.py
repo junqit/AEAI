@@ -129,6 +129,7 @@ class AEQwenModel(AELLMInterface):
     def generate(
         self,
         messages: List[Dict[str, str]],
+        auth_key: str,
         temperature: float = 0.7,
         think_process: Optional[Callable[[Dict[str, Any]], None]] = None,
         delta_process: Optional[Callable[[Dict[str, Any]], None]] = None,
@@ -161,7 +162,7 @@ class AEQwenModel(AELLMInterface):
 
             headers = {
                 "Content-Type": "application/json",
-                "Authorization": f"Bearer {self.api_key}"
+                "Authorization": f"Bearer {auth_key or self.api_key}"
             }
 
             payload = {
@@ -186,6 +187,8 @@ class AEQwenModel(AELLMInterface):
                 logger.info(f"✅ Qwen API 调用成功 - elapsed={elapsed:.2f}s, status=200")
                 logger.info("[Qwen] 原始返回: %s", json.dumps(result, ensure_ascii=False, indent=2))
                 parsed_content = self._parse_content(result)
+                # 非流式：拿到完整结果后回调一次最终进度（final=True）
+                fire_progress(delta_process, self._extract_content(result), effective_max_tokens, True)
                 return {
                     "result": parsed_content,
                     "usage": result.get("usage", {}),
@@ -269,10 +272,3 @@ def get_qwen_model(
         _qwen_model_instance = AEQwenModel(base_url, api_key, model_path, max_tokens)
     return _qwen_model_instance
 
-
-def cleanup_qwen_model():
-    """清理全局 Qwen 模型实例"""
-    global _qwen_model_instance
-    if _qwen_model_instance is not None:
-        _qwen_model_instance.cleanup()
-        _qwen_model_instance = None

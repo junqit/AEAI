@@ -37,7 +37,7 @@ async def lifespan(app: FastAPI):
     print("=" * 50)
     print("Starting Agent API Service...")
     manager = get_ae_llm_manager()
-    print(f"LLM Type: {manager.llm_type.value}")
+    print(f"Request formats: {', '.join(t.value for t in manager.providers)}")
     print(f"API Key: {config.API_KEY}")
     print(f"Service ready!")
     print("=" * 50)

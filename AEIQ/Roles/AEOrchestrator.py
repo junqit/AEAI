@@ -10,15 +10,14 @@ AERoleDecompose/AEActionAnswer/AERoleExecute）作为 action handler 被调用�
 不再是固定序列中的步骤。
 """
 import logging
-from typing import Dict, Optional
+from typing import Optional
 
-from WorkFlows.FlowWork.AEFlowInfo import AE_IDENT, AE_CONSTRAINT, DEFAULT_DEEPTH
+from WorkFlows.FlowWork.AEFlowInfo import DEFAULT_DEEPTH
 from WorkFlows.FlowWork.AEFlowInput import AEFlowInput
 from WorkFlows.FlowWork.AEFlowOutput import AEFlowOutput, AE_OUT_DATA, AEFlowCompleteResult
 from Context.Context.AELLMPayload import AELLMPayload, LLM_PLACEHOLDER
 from Tools.Excutor.AERuntimeExcutor import AEFunctional
 from Roles.RoleBase.AEAction.AEActionType import AEAction
-from Roles.RoleBase.AEAction.AEActionCatalog import ACTION_DESCRIPTIONS
 from Roles.RoleBase.AEAction.AEActionInfo import AEActionInfo
 from Roles.capability.gather.AERoleGather import AERoleGather
 # from Roles.capability.verify.AERoleVerify import AERoleVerify  # verify 暂禁用

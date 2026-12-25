@@ -11,6 +11,7 @@ sys.path.insert(0, str(Path(__file__).parent.parent))
 
 from typing import Optional, Callable, Dict, Any
 from .AEBaseProvider import AEBaseProvider
+from common.AELLMEnums import AELLMType
 from AEQuestion import AEQuestion
 
 # 配置日志
@@ -24,6 +25,7 @@ logger = logging.getLogger(__name__)
 
 class AEGeminiProvider(AEBaseProvider):
     """Gemini 本地模型提供商"""
+    LLM_TYPE = AELLMType.GEMINI.value
 
     MAX_CONCURRENCY: int = 10
 
@@ -66,6 +68,7 @@ class AEGeminiProvider(AEBaseProvider):
             # 只传 messages 与 level，模型名/max_tokens/temperature 由 AEGeminiModel 内部决定
             result = self.gemini_model.generate(
                 messages=messages,
+                auth_key=self.auth_key,
                 temperature=question.temperature,
                 think_process=think_process,
                 delta_process=delta_process,

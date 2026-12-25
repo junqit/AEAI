@@ -47,9 +47,6 @@ class AEFlowContext:
 
     # ==================== 状态查询 ====================
 
-    def has_subflow_results(self) -> bool:
-        """是否已有子 flow 结果。"""
-        return bool(self._subflow_results)
 
     # ==================== 写入方法 ====================
 
@@ -77,15 +74,3 @@ class AEFlowContext:
         """记录 LLM 回复（补到最近请求）。"""
         if self._llm_history:
             self._llm_history[-1].response = response
-
-    def get_llm_history(self) -> str:
-        """返回历次 LLM 交互文本（USER 问题 + LLM 回复）。"""
-        if not self._llm_history:
-            return ""
-        lines = []
-        for i, h in enumerate(self._llm_history):
-            lines.append(f"—— 第 {i + 1} 次 ——")
-            lines.append(f"问题: {h.user}")
-            if h.response:
-                lines.append(f"回复: {h.response}")
-        return "\n".join(lines)
