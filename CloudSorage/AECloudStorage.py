@@ -1,6 +1,6 @@
 """
 AE Cloud Storage - 云存储提供商基类
-对齐 llms/llm_providers/ae_base_provider.py 的写法：
+对齐 llms/LLMProviders/AEBaseProvider.py 的写法：
 公共方法统一打日志后委托 _xxx；子类按需覆写。
 __init__ 接收 base_dir（基础目录），所有操作（upload/download/list/delete/mkdir/exists）
 经 _resolve_path 解析后只能在此目录下进行。

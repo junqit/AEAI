@@ -9,7 +9,7 @@ import logging
 from mlx_lm import load, generate
 from mlx_lm.sample_utils import make_sampler
 
-from AEAiLevel import AEAiLevel
+from ..AELLMInterface import AELLMInterface
 from common.llm_utils import split_system_messages, fire_progress, parse_content_json
 
 # 配置日志
@@ -21,25 +21,13 @@ logging.basicConfig(
 logger = logging.getLogger(__name__)
 
 
-class AEGeminiModel:
+class AEGeminiModel(AELLMInterface):
     """Gemini 本地模型封装类（基于 mlx_lm）"""
 
     # 本地 mlx 模型，无远程模型名；各级别使用同一本地模型路径
     # max_tokens 与 temperature 按 LLM 不同在模型内部设置
     MAX_TOKENS = 32000
     TEMPERATURE = 0.7
-
-    def _get_model_by_level(self, level: AEAiLevel) -> str:
-        """
-        根据 AI 级别选择 Gemini 模型路径（模型内部自行判断）
-
-        Args:
-            level: AI 级别
-
-        Returns:
-            str: 模型路径
-        """
-        return self.model_path
 
     def __init__(self, model_path: str = None):
         """
@@ -82,17 +70,16 @@ class AEGeminiModel:
     def generate(
         self,
         messages: List[Dict[str, str]],
-        level: AEAiLevel,
         temperature: float = 0.7,
         think_process: Optional[Callable[[Dict[str, Any]], None]] = None,
         delta_process: Optional[Callable[[Dict[str, Any]], None]] = None,
+        max_tokens: int = None,
     ) -> Dict[str, Any]:
         """
         使用 Gemini 模型生成文本（支持 messages 格式）
 
         Args:
             messages: 消息列表 [{"role": "user", "content": "..."}]
-            level: AI 级别（模型名/max_tokens/temperature 由模型内部决定）
             delta_process: 进度回调，整体进度 = 生成累计长度 / max_tokens；
                 生成完成后回调一次最终结果（final=True）。为 None 时不回调。
 
@@ -107,7 +94,7 @@ class AEGeminiModel:
             self.load()
 
         # max_tokens 由模型内部设置；temperature 由调用方传入（question.temperature）
-        max_tokens = self.MAX_TOKENS
+        max_tokens = max_tokens or self.MAX_TOKENS
 
         # 将 system/context 角色消息合并为一条 system 消息（mlx chat template 认 system 角色）
         system_text, chat_messages = split_system_messages(messages)

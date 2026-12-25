@@ -38,7 +38,6 @@ class AERoleExecute(AERole):
 
     VALID_TYPES = tuple(t.value for t in AEScriptType)
     MAX_ATTEMPTS = 3
-    MAX_LIBS_SHOWN = 30  # 每种脚本最多列出的已安装工具包数量
 
     # 脚本类型、执行步骤与已执行次数均由 AEScript 记录
     _script: Optional[AEScript] = None
@@ -88,7 +87,7 @@ class AERoleExecute(AERole):
         logger.info("[%s][d=%s] 请求 LLM 选脚本类型", self.title, self.deepth)
         self.flow_send_request(payload)
 
-    # 拼接各已安装脚本类型的信息：脚本名称、版本、解释器路径、已安装工具包（最多列 MAX_LIBS_SHOWN 个）
+    # 拼接各已安装脚本类型的信息：脚本名称、版本、解释器路径、已安装工具包
     @staticmethod
     def _build_scripts_info(scripts_info: dict) -> str:
         items = []
@@ -100,11 +99,7 @@ class AERoleExecute(AERole):
                 details.append(f"版本 {info['version']}")
             details.append(f"路径 {info['path']}")
             if info["libs"]:
-                libs = ", ".join(info["libs"][:AERoleExecute.MAX_LIBS_SHOWN])
-                total = f"共 {len(info['libs'])} 个"
-                if len(info["libs"]) > AERoleExecute.MAX_LIBS_SHOWN:
-                    total += f"，列前 {AERoleExecute.MAX_LIBS_SHOWN} 个"
-                details.append(f"工具包 {libs}，{total}")
+                details.append("工具包 " + ", ".join(info["libs"]))
             items.append("，".join(details))
         return "；".join(items)
 

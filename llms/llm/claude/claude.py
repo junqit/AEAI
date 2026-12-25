@@ -7,7 +7,7 @@ import requests
 import logging
 from typing import Optional, List, Dict, Any, Callable
 
-from AEAiLevel import AEAiLevel
+from ..AELLMInterface import AELLMInterface
 from common.llm_utils import split_system_messages, fire_progress, parse_content_json
 
 # 配置日志
@@ -19,30 +19,13 @@ logging.basicConfig(
 logger = logging.getLogger(__name__)
 
 
-class AEClaudeModel:
+class AEClaudeModel(AELLMInterface):
     """Claude API 模型封装类"""
 
-    # AI 级别 → 模型名映射，由模型内部自行判断
-    MODEL_MAP = {
-        AEAiLevel.default: "ppio/pa/claude-haiku-4-5-20251001",
-        AEAiLevel.middle: "ppio/pa/claude-sonnet-4-5-20250929",
-        AEAiLevel.high: "ppio/pa/claude-opus-4-6"
-    }
+    # 使用的模型名，由模型内部决定
     DEFAULT_MODEL = "ppio/pa/claude-haiku-4-5-20251001"
     # max_tokens 按 LLM 不同在模型内部设置
     MAX_TOKENS = 128000
-
-    def _get_model_by_level(self, level: AEAiLevel) -> str:
-        """
-        根据 AI 级别选择 Claude 模型名（模型内部自行判断）
-
-        Args:
-            level: AI 级别
-
-        Returns:
-            str: 模型名称
-        """
-        return self.MODEL_MAP.get(level, self.DEFAULT_MODEL)
 
     def __init__(self, base_url: str = None, auth_token: str = None):
         """
@@ -53,7 +36,7 @@ class AEClaudeModel:
             auth_token: 认证 token
         """
         self.base_url = base_url or "http://model.mify.ai.srv/anthropic"
-        self.auth_token = auth_token or "sk-psTx7IFlW79l67Or8JqLsBL0CqCtkhVlHoOMfRMts1Ugkdiu"
+        self.auth_token = auth_token or ""
         self.is_loaded = False
         logger.info(f"🚀 初始化 Claude 模型 - base_url={self.base_url}")
 
@@ -87,17 +70,17 @@ class AEClaudeModel:
     def generate(
         self,
         messages: List[Dict[str, str]],
-        level: AEAiLevel,
         temperature: float = 0.7,
         think_process: Optional[Callable[[Dict[str, Any]], None]] = None,
         delta_process: Optional[Callable[[Dict[str, Any]], None]] = None,
+        max_tokens: int = None,
     ) -> Dict[str, Any]:
         if not self.is_loaded:
             self.load()
 
-        # 模型名与 max_tokens 均由模型内部根据 level 自行决定
-        model = self._get_model_by_level(level)
-        max_tokens = self.MAX_TOKENS
+        # 模型名与 max_tokens 均由模型内部决定
+        model = self.DEFAULT_MODEL
+        max_tokens = max_tokens or self.MAX_TOKENS
 
         # 将 system/context 角色消息提取为顶层 system，避免出现连续 user 消息
         system_text, messages = split_system_messages(messages)
@@ -231,17 +214,12 @@ def cleanup_claude_model():
         _claude_model_instance = None
 
 
-# def call_claude_api_stream(message, system=None, tools=None, level=AEAiLevel.default):
+# def call_claude_api_stream(message, system=None, tools=None):
 
 #     # 从配置中读取参数
 #     base_url = "http://model.mify.ai.srv/anthropic"
-#     auth_token = "sk-psTx7IFlW79l67Or8JqLsBL0CqCtkhVlHoOMfRMts1Ugkdiu"
 
 #     model = "ppio/pa/claude-haiku-4-5-20251001"  # 或使用其他模型
-#     if level == AEAiLevel.high:
-#         model = "ppio/pa/claude-opus-4-6"
-#     elif level == AEAiLevel.middle:
-#         model = "ppio/pa/claude-sonnet-4-5-20250929"
 
 #     url = f"{base_url}/v1/messages"
 #     headers = {

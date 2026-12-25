@@ -11,7 +11,7 @@ import time
 import logging
 from typing import Optional, List, Dict, Any, Callable
 
-from AEAiLevel import AEAiLevel
+from ..AELLMInterface import AELLMInterface
 from common.llm_utils import (
     split_system_messages,
     fire_progress,
@@ -27,16 +27,10 @@ logging.basicConfig(
 logger = logging.getLogger(__name__)
 
 
-class AEZhipuModel:
+class AEZhipuModel(AELLMInterface):
     """Zhipu (智谱) API 模型封装类"""
 
-    # AI 级别 → 模型名映射，由模型内部自行判断
-    # 模型名遵循内部网关命名约定，智谱 GLM 统一使用 zhipuai/glm-5.2
-    MODEL_MAP = {
-        AEAiLevel.default: "zhipuai/glm-5.2",
-        AEAiLevel.middle: "zhipuai/glm-5.2",
-        AEAiLevel.high: "zhipuai/glm-5.2",
-    }
+    # 使用的模型名，由模型内部决定
     DEFAULT_MODEL = "zhipuai/glm-5.2"
     # max_tokens 按 LLM 不同在模型内部设置
     MAX_TOKENS = 128000
@@ -50,21 +44,9 @@ class AEZhipuModel:
             auth_token: 认证 token（与 Claude 共用同一 key）
         """
         self.base_url = base_url or "http://model.mify.ai.srv/anthropic"
-        self.auth_token = auth_token or "sk-psTx7IFlW79l67Or8JqLsBL0CqCtkhVlHoOMfRMts1Ugkdiu"
+        self.auth_token = auth_token or ""
         self.is_loaded = False
         logger.info(f"🚀 初始化 Zhipu 模型 - base_url={self.base_url}")
-
-    def _get_model_by_level(self, level: AEAiLevel) -> str:
-        """
-        根据 AI 级别选择 Zhipu 模型名（模型内部自行判断）
-
-        Args:
-            level: AI 级别
-
-        Returns:
-            str: 模型名称
-        """
-        return self.MODEL_MAP.get(level, self.DEFAULT_MODEL)
 
     def load(self):
         """
@@ -96,17 +78,17 @@ class AEZhipuModel:
     def generate(
         self,
         messages: List[Dict[str, str]],
-        level: AEAiLevel,
         temperature: float = 0.7,
         think_process: Optional[Callable[[Dict[str, Any]], None]] = None,
         delta_process: Optional[Callable[[Dict[str, Any]], None]] = None,
+        max_tokens: int = None,
     ) -> Dict[str, Any]:
         if not self.is_loaded:
             self.load()
 
-        # 模型名与 max_tokens 均由模型内部根据 level 自行决定
-        model = self._get_model_by_level(level)
-        max_tokens = self.MAX_TOKENS
+        # 模型名与 max_tokens 均由模型内部决定
+        model = self.DEFAULT_MODEL
+        max_tokens = max_tokens or self.MAX_TOKENS
 
         # 将 system/context 角色消息提取为顶层 system，避免出现连续 user 消息
         system_text, messages = split_system_messages(messages)

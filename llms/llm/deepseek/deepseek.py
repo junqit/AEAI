@@ -2,9 +2,9 @@
 DeepSeek API 模型类
 封装 DeepSeek API 的调用、配置和资源管理
 
-与 claude/zhipu/gpt 一致，走内部网关 Anthropic 兼容的 /v1/messages 接口
-（同样的域名同样的地址），仅模型名替换为 deepseek-v4-pro，并附带
-X-Model-Provider-Id: tongyi 头指定网关后端供应商。
+key 与接口访问参照 zhipu：复用同一内部网关与同一 auth_token，
+通过 OpenAI 兼容的 /v1/chat/completions 接口访问，并附带
+X-Model-Provider-Id: ppio 头指定网关后端供应商，模型名替换为 deepseek-v4.1-flash。
 """
 import json
 import requests
@@ -12,8 +12,12 @@ import time
 import logging
 from typing import Optional, List, Dict, Any, Callable
 
-from AEAiLevel import AEAiLevel
-from common.llm_utils import split_system_messages, fire_progress, parse_content_json
+from ..AELLMInterface import AELLMInterface
+from common.llm_utils import (
+    split_system_messages,
+    fire_progress,
+    parse_content_json,
+)
 
 # 配置日志
 logging.basicConfig(
@@ -23,103 +27,47 @@ logging.basicConfig(
 )
 logger = logging.getLogger(__name__)
 
+# OpenAI 兼容流式响应：数据行前缀与结束标记
+SSE_DATA_PREFIX = "data:"
+SSE_DONE = "[DONE]"
+
 
 class _StreamIncomplete(Exception):
-    """流式响应未正常结束（缺少 message_stop）时抛出，触发重试"""
+    """流式响应未正常结束（未收到结束标记）时抛出，触发重试"""
     pass
 
 
-# ==================== Anthropic SSE 协议常量（不可变） ====================
-# SSE 行前缀与终止标记
-_DS_SSE_DATA_PREFIX = "data:"
-_DS_SSE_DONE = "[DONE]"
-
-# SSE 事件类型（event.type）
-_DS_EVT_MESSAGE_START = "message_start"
-_DS_EVT_CONTENT_BLOCK_START = "content_block_start"
-_DS_EVT_CONTENT_BLOCK_DELTA = "content_block_delta"
-_DS_EVT_CONTENT_BLOCK_STOP = "content_block_stop"
-_DS_EVT_MESSAGE_DELTA = "message_delta"
-_DS_EVT_MESSAGE_STOP = "message_stop"
-
-# delta.type 取值
-_DS_DELTA_TEXT = "text_delta"
-_DS_DELTA_THINKING = "thinking_delta"
-
-# 事件字段键
-_DS_F_TYPE = "type"
-_DS_F_DELTA = "delta"
-_DS_F_TEXT = "text"
-_DS_F_THINKING = "thinking"
-_DS_F_MESSAGE = "message"
-_DS_F_ID = "id"
-_DS_F_MODEL = "model"
-_DS_F_USAGE = "usage"
-_DS_F_STOP_REASON = "stop_reason"
-_DS_F_INDEX = "index"
-_DS_F_CONTENT_BLOCK = "content_block"
-_DS_F_CONTENT = "content"
-_DS_F_ROLE = "role"
-
-# 拼回 message 结构用的固定取值
-_DS_ROLE_ASSISTANT = "assistant"
-_DS_MSG_TYPE_MESSAGE = "message"
-_DS_BLOCK_TYPE_TEXT = "text"
-
-
-class AEDeepSeekModel:
+class AEDeepSeekModel(AELLMInterface):
     """DeepSeek API 模型封装类"""
 
-    # AI 级别 → 模型名映射，由模型内部自行判断
-    # 内部网关 DeepSeek 统一使用 deepseek-v4-pro
-    MODEL_MAP = {
-        AEAiLevel.default: "deepseek-v4-pro",
-        AEAiLevel.middle: "deepseek-v4-pro",
-        AEAiLevel.high: "deepseek-v4-pro",
-    }
-    DEFAULT_MODEL = "deepseek-v4-pro"
-    # 单次输出上限，DeepSeek-v4-pro 仅提供 1M（1_000_000）一档
+    # 使用的模型名，由模型内部决定
+    DEFAULT_MODEL = "deepseek-v4.1-flash"
+    # 仅用于进度上报；请求体不携带 max_tokens，以接口默认值为准
     MAX_TOKENS = 1_000_000
+    # 网关后端供应商
+    PROVIDER_ID = "ppio"
 
     def __init__(self, base_url: str = None, auth_token: str = None):
         """
         初始化 DeepSeek 模型
 
         Args:
-            base_url: API 基础 URL（与 Claude/Zhipu 共用同一内部网关入口）
-            auth_token: 认证 token（与 Claude/Zhipu 共用同一 key）
+            base_url: API 基础 URL（内部网关 OpenAI 兼容入口）
+            auth_token: 认证 token（与 Zhipu 共用同一 key）
         """
-        self.base_url = base_url or "http://model.mify.ai.srv/anthropic"
-        self.auth_token = auth_token or "sk-psTx7IFlW79l67Or8JqLsBL0CqCtkhVlHoOMfRMts1Ugkdiu"
+        self.base_url = base_url or "https://api.llm.mioffice.cn"
+        self.auth_token = auth_token or ""
         self.is_loaded = False
         logger.info(f"🚀 初始化 DeepSeek 模型 - base_url={self.base_url}")
 
-    def _get_model_by_level(self, level: AEAiLevel) -> str:
-        """
-        根据 AI 级别选择 DeepSeek 模型名（模型内部自行判断）
-
-        Args:
-            level: AI 级别
-
-        Returns:
-            str: 模型名称
-        """
-        return self.MODEL_MAP.get(level, self.DEFAULT_MODEL)
-
     def load(self):
-        """
-        加载 DeepSeek API 配置
-
-        Raises:
-            Exception: 配置验证失败时抛出异常
-        """
+        """加载 DeepSeek API 配置；配置验证失败时抛出异常"""
         if self.is_loaded:
             logger.info("DeepSeek API 已配置，跳过重复加载")
             return
 
         try:
             logger.info("🔄 开始加载 DeepSeek API 配置...")
-            # 验证配置
             if not self.base_url:
                 raise ValueError("base_url 不能为空")
             if not self.auth_token:
@@ -133,233 +81,116 @@ class AEDeepSeekModel:
             self.cleanup()
             raise
 
-    def _consume_stream(
-        self,
-        response,
-        model: str,
-        max_tokens: int,
-        think_process: Optional[Callable[[Dict[str, Any]], None]] = None,
-        delta_process: Optional[Callable[[Dict[str, Any]], None]] = None,
-    ) -> Dict[str, Any]:
-        """
-        消费 Anthropic 兼容的 SSE 流式响应，累加文本 delta，拼回与
-        非流式调用一致的 message 结构（content 块数组），供 _parse_response 复用。
-
-        事件序列：message_start → content_block_start →
-                  content_block_delta(thinking_delta / text_delta) → content_block_stop →
-                  message_delta(stop_reason/usage) → message_stop
-
-        回调契约（思考内容与回答内容区分上报）：
-        - think_process：每个 thinking_delta 到达时回调（final=False），上报累计「思考内容」进度。
-        - delta_process：每个 text_delta 到达时回调（final=False），上报累计「回答内容」进度；
-          流正常结束后再回调一次最终结果（final=True，完整回答）。非流式模型仅回调最终结果一次。
-        进度信息结构与其它模型统一，见 common.llm_utils.make_progress_info。
-
-        Raises:
-            _StreamIncomplete: 未收到 message_stop，流被中途截断
-            requests.exceptions.* : 网络层读取异常（由上层捕获重试）
-        """
-        accumulated_text: List[str] = []      # 回答内容（text_delta 累计）
-        accumulated_thinking: List[str] = []  # 思考内容（thinking_delta 累计）
-        stop_reason = None
+    # 消费流式响应：累加 content 与 reasoning_content 分片，拼回与非流式一致的响应结构。
+    # 按字节读取每一行再显式用 UTF-8 解码：网关的流式响应不声明字符集，按 requests 默认编码解码会把中文读成乱码，
+    # 乱码中的个别字节还会被当作换行，导致分片被截断而丢失
+    def _consume_stream(self, response, model: str, max_tokens: int,
+                        think_process: Optional[Callable[[Dict[str, Any]], None]],
+                        delta_process: Optional[Callable[[Dict[str, Any]], None]]) -> Dict[str, Any]:
+        text: List[str] = []
+        thinking: List[str] = []
         usage: Dict[str, Any] = {}
-        msg_id = None
-        got_message_stop = False
+        finished = False
 
-        for raw_line in response.iter_lines(decode_unicode=True):
+        for raw_line in response.iter_lines():
             if not raw_line:
                 continue
-            # SSE 数据行以 data: 开头，其余（event:、注释、空行）跳过
-            if not raw_line.startswith(_DS_SSE_DATA_PREFIX):
+            line = raw_line.decode("utf-8")
+            if not line.startswith(SSE_DATA_PREFIX):
                 continue
-            data_str = raw_line[len(_DS_SSE_DATA_PREFIX):].lstrip()
-            if data_str == _DS_SSE_DONE:
+            data = line[len(SSE_DATA_PREFIX):].strip()
+            if data == SSE_DONE:
+                finished = True
                 break
             try:
-                event = json.loads(data_str)
+                chunk = json.loads(data)
             except json.JSONDecodeError:
-                # 跳过无法解析的行，避免单行异常中断整条流
+                # 跳过无法解析的分片并记录，避免单行异常中断整条流
+                logger.warning("⚠️ DeepSeek 跳过无法解析的流式分片 - %s", data[:200])
                 continue
+            if chunk.get("usage"):
+                usage.update(chunk["usage"])
+            for choice in chunk.get("choices") or []:
+                delta = choice.get("delta") or {}
+                if delta.get("reasoning_content"):
+                    thinking.append(delta["reasoning_content"])
+                    fire_progress(think_process, "".join(thinking), max_tokens, False)
+                if delta.get("content"):
+                    text.append(delta["content"])
+                    fire_progress(delta_process, "".join(text), max_tokens, False)
+                if choice.get("finish_reason"):
+                    finished = True
 
-            etype = event.get(_DS_F_TYPE)
-            if etype == _DS_EVT_MESSAGE_START:
-                msg = event.get(_DS_F_MESSAGE, {}) or {}
-                msg_id = msg.get(_DS_F_ID)
-                usage = msg.get(_DS_F_USAGE, {}) or {}
-            elif etype == _DS_EVT_CONTENT_BLOCK_DELTA:
-                delta = event.get(_DS_F_DELTA, {}) or {}
-                dtype = delta.get(_DS_F_TYPE)
-                if dtype == _DS_DELTA_THINKING:
-                    # thinking_delta：思考内容在 delta.thinking 字段（非 text），逐 delta 上报 think_process（final=False）
-                    piece = delta.get(_DS_F_THINKING, "")
-                    accumulated_thinking.append(piece)
-                    fire_progress(
-                        think_process, "".join(accumulated_thinking), max_tokens, False
-                    )
-                elif dtype == _DS_DELTA_TEXT:
-                    # text_delta：回答内容（delta），逐 delta 上报 delta_process（final=False）；
-                    # 最终结果由 delta_process 在流结束后以 final=True 上报
-                    piece = delta.get(_DS_F_TEXT, "")
-                    accumulated_text.append(piece)
-                    fire_progress(
-                        delta_process, "".join(accumulated_text), max_tokens, False
-                    )
-            elif etype == _DS_EVT_MESSAGE_DELTA:
-                delta = event.get(_DS_F_DELTA, {}) or {}
-                if delta.get(_DS_F_STOP_REASON):
-                    stop_reason = delta.get(_DS_F_STOP_REASON)
-                u = event.get(_DS_F_USAGE)
-                if u:
-                    usage.update(u)
-            elif etype == _DS_EVT_MESSAGE_STOP:
-                got_message_stop = True
+        if not finished:
+            raise _StreamIncomplete("未收到结束标记")
 
-        if not got_message_stop:
-            raise _StreamIncomplete("缺少 message_stop 事件")
-
-        full_text = "".join(accumulated_text)
+        full_text = "".join(text)
         # 流正常结束：回调一次最终结果（final=True），与非流式模型契约一致
         fire_progress(delta_process, full_text, max_tokens, True)
-
-        return {
-            _DS_F_ID: msg_id,
-            _DS_F_TYPE: _DS_MSG_TYPE_MESSAGE,
-            _DS_F_ROLE: _DS_ROLE_ASSISTANT,
-            _DS_F_MODEL: model,
-            _DS_F_CONTENT: [{_DS_F_TYPE: _DS_BLOCK_TYPE_TEXT, _DS_F_TEXT: full_text}],
-            _DS_F_STOP_REASON: stop_reason,
-            _DS_F_USAGE: usage,
-        }
+        return {"model": model, "choices": [{"message": {"role": "assistant", "content": full_text}}], "usage": usage}
 
     def generate(
         self,
         messages: List[Dict[str, str]],
-        level: AEAiLevel,
         temperature: float = 0.7,
-        stream: bool = True,
         think_process: Optional[Callable[[Dict[str, Any]], None]] = None,
         delta_process: Optional[Callable[[Dict[str, Any]], None]] = None,
+        max_tokens: int = None,
     ) -> Dict[str, Any]:
         if not self.is_loaded:
             self.load()
 
-        # 模型名与 max_tokens 均由模型内部根据 level 自行决定
-        model = self._get_model_by_level(level)
-        max_tokens = self.MAX_TOKENS
+        # 模型名与 max_tokens 均由模型内部决定
+        model = self.DEFAULT_MODEL
+        max_tokens = max_tokens or self.MAX_TOKENS
 
-        # 将 system/context 角色消息提取为顶层 system，避免出现连续 user 消息
-        system_text, chat_messages = split_system_messages(messages)
+        # 将 system/context 角色消息合并为一条 system 消息放在最前，避免出现连续 user 消息
+        system_text, messages = split_system_messages(messages)
+        if system_text:
+            messages = [{"role": "system", "content": system_text}] + messages
 
         from datetime import datetime
         start_time = datetime.now()
 
-        url = f"{self.base_url}/v1/messages"
-
-        # Anthropic 兼容入口使用 x-api-key；X-Model-Provider-Id 指定网关后端供应商
+        url = f"{self.base_url}/v1/chat/completions"
         headers = {
-            "x-api-key": self.auth_token,
-            "anthropic-version": "2023-06-01",
-            "X-Model-Provider-Id": "tongyi",
-            "content-type": "application/json"
+            "Authorization": f"Bearer {self.auth_token}",
+            "X-Model-Provider-Id": self.PROVIDER_ID,
+            "Content-Type": "application/json",
         }
-
-        payload = {
-            "model": model,
-            "max_tokens": max_tokens,
-            "messages": chat_messages,
-            "temperature": temperature,
-        }
-        if system_text:
-            payload["system"] = system_text
-        if stream:
-            payload["stream"] = True
+        # 请求体与接口示例一致，不携带 max_tokens
+        payload = {"model": model, "messages": messages, "temperature": temperature, "stream": True}
 
         # 请求/响应内容由 AEBaseProvider.generate 统一打印，模型层不再输出
 
-        # 最多重试 10 次（429 限流 / 5xx / 网络异常等），全部失败则返回失败
+        # 最多重试 10 次（429 限流 / 5xx / 网络异常 / 流中断等），全部失败则返回失败
         MAX_RETRY = 10
         backoff = 1.0
         last_error = "未知错误"
         for attempt in range(1, MAX_RETRY + 1):
             try:
-                if stream:
-                    # 流式：连接超时 10s，单次读取间隔超时 60s（token 持续流入即不会触发）
-                    response = requests.post(
-                        url, headers=headers, json=payload,
-                        timeout=(10, 60), stream=True,
-                    )
-                    try:
-                        if response.status_code != 200:
-                            last_error = f"status={response.status_code}, error={response.text[:200]}"
-                            # 4xx 客户端错误（除 429 限流外）不可重试
-                            if 400 <= response.status_code < 500 and response.status_code != 429:
-                                logger.error(
-                                    "❌ DeepSeek API 不可重试的客户端错误 - status=%s, error=%s",
-                                    response.status_code, response.text[:200],
-                                )
-                                return {"result": None, "error": f"请求失败（不可重试）: {last_error}", "usage": {}}
-                            logger.warning(
-                                "⚠️ DeepSeek 调用失败将重试 - status=%s, attempt=%d/%d, %.1fs 后重试, error=%s",
-                                response.status_code, attempt, MAX_RETRY, backoff, response.text[:200],
-                            )
-                        else:
-                            result = self._consume_stream(
-                                response, model, max_tokens, think_process, delta_process
-                            )
-                            elapsed = (datetime.now() - start_time).total_seconds()
-                            logger.info(
-                                f"✅ DeepSeek API 流式调用成功 - model={model}, elapsed={elapsed:.2f}s, status=200, attempt={attempt}"
-                            )
-                            parsed_content = self._parse_content(result)
-                            return {
-                                "result": parsed_content,
-                                "usage": result.get("usage", {}),
-                            }
-                    finally:
-                        response.close()
-                else:
-                    response = requests.post(url, headers=headers, json=payload, timeout=60)
-                    elapsed = (datetime.now() - start_time).total_seconds()
-
-                    if response.status_code == 200:
-                        result = response.json()
-                        logger.info(f"✅ DeepSeek API 调用成功 - model={model}, elapsed={elapsed:.2f}s, status=200, attempt={attempt}")
-                        raw_text = self._extract_content(result)
-                        fire_progress(delta_process, raw_text, max_tokens, True)
-                        parsed_content = self._parse_content(result)
-                        return {
-                            "result": parsed_content,
-                            "usage": result.get("usage", {}),
-                        }
-
-                    last_error = f"status={response.status_code}, error={response.text[:200]}"
-                    # 4xx 客户端错误（除 429 限流外）不可重试——请求体过大(413)/参数错误(400)等，重试无意义
-                    if 400 <= response.status_code < 500 and response.status_code != 429:
-                        logger.error(
-                            "❌ DeepSeek API 不可重试的客户端错误 - status=%s, error=%s",
-                            response.status_code, response.text[:200],
-                        )
-                        return {"result": None, "error": f"请求失败（不可重试）: {last_error}", "usage": {}}
-                    logger.warning(
-                        "⚠️ DeepSeek 调用失败将重试 - status=%s, attempt=%d/%d, %.1fs 后重试, error=%s",
-                        response.status_code, attempt, MAX_RETRY, backoff, response.text[:200],
-                    )
-            except _StreamIncomplete as e:
-                last_error = f"流式响应未正常结束: {e}"
-                logger.warning("⚠️ DeepSeek 流式响应未结束将重试 - attempt=%d/%d, %.1fs 后重试: %s", attempt, MAX_RETRY, backoff, e)
-            except requests.exceptions.Timeout as e:
-                last_error = f"请求超时: {e}"
-                logger.warning("⚠️ DeepSeek 请求超时将重试 - attempt=%d/%d, %.1fs 后重试: %s", attempt, MAX_RETRY, backoff, e)
-            except requests.exceptions.ChunkedEncodingError as e:
-                # 即原 InvalidChunkLength 的包装——流式下连接被中途截断
-                last_error = f"流式读取中断(ChunkedEncodingError): {e}"
-                logger.warning("⚠️ DeepSeek 流式读取中断将重试 - attempt=%d/%d, %.1fs 后重试: %s", attempt, MAX_RETRY, backoff, e)
-            except requests.exceptions.ConnectionError as e:
-                last_error = f"连接错误: {e}"
-                logger.warning("⚠️ DeepSeek 连接错误将重试 - attempt=%d/%d, %.1fs 后重试: %s", attempt, MAX_RETRY, backoff, e)
+                # 连接超时 10s，单次读取间隔超时 60s（token 持续流入即不会触发）
+                response = requests.post(url, headers=headers, json=payload, timeout=(10, 60), stream=True)
+                try:
+                    if response.status_code != 200:
+                        last_error = f"status={response.status_code}, error={response.text[:200]}"
+                        # 4xx 客户端错误（除 429 限流外）不可重试——请求体过大(413)/参数错误(400)等，重试无意义
+                        if 400 <= response.status_code < 500 and response.status_code != 429:
+                            logger.error("❌ DeepSeek API 不可重试的客户端错误 - %s", last_error)
+                            return {"result": None, "error": f"请求失败（不可重试）: {last_error}", "usage": {}}
+                        raise RuntimeError(last_error)
+                    # 网关返回的内容为 UTF-8，流式响应的 Content-Type 未声明字符集
+                    response.encoding = "utf-8"
+                    result = self._consume_stream(response, model, max_tokens, think_process, delta_process)
+                finally:
+                    response.close()
+                elapsed = (datetime.now() - start_time).total_seconds()
+                logger.info(f"✅ DeepSeek API 调用成功 - model={model}, elapsed={elapsed:.2f}s, status=200, attempt={attempt}")
+                return {"result": self._parse_content(result), "usage": result.get("usage", {})}
             except Exception as e:
-                last_error = f"请求异常: {e}"
-                logger.warning("⚠️ DeepSeek 请求异常将重试 - attempt=%d/%d, %.1fs 后重试: %s", attempt, MAX_RETRY, backoff, e)
+                last_error = f"{type(e).__name__}: {e}"
+                logger.warning("⚠️ DeepSeek 调用失败将重试 - attempt=%d/%d, %.1fs 后重试, error=%s",
+                               attempt, MAX_RETRY, backoff, last_error)
 
             if attempt < MAX_RETRY:
                 time.sleep(backoff)
@@ -370,8 +201,13 @@ class AEDeepSeekModel:
         return {"result": None, "error": f"请求失败（重试 {MAX_RETRY} 次）: {last_error}", "usage": {}}
 
     def _extract_content(self, result: Dict[str, Any]) -> str:
-        """从 Anthropic 兼容响应中提取内容文本。"""
+        """从 OpenAI 兼容响应中提取内容文本。"""
         if isinstance(result, dict):
+            choices = result.get("choices")
+            if isinstance(choices, list) and choices:
+                content = (choices[0].get("message") or {}).get("content")
+                if content is not None:
+                    return content
             if "content" in result:
                 content = result["content"]
                 if isinstance(content, list):

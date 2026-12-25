@@ -3,13 +3,17 @@ import logging
 from dataclasses import dataclass, field
 from typing import List, Dict, Any, Optional
 
-from common.aellm_enums import AELLMType, AEAiLevel
+from common.AELLMEnums import AELLMType
+from common.AELLMKeys import AE_LLM_TYPE, AE_MESSAGES, AE_TEMPERATURE
 from Roles.RoleBase.AERoleType import AEConentRole, AE_ROLE
 from WorkFlows.FlowWork.AEFlowOutput import AE_OUT_DATA
 from WorkFlows.FlowWork.AEFlowInfo import AE_CONTENT
 
 logger = logging.getLogger(__name__)
 
+
+# 多条 user 消息合并为一条时的分隔符
+USER_MESSAGE_SEPARATOR = "\n\n"
 
 # LLM 占位符：out_data 中每个值的位置只放该占位符，值的含义在 User 信息中说明
 LLM_PLACEHOLDER = "{{LLM填写}}"
@@ -48,12 +52,12 @@ class AELLMPayload:
     # LLM 必须严格按该结构输出（始终存在）
     out_schema: Dict[str, Any]
     deepth: int
-    llm_type: AELLMType = AELLMType.ZHIPU
-    level: AEAiLevel = AEAiLevel.default
+    llm_type: AELLMType = AELLMType.DEEPSEEK
     temperature: float = 0.7
     _system: List[str] = field(default_factory=list)
     _context: List[str] = field(default_factory=list)
-    _user: str = ""
+    # user 消息；发送时合并为一条，避免出现连续的 user 消息
+    _user: List[str] = field(default_factory=list)
     # 最近一次 fill_content 未通过校验的原因；为空表示回填成功
     fill_error: str = field(default="", repr=False)
 
@@ -76,12 +80,12 @@ class AELLMPayload:
             self._context.insert(index, content)
 
     def add_user_message(self, content: str) -> None:
-        """拼接 user 消息。"""
-        self._user = self._user + content if self._user else content
+        """添加 user 消息。"""
+        self._user.append(content)
 
     def get_user_message(self) -> str:
-        """返回 user 消息。"""
-        return self._user
+        """返回全部 user 消息合并后的文本，多条之间以空行分隔。"""
+        return USER_MESSAGE_SEPARATOR.join(self._user)
 
     @property
     def messages(self) -> List[Dict[str, str]]:
@@ -91,8 +95,9 @@ class AELLMPayload:
             result.append({AE_ROLE: AEConentRole.SYSTEM.value, AE_CONTENT: s})
         for c in self._context:
             result.append({AE_ROLE: AEConentRole.SYSTEM.value, AE_CONTENT: c})
-        if self._user:
-            result.append({AE_ROLE: AEConentRole.USER.value, AE_CONTENT: self._user})
+        user = self.get_user_message()
+        if user:
+            result.append({AE_ROLE: AEConentRole.USER.value, AE_CONTENT: user})
         return result
 
     # 沿 out_data 链走到最内层的父节点（node[AE_OUT_DATA] 即只需要生成的内容：dict / list / str，其他类型视为空 dict）
@@ -168,10 +173,9 @@ class AELLMPayload:
         non_user.append({AE_ROLE: AEConentRole.SYSTEM.value, AE_CONTENT: instruction})
         messages = non_user + user_messages
         return {
-            "messages": messages,
-            "llm_type": self.llm_type.value,
-            "level": self.level.name,
-            "temperature": self.temperature,
+            AE_MESSAGES: messages,
+            AE_LLM_TYPE: self.llm_type.value,
+            AE_TEMPERATURE: self.temperature,
         }
 
     # 回填 LLM 回包：先校验回包与模板是否完整匹配，全部通过才写入 out_data；

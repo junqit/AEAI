@@ -9,13 +9,13 @@ from typing import Optional, List, Dict, Any, Callable
 from requests.adapters import HTTPAdapter
 from urllib3.util.retry import Retry
 
-from AEAiLevel import AEAiLevel
+from ..AELLMInterface import AELLMInterface
 from common.llm_utils import fire_progress, parse_content_json
 
 logger = logging.getLogger(__name__)
 
 
-class AEQwenModel:
+class AEQwenModel(AELLMInterface):
     """Qwen API 模型封装类"""
 
     # 模型路径（本地部署模型）
@@ -129,7 +129,6 @@ class AEQwenModel:
     def generate(
         self,
         messages: List[Dict[str, str]],
-        level: AEAiLevel = None,
         temperature: float = 0.7,
         think_process: Optional[Callable[[Dict[str, Any]], None]] = None,
         delta_process: Optional[Callable[[Dict[str, Any]], None]] = None,
@@ -140,7 +139,6 @@ class AEQwenModel:
 
         Args:
             messages: 消息列表
-            level: AI 级别（Qwen 本地模型暂不使用级别选择）
             think_process: 思考过程回调（Qwen 不支持流式，此回调不触发）
             delta_process: 最终结果回调
             max_tokens: 最大生成 token 数

@@ -7,7 +7,8 @@ import os
 import logging
 from typing import Optional, Callable, Dict, Any
 from question.AEQuestion import AELLMType, AEQuestion
-from llm_providers import (
+from common.AELLMKeys import AE_LLM_TYPE
+from LLMProviders import (
     AEClaudeProvider,
     AEChatGPTProvider,
     AEDeepSeekProvider,
@@ -158,7 +159,7 @@ class AELlmManager:
             providers_status[llm_type.value] = provider.get_status()
 
         return {
-            "llm_type": self.llm_type.value,
+            AE_LLM_TYPE: self.llm_type.value,
             "available": True,
             "providers": providers_status
         }

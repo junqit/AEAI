@@ -10,7 +10,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
 from typing import Optional, Callable, Dict, Any
-from .ae_base_provider import AEBaseProvider
+from .AEBaseProvider import AEBaseProvider, load_llm_keys
 from AEQuestion import AEQuestion
 
 # 配置日志
@@ -42,7 +42,7 @@ class AEClaudeProvider(AEBaseProvider):
             from llm.claude import get_claude_model
 
             logger.info(f"🔄 正在初始化 {self.name}...")
-            self.claude_model = get_claude_model()
+            self.claude_model = get_claude_model(**load_llm_keys("claude"))
 
             # 加载配置
             self.claude_model.load()
@@ -66,7 +66,6 @@ class AEClaudeProvider(AEBaseProvider):
             # 只传 messages 与 level，模型名与 max_tokens 由 AEClaudeModel 内部决定
             result = self.claude_model.generate(
                 messages=messages,
-                level=question.level,
                 temperature=question.temperature,
                 think_process=think_process,
                 delta_process=delta_process,

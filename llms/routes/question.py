@@ -13,8 +13,9 @@ import sys
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
-from question.AEQuestion import AELLMType, AEQuestion, AEAiLevel
+from question.AEQuestion import AELLMType, AEQuestion
 from AELlmManager import get_ae_llm_manager
+from common.AELLMKeys import AE_LLM_TYPE
 
 # 配置日志
 logging.basicConfig(
@@ -29,7 +30,6 @@ class AEQuestionRequest(BaseModel):
     """Question 请求模型 - 接收已组装好的数据"""
     messages: List[Dict[str, Any]]  # 已组装好的消息列表（包含 user、assistant 等）
     llm_type: Optional[str] = "claude"  # LLM 类型
-    level: Optional[str] = "default"  # AI 级别
     temperature: float = 0.7  # 采样温度（0.0-1.0，默认 0.7）
     system: Optional[str] = None  # 系统提示词
     tools: Optional[List[Dict[str, Any]]] = None  # 工具列表
@@ -42,7 +42,6 @@ class AEQuestionRequest(BaseModel):
                     {"role": "user", "content": "请解释什么是 Python 装饰器"}
                 ],
                 "llm_type": "claude",
-                "level": "high",
                 "system": "你是一个 Python 专家"
             }
         }
@@ -76,7 +75,7 @@ async def process_question(request: AEQuestionRequest):
         AEQuestionResponse: 处理结果
     """
     request_id = f"{datetime.now().timestamp()}"
-    logger.info(f"📥 [Request-{request_id}] 收到请求 - llm_type={request.llm_type}, level={request.level}, messages_count={len(request.messages)}")
+    logger.info(f"📥 [Request-{request_id}] 收到请求 - llm_type={request.llm_type}, messages_count={len(request.messages)}")
     logger.debug(f"📋 [Request-{request_id}] 请求详情 - messages={request.messages}")
 
     start_time = datetime.now()
@@ -100,21 +99,12 @@ async def process_question(request: AEQuestionRequest):
                 detail=error_msg
             )
 
-        # 解析 AI 级别
-        level_map = {
-            "default": AEAiLevel.default,
-            "middle": AEAiLevel.middle,
-            "high": AEAiLevel.high
-        }
-        level = level_map.get(request.level.lower(), AEAiLevel.default)
-
-        logger.info(f"🔄 [Request-{request_id}] 开始处理 - LLM={llm_type.value}, level={level.name}")
+        logger.info(f"🔄 [Request-{request_id}] 开始处理 - LLM={llm_type.value}")
 
         # 创建 AEQuestion 对象
         question = AEQuestion(
             messages=request.messages,
             llm_type=llm_type,
-            level=level,
             temperature=request.temperature,
         )
 
@@ -140,7 +130,7 @@ async def process_question(request: AEQuestionRequest):
         elapsed = (datetime.now() - start_time).total_seconds()
 
         # 补入请求元数据 llm_type，随 result 一起透传返回
-        result["llm_type"] = request.llm_type
+        result[AE_LLM_TYPE] = request.llm_type
 
         # 打印整个 result
         if result.get("status") == "success":

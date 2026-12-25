@@ -3,8 +3,8 @@ AE DeepSeek Provider - DeepSeek API 提供商
 负责组装 DeepSeek API 需要的所有信息
 
 key 与接口访问参照 zhipu_provider：复用同一内部网关与同一 auth_token，
-通过 OpenAI 兼容的 /v1/chat/completions 接口访问（附带 X-Model-Provider-Id: tongyi），
-模型名替换为 DeepSeek 系列。
+通过 OpenAI 兼容的 /v1/chat/completions 接口访问（附带 X-Model-Provider-Id: ppio），
+模型名替换为 DeepSeek 系列；图片消息保持 OpenAI 格式，无需转换。
 """
 import sys
 import logging
@@ -14,7 +14,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
 from typing import Optional, Callable, Dict, Any
-from .ae_base_provider import AEBaseProvider
+from .AEBaseProvider import AEBaseProvider, load_llm_keys
 from AEQuestion import AEQuestion
 
 # 配置日志
@@ -46,7 +46,7 @@ class AEDeepSeekProvider(AEBaseProvider):
             from llm.deepseek import get_deepseek_model
 
             logger.info(f"🔄 正在初始化 {self.name}...")
-            self.deepseek_model = get_deepseek_model()
+            self.deepseek_model = get_deepseek_model(**load_llm_keys("deepseek"))
 
             # 加载配置
             self.deepseek_model.load()
@@ -70,7 +70,6 @@ class AEDeepSeekProvider(AEBaseProvider):
             # 只传 messages 与 level，模型名与 max_tokens 由 AEDeepSeekModel 内部决定
             result = self.deepseek_model.generate(
                 messages=messages,
-                level=question.level,
                 temperature=question.temperature,
                 think_process=think_process,
                 delta_process=delta_process,
@@ -97,14 +96,3 @@ class AEDeepSeekProvider(AEBaseProvider):
             self.deepseek_model.cleanup()
             self.deepseek_model = None
         self.is_loaded = False
-
-    def _adapt_image_messages(self, messages: list) -> list:
-        """DeepSeek 用 Anthropic 图片格式，将 OpenAI image_url 转为 Anthropic image。"""
-        adapted = []
-        for msg in messages:
-            content = msg.get("content")
-            if isinstance(content, list):
-                msg = dict(msg)
-                msg["content"] = self._convert_image_url_to_anthropic(content)
-            adapted.append(msg)
-        return adapted

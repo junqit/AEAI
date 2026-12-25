@@ -10,3 +10,6 @@ AEIQ/ChatTrees/
 
 # superpowers 框架本地草稿（repro 脚本 / SDD 进度，勿提交）
 .superpowers/
+
+# LLM 密钥文件（含各 LLM 的认证信息，勿提交）
+llms/LLMProviders/AELLMKeys.json

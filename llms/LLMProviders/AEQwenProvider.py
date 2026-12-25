@@ -10,7 +10,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
 from typing import Optional, Callable, Dict, Any
-from .ae_base_provider import AEBaseProvider
+from .AEBaseProvider import AEBaseProvider, load_llm_keys
 from AEQuestion import AEQuestion
 
 # 配置日志
@@ -43,7 +43,7 @@ class AEQwenProvider(AEBaseProvider):
             from llm.qwen import get_qwen_model
 
             logger.info(f"🔄 正在初始化 {self.name}...")
-            self.qwen_model = get_qwen_model()
+            self.qwen_model = get_qwen_model(**load_llm_keys("qwen"))
 
             # 加载配置
             self.qwen_model.load()
@@ -66,7 +66,6 @@ class AEQwenProvider(AEBaseProvider):
 
             result = self.qwen_model.generate(
                 messages=messages,
-                level=question.level,
                 temperature=question.temperature,
                 think_process=think_process,
                 delta_process=delta_process,

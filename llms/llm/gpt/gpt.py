@@ -8,21 +8,16 @@ import requests
 import logging
 from typing import Optional, List, Dict, Any, Callable
 
-from AEAiLevel import AEAiLevel
+from ..AELLMInterface import AELLMInterface
 from common.llm_utils import split_system_messages, fire_progress, parse_content_json
 
 logger = logging.getLogger(__name__)
 
 
-class AEGPTModel:
+class AEGPTModel(AELLMInterface):
     """GPT API 模型封装类"""
 
-    # AI 级别 → 模型名映射，由模型内部自行判断
-    MODEL_MAP = {
-        AEAiLevel.default: "ppio/pa/gpt-5.6-sol",
-        AEAiLevel.middle: "ppio/pa/gpt-5.6-sol",
-        AEAiLevel.high: "ppio/pa/gpt-5.6-sol",
-    }
+    # 使用的模型名，由模型内部决定
     DEFAULT_MODEL = "ppio/pa/gpt-5.6-sol"
     # 模型上下文窗口（输入与输出合计）
     CONTEXT_WINDOW = 1_000_000
@@ -30,24 +25,10 @@ class AEGPTModel:
     MAX_TOKENS = 128_000
 
     BASE_URL = "http://model.mify.ai.srv/anthropic"
-    AUTH_TOKEN = "sk-psTx7IFlW79l67Or8JqLsBL0CqCtkhVlHoOMfRMts1Ugkdiu"
-
-    def __init__(self):
-        self.base_url = self.BASE_URL
-        self.auth_token = self.AUTH_TOKEN
+    def __init__(self, base_url: str = None, auth_token: str = None):
+        self.base_url = base_url or self.BASE_URL
+        self.auth_token = auth_token or ""
         self.is_loaded = False
-
-    def _get_model_by_level(self, level: AEAiLevel) -> str:
-        """
-        根据 AI 级别选择 GPT 模型名（模型内部自行判断）
-
-        Args:
-            level: AI 级别
-
-        Returns:
-            str: 模型名称
-        """
-        return self.MODEL_MAP.get(level, self.DEFAULT_MODEL)
 
     def load(self):
         if self.is_loaded:
@@ -63,17 +44,17 @@ class AEGPTModel:
     def generate(
         self,
         messages: List[Dict[str, str]],
-        level: AEAiLevel,
         temperature: float = 0.7,
         think_process: Optional[Callable[[Dict[str, Any]], None]] = None,
         delta_process: Optional[Callable[[Dict[str, Any]], None]] = None,
+        max_tokens: int = None,
     ) -> Dict[str, Any]:
         if not self.is_loaded:
             self.load()
 
-        # 模型名与 max_tokens 均由模型内部根据 level 自行决定
-        model = self._get_model_by_level(level)
-        max_tokens = self.MAX_TOKENS
+        # 模型名与 max_tokens 均由模型内部决定
+        model = self.DEFAULT_MODEL
+        max_tokens = max_tokens or self.MAX_TOKENS
 
         # 将 system/context 角色消息提取为顶层 system，避免出现连续 user 消息
         system_text, messages = split_system_messages(messages)
@@ -171,10 +152,10 @@ class AEGPTModel:
 _gpt_model_instance: Optional[AEGPTModel] = None
 
 
-def get_gpt_model() -> AEGPTModel:
+def get_gpt_model(base_url: str = None, auth_token: str = None) -> AEGPTModel:
     global _gpt_model_instance
     if _gpt_model_instance is None:
-        _gpt_model_instance = AEGPTModel()
+        _gpt_model_instance = AEGPTModel(base_url, auth_token)
     return _gpt_model_instance
 
 

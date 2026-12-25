@@ -12,7 +12,8 @@ AECapability - LLM 能力协议（Protocol，非父类）。
 from dataclasses import dataclass, field
 from typing import List, Set, Any, Optional
 from enum import Enum
-from common.aellm_enums import AELLMType, AEQuestionType
+from common.AELLMEnums import AELLMType, AEQuestionType
+from common.AELLMKeys import AE_LLM_TYPE, AE_MESSAGES, AE_TEMPERATURE
 
 
 class AEModality(str, Enum):
@@ -78,10 +79,9 @@ class AECapability:
 
     # ==================== 3. 接收参数（规范输出） ====================
     params: List[AEParamSpec] = field(default_factory=lambda: [
-        AEParamSpec(name="messages", required=True, param_type="list", description="消息列表"),
-        AEParamSpec(name="temperature", required=False, param_type="float", default=0.7, min_value=0.0, max_value=1.0, description="采样温度"),
+        AEParamSpec(name=AE_MESSAGES, required=True, param_type="list", description="消息列表"),
+        AEParamSpec(name=AE_TEMPERATURE, required=False, param_type="float", default=0.7, min_value=0.0, max_value=1.0, description="采样温度"),
         AEParamSpec(name="max_tokens", required=False, param_type="int", default=4096, min_value=1, description="最大生成 token"),
-        AEParamSpec(name="level", required=False, param_type="str", default="default", description="AI 级别"),
         AEParamSpec(name="question_type", required=False, param_type="str", default="text", description="问题类型"),
     ])
 
@@ -96,7 +96,7 @@ class AECapability:
 
     def to_dict(self) -> dict:
         return {
-            "llm_type": self.llm_type.value,
+            AE_LLM_TYPE: self.llm_type.value,
             "name": self.name,
             "input_modalities": [m.value for m in self.input_modalities],
             "output_formats": [f.value for f in self.output_formats],
