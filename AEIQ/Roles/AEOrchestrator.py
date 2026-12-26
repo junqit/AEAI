@@ -123,7 +123,7 @@ class AEOrchestrator(AERoleGather, AERoleExecute,
             return True
 
         action = result.action
-        if action in (AEAction.complete, AEAction.answer, AEAction.optimize_goal, AEAction.clarify_role):
+        if action in (AEAction.complete, AEAction.answer, AEAction.optimize_goal, AEAction.clarify_role, AEAction.execute_script):
             self._execute_born_action(result)
         else:
             self._create_and_start_subflow(result)
