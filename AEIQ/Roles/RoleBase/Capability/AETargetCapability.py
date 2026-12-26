@@ -6,7 +6,7 @@
 from common.AELLMEnums import AELLMDataType
 import logging
 
-from WorkFlows.FlowWork.AEFlowKeys import AE_TARGET, AE_CONSTRAINT
+from WorkFlows.FlowWork.AEFlowKeys import AE_TARGET
 
 from WorkFlows.FlowWork.AEFlowInfo import AEFlowInfo
 from WorkFlows.FlowWork.AEFlowOutput import AEFlowCompleteResult
@@ -25,14 +25,14 @@ class AETargetCapability(AEFlowInfo):
         reason = self.born_action.reason if self.born_action is not None else ""
         out_schema = self.generateFlowOutput(ae_function, {
             AE_TARGET: llm_placeholder(AELLMDataType.string),
-            AE_CONSTRAINT: llm_placeholder(AELLMDataType.string),
+            # AE_CONSTRAINT: llm_placeholder(AELLMDataType.string),
         })
         payload = AELLMPayload(out_schema=out_schema, deepth=self.deepth, temperature=0.3)
         payload.add_user_message(
             "根据决策原因生成一个目标。\n"
-            "必须填写以下两个字段，缺一不可：\n"
+            "填写以下字段：\n"
             "- target：单一的整体目标，概括决策原因要解决的问题，不拆解为多个目标\n"
-            "- constraint：该目标的约束，只写与决策原因直接相关的任务内容，不写输出格式方面的要求\n"
+            # "- constraint：该目标的约束，只写与决策原因直接相关的任务内容，不写输出格式方面的要求\n"
             f"决策原因：{reason}"
         )
         self.flow_send_request(payload)
@@ -43,18 +43,18 @@ class AETargetCapability(AEFlowInfo):
         if goal is None and isinstance(data, str):
             goal = data
         goal = str(goal or "").strip()
-        constraint = ""
-        if isinstance(data, dict):
-            constraint = str(data.get(AE_CONSTRAINT, "") or "").strip()
+        # constraint = ""
+        # if isinstance(data, dict):
+        #     constraint = str(data.get(AE_CONSTRAINT, "") or "").strip()
         if not goal:
             self.flow_complete("生成 '子任务目标'，llm 未返回", AEFlowCompleteResult.error)
             return False
-        if not constraint:
-            self.flow_complete("生成 '约束条件'，llm 未返回", AEFlowCompleteResult.error)
-            return False
+        # if not constraint:
+        #     self.flow_complete("生成 '约束条件'，llm 未返回", AEFlowCompleteResult.error)
+        #     return False
         if self.input is not None:
             self.input.set_goal(goal)
-            self.input.set_constraint(constraint)
+            # self.input.set_constraint(constraint)
         self.mark_action_used(AEAction.optimize_goal)
         logger.info("[%s][d=%s] 根因生成目标: goal=%s", self.title, self.deepth, goal[:80])
         return True

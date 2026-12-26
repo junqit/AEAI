@@ -66,23 +66,7 @@ class AERoleExecute(AERole):
     def _add_environment(payload: AELLMPayload) -> None:
         system = AEScriptSystem()
         payload.add_system_message(system.get_system_info())
-        payload.add_system_message("已安装的脚本类型：" + AERoleExecute._build_scripts_info(system.get_scripts_info()))
-
-    # 拼接各已安装脚本类型的信息：脚本名称、版本、解释器路径、已安装工具包
-    @staticmethod
-    def _build_scripts_info(scripts_info: dict) -> str:
-        items = []
-        for name, info in scripts_info.items():
-            if not info["path"]:
-                continue
-            details = [f"脚本名称 {name}"]
-            if info["version"]:
-                details.append(f"版本 {info['version']}")
-            details.append(f"路径 {info['path']}")
-            if info["libs"]:
-                details.append("工具包 " + ", ".join(info["libs"]))
-            items.append("，".join(details))
-        return "；".join(items)
+        payload.add_system_message("已安装的脚本类型：" + system.get_scripts_info())
 
     # ==================== 第一步：规划 ====================
 
@@ -97,10 +81,10 @@ class AERoleExecute(AERole):
         self._add_environment(payload)
         payload.add_user_message(
             "根据【当前任务】、当前系统和已安装的脚本，制定完成【当前任务】的方案。\n"
-            "必须填写以下三个字段，缺一不可：\n"
+            "填写以下三个字段：\n"
             "- steps：完成任务的步骤，按执行顺序列出\n"
             "- write：是否需要写文件或数据\n"
-            "- completion：判断任务是否完成的标准，必须可以通过实际结果检查，例如产出文件的数量与位置"
+            "- completion：任务完成的判断标准，以实际结果为检查依据，例如产出文件的数量与位置"
         )
         logger.info("[%s][d=%s] 请求 LLM 规划任务", self.title, self.deepth)
         self.flow_send_request(payload)
@@ -149,9 +133,9 @@ class AERoleExecute(AERole):
             f"- 完成标准：{self._plan['completion']}\n"
         )
         if self._plan["write"]:
-            user_msg += f"- 文件写入可写目录 {AEScriptSystem().get_work_dir()}，每个文件的文件名必须唯一，不得覆盖其他文件\n"
+            user_msg += f"- 文件写入可写目录 {AEScriptSystem().get_work_dir()}，各文件使用互不相同的文件名\n"
         user_msg += (
-            "\n必须填写以下三个字段，缺一不可：\n"
+            "\n填写以下三个字段：\n"
             "- script_type：脚本类型，取自已安装的脚本类型\n"
             "- script：脚本代码\n"
             "- timeout：脚本最长执行秒数，整数，超时即终止"
@@ -217,7 +201,7 @@ class AERoleExecute(AERole):
             "根据完成标准，编写检查任务实际结果的验证脚本，并运行它得到实际情况。\n"
             "验证脚本直接检查任务产生的实际结果，例如磁盘上的文件，不以任务脚本打印的内容为依据；"
             "只读取并输出实际情况，不修改任何文件。\n"
-            "必须填写以下三个字段，缺一不可：\n"
+            "填写以下三个字段：\n"
             "- script_type：脚本类型，取自已安装的脚本类型\n"
             "- verify_script：验证脚本代码，把检查到的实际情况通过 stdout 输出\n"
             "- timeout：验证脚本最长执行秒数，整数，超时即终止\n\n"
@@ -263,9 +247,9 @@ class AERoleExecute(AERole):
         step = self._script.get_last_step()
         payload.add_user_message(
             "根据完成标准，判断任务的实际结果是否达成【当前任务】。\n"
-            "必须填写以下两个字段，缺一不可：\n"
-            "- passed：是否完全达成，true 或 false；有任何未达成的部分，或实际情况无法确认，即为 false\n"
-            "- reason：未达成的原因；达成时写「无」\n"
+            "填写以下两个字段：\n"
+            "- passed：是否完全达成，true 或 false；完全达成时为 true，存在未达成的部分或实际情况无法确认时为 false\n"
+            "- reason：未达成的原因\n"
             "判断依据：以验证脚本的实际运行结果为准，任务脚本打印的内容仅作参考。\n\n"
             f"完成标准：{self._plan['completion']}\n\n"
             f"验证脚本的运行结果：\n{step.verification}\n\n"
@@ -301,7 +285,7 @@ class AERoleExecute(AERole):
         step = self._script.get_last_step()
         payload.add_user_message(
             "根据【当前任务】整理成易于理解的结论，结论以验证脚本的实际运行结果为准。\n"
-            "填写内容：结论性表述，准确连贯；结果数据如实照搬，不脱敏、不篡改、不重写，完整、无丢失。\n\n"
+            "填写内容：结论性表述，准确连贯；结果数据与实际结果一致，保持原值，完整呈现。\n\n"
             f"验证脚本的运行结果：\n{step.verification}\n\n"
             f"任务脚本的输出：\n{step.output}"
         )

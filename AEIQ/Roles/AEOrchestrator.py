@@ -12,8 +12,8 @@ AERoleDecompose/AEActionAnswer/AERoleExecute）作为 action handler 被调用�
 import logging
 from typing import Optional
 
-from WorkFlows.FlowWork.AEFlowInfo import DEFAULT_DEEPTH
 from WorkFlows.FlowWork.AEFlowInput import AEFlowInput
+from WorkFlows.FlowWork.AEFlowInfo import DEFAULT_DEEPTH
 from WorkFlows.FlowWork.AEFlowOutput import AEFlowOutput, AE_OUT_DATA, AEFlowCompleteResult
 from common.AELLMEnums import AELLMDataType
 from Context.Context.AELLMPayload import AELLMPayload, llm_placeholder
@@ -149,7 +149,7 @@ class AEOrchestrator(AERoleGather, AERoleExecute,
         payload.add_user_message(
             "根据【当前任务】与已有上下文，评估当前任务的完成情况，选择下一步行动。\n"
             f"可用行动：{action_names}\n"
-            "必须填写以下两个字段，缺一不可：\n"
+            "填写以下两个字段：\n"
             "- action：选定的行动名，取自可用行动\n"
             "- reason：选择该行动的原因"
         )
@@ -157,7 +157,7 @@ class AEOrchestrator(AERoleGather, AERoleExecute,
     # ==================== LLM 请求：统一加角色身份与上下文 ====================
 
     def flow_send_request(self, payload: "AELLMPayload", include_llm_history: bool = True) -> None:
-        """发起方：【当前任务】 → 子 flow 结论 → 角色身份；转发层：【背景约束】+ 已有子 flow 结论。"""
+        """发起方：【当前任务】 → 子 flow 结论 → 角色身份；转发层：【父任务】+ 已有子 flow 结论。"""
         goal = self.input.get_target() if self.input is not None else ""
         if payload.deepth == self.deepth:
             for result in self.flow_context.get_subflow_results():
@@ -171,17 +171,20 @@ class AEOrchestrator(AERoleGather, AERoleExecute,
             if user_content:
                 self.flow_context.record_llm_request(user_content)
         elif goal:
-            constraint = self.input.get_constraint() if self.input else ""
-            bg_content = f"任务：{goal}"
-            if constraint:
-                bg_content += f"\n约束，适用于后续所有子任务：{constraint}"
-            payload.add_system_message(f"【背景约束】，第 {self.deepth} 级，明确不要执行\n{bg_content}", 0)
+            # 父任务只作为背景参考，不参与本次任务执行
+            payload.add_system_message(
+                f"【父任务】，第 {self.deepth} 级，仅作背景参考：{goal}\n"
+                "注意：【父任务】不参与本次执行。",
+                0,
+            )
+            # 仅当根流程为更深层级的请求做转发时，说明两个任务的关系
             if self.deepth == DEFAULT_DEEPTH and payload.deepth > 1:
                 payload.add_system_message(
-                    "以下含【背景约束】与【当前任务】。\n\n"
+                    "以下含【父任务】与【当前任务】。\n\n"
                     "规则：\n"
-                    "- 【背景约束】是上级任务及其约束，仅作上下文，不执行。\n"
-                    "- 【当前任务】是唯一需要完成并给出结果的目标。\n"
+                    "- 【当前任务】是【父任务】的子任务。\n"
+                    "- 【父任务】只作背景参考，不参与本次执行。\n"
+                    "- 【当前任务】是本次唯一需要完成并给出结果的目标。\n"
                     "- 两者冲突时，以【当前任务】为准。",
                     0,
                 )

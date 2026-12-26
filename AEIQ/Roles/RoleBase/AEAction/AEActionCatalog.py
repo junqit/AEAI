@@ -15,43 +15,25 @@ from Roles.RoleBase.AEAction.AEActionType import AEAction
 
 logger = logging.getLogger(__name__)
 
-# action 必选条件与功能描述（必选条件在前，功能在后；客观陈述，不针对具体问题）
+# action 的适用条件（客观陈述，不针对具体问题）
 ACTION_DESCRIPTIONS = {
-    AEAction.clarify_role:
-        "【适用】仅当当前任务缺少执行主体或职责边界的界定，且该缺失会影响任务结果判定时选择。"
-        "【产出】执行主体的身份与职责范围的明确界定。",
+    AEAction.clarify_role: "【适用】当前任务缺少执行主体或职责边界的界定，且该缺失会影响任务结果判定。",
 
-    AEAction.optimize_goal:
-        "【适用】仅当当前任务表述含糊、含未定义标准或无法判定是否完成时选择。"
-        "【产出】对当前任务目标的清晰、可执行、可验证的表述。",
+    AEAction.optimize_goal: "【适用】当前任务表述含糊、含未定义标准或无法判定是否完成。",
 
-    AEAction.gather_context:
-        "【适用】仅当执行当前任务所需的前置信息在上下文中缺失或不完整时选择。"
-        "【产出】当前任务所需的前置信息；若信息无法获取，产出明确的缺失说明。",
+    AEAction.gather_context: "【适用】执行当前任务所需的前置信息在上下文中缺失或不完整。",
 
-    AEAction.parallel_decompose:
-        "【适用】仅当当前任务可分解为多个彼此无依赖、无先后顺序的部分时选择。"
-        "【产出】一组彼此无依赖的部分及其所需信息与将产出的信息。",
+    AEAction.parallel_decompose: "【适用】当前任务可分解为多个彼此无依赖、无先后顺序的部分。",
 
-    AEAction.serial_decompose:
-        "【适用】仅当当前任务可分解为多个存在先后顺序、后一步依赖前一步产出的部分时选择。"
-        "【产出】一组按先后顺序衔接的部分及其所需信息与将产出的信息。",
+    AEAction.serial_decompose: "【适用】当前任务可分解为多个存在先后顺序、后一步依赖前一步产出的部分。",
 
-    AEAction.execute_script:
-        "【适用】仅当当前任务为单一明确、可程序化完成的任务，且执行所需信息已完整准确时选择。"
-        "【产出】脚本运行所得的数据或处理结果；若运行失败，产出失败原因。",
+    AEAction.execute_script: "【适用】执行当前任务所需信息已在上下文中完整存在，且当前任务单一明确、可程序化完成。",
 
-    # AEAction.verify:
-    #     "【适用】仅当存在待校验的结论或待校验的信息集合时选择。"
-    #     "【产出】校验结论及不通过项说明。",
+    # AEAction.verify: "【适用】存在待校验的结论或待校验的信息集合。",
 
-    AEAction.complete:
-        "【适用】仅当当前任务所需的信息已全部在上下文中具备，且这些信息已构成对当前任务的完整回答时选择。"
-        "【产出】对当前任务已有信息的汇总与最终结论。",
+    AEAction.complete: "【适用】当前任务所需的信息已全部在上下文中具备，且这些信息已构成对当前任务的完整回答。",
 
-    AEAction.answer:
-        "【适用】仅当当前任务无需额外处理，且执行所需信息已在上下文中完整准确存在时选择。"
-        "【产出】对当前任务的直接回答。",
+    AEAction.answer: "【适用】当前任务无需额外处理，且执行所需信息已在上下文中完整准确存在。",
 }
 
 class AEActionCatalog(AEFlowInfo):
@@ -92,15 +74,13 @@ class AEActionCatalog(AEFlowInfo):
         payload = AELLMPayload(out_schema=out_schema, deepth=self.deepth, temperature=0.3)
         meanings = "\n".join(f"- {a.value}：{ACTION_DESCRIPTIONS[a]}" for a in actions)
         payload.add_user_message(
-            "围绕【当前任务】为下列每个行动，独立填写该行动自身的两项属性。\n"
-            "1. 适用条件：该行动被选择时所依据的客观条件，只描述条件本身。\n"
-            "2. 结果形态：该行动执行后所产出的结果，只描述结果本身。\n"
-            "填写规则：\n"
-            "- 每条只描述该行动自身，不引用、不比较、不涉及任何其他行动。\n"
-            "- 只写属性，不判断该行动对当前任务是否适用，不下选择结论，不写“必须”“应该”等选择性措辞。\n"
-            "- 条件与结果均为可判定的客观描述，不含模糊限定词。\n"
-            f"字段含义：\n{meanings}"
-            )
+            "结合上下文与【当前任务】，为下列每个行动填写选择条件，每个行动独立填写。\n"
+            "选择条件须写入当前任务的具体信息，且为可判定的客观描述。\n"
+            "- 只写该行动自身，不引用、不比较其他行动。\n"
+            "- 不判断是否适用，不下选择结论。\n"
+            f"行动列表：\n{meanings}"
+        )
+
         logger.info("[%s][d=%s] 生成 action catalog", self.title, self.deepth)
         self.flow_send_request(payload)
 

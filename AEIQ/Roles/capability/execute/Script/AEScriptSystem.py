@@ -91,7 +91,18 @@ class AEScriptSystem:
         return self._work_dir
 
 
-    # 各脚本类型的基础信息（版本、解释器路径、已安装工具包；路径为空表示未安装），按脚本类型索引
-    def get_scripts_info(self) -> Dict[str, dict]:
-        return self._runtimes
+    # 各已安装脚本类型的信息文本：脚本名称、版本、解释器路径、已安装工具包，各类型之间用「；」分隔
+    def get_scripts_info(self) -> str:
+        items = []
+        for name, info in self._runtimes.items():
+            if not info["path"]:
+                continue
+            details = [f"脚本名称 {name}"]
+            if info["version"]:
+                details.append(f"版本 {info['version']}")
+            details.append(f"路径 {info['path']}")
+            if info["libs"]:
+                details.append("工具包 " + ", ".join(info["libs"]))
+            items.append("，".join(details))
+        return "；".join(items)
 
