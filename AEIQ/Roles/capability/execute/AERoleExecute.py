@@ -21,7 +21,6 @@ logger = logging.getLogger(__name__)
 
 class AERoleExecuteFunction(AEFunctional):
     """AERoleExecute 专属回包功能性方法名。"""
-    receive_execute_target = "receive_execute_target"   # 根因生成目标回包接收
     receive_select_type = "receive_select_type"          # 选型回包（type）
     receive_generate = "receive_generate"                # 生成回包（script）
     receive_script_verify = "receive_script_verify"  # 脚本验证回包（score + reason）
@@ -31,7 +30,7 @@ class AERoleExecuteFunction(AEFunctional):
 class AERoleExecute(AERole):
     """脚本执行能力 mixin：生成目标后直接执行脚本（探测→选型→生成→执行→验证→完成/修正）。
 
-    流程：do_execute → requestTargetFromReason → receive_execute_target → _detect_env →
+    流程：do_execute → _detect_env →
     _request_select_type → _request_generate → _run_script → _request_verify → _summarize_step_result。
     """
 
@@ -43,19 +42,12 @@ class AERoleExecute(AERole):
 
     # ==================== 流程入口 ====================
 
-    # 流程入口：初始化后探测环境。
+    # 流程入口：重置脚本状态，直接确认环境与脚本类型；【当前任务】沿用本 flow 已有的目标。
     def do_execute(self, action_result: AEActionInfo) -> None:
-        self.requestTargetFromReason(AERoleExecuteFunction.receive_execute_target)
-
-    # 接收根因生成目标回包，写入 goal 后重置状态并探测环境（经 funcationkey 路由到本方法）
-    def receive_execute_target(self, data) -> bool:
-        if not self.apply_target_from_data(data):
-            return True
         self._script = None
         self._detect_env()
-        return True
 
-    # 探测环境（AEScriptSystem 为单例，首次构造时完成探测），完成后选脚本类型。
+    # 确认环境与脚本类型：探测环境（AEScriptSystem 为单例，首次构造时完成探测），完成后由 LLM 确认脚本类型。
     def _detect_env(self) -> None:
         AEScriptSystem()
         logger.info("[%s][d=%s] 环境探测完成", self.title, self.deepth)
