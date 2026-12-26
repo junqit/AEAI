@@ -17,23 +17,23 @@ logger = logging.getLogger(__name__)
 
 # action 的适用条件（客观陈述，不针对具体问题）
 ACTION_DESCRIPTIONS = {
-    AEAction.clarify_role: "【适用】当前任务缺少执行主体或职责边界的界定，且该缺失会影响任务结果判定。",
+    AEAction.clarify_role: "【必选】当前任务缺少执行主体或职责边界的界定，且该缺失会影响任务结果判定。",
 
-    AEAction.optimize_goal: "【适用】当前任务表述含糊、含未定义标准或无法判定是否完成。",
+    AEAction.optimize_goal: "【必选】当前任务表述含糊、含未定义标准或无法判定是否完成。",
 
-    AEAction.gather_context: "【适用】执行当前任务所需的前置信息在上下文中缺失或不完整。",
+    AEAction.gather_context: "【必选】执行当前任务所需的前置信息在上下文中缺失或不完整。",
 
-    AEAction.parallel_decompose: "【适用】当前任务可分解为多个彼此无依赖、无先后顺序的部分。",
+    AEAction.parallel_decompose: "【必选】当前任务可分解为多个彼此无依赖、无先后顺序的部分。",
 
-    AEAction.serial_decompose: "【适用】当前任务可分解为多个存在先后顺序、后一步依赖前一步产出的部分。",
+    AEAction.serial_decompose: "【必选】当前任务可分解为多个存在先后顺序、后一步依赖前一步产出的部分。",
 
-    AEAction.execute_script: "【适用】执行当前任务所需信息已在上下文中完整存在，且当前任务单一明确、可程序化完成。",
+    AEAction.execute_script: "【必选】执行当前任务所需信息已在上下文中完整存在，且当前任务单一明确、可程序化完成。",
 
-    # AEAction.verify: "【适用】存在待校验的结论或待校验的信息集合。",
+    # AEAction.verify: "【必选】存在待校验的结论或待校验的信息集合。",
 
-    AEAction.complete: "【适用】当前任务所需的信息已全部在上下文中具备，且这些信息已构成对当前任务的完整回答。",
+    AEAction.complete: "【必选】当前任务所需的信息已全部在上下文中具备，且这些信息已构成对当前任务的完整回答。",
 
-    AEAction.answer: "【适用】当前任务无需额外处理，且执行所需信息已在上下文中完整准确存在。",
+    AEAction.answer: "【必选】当前任务无需额外处理，且执行所需信息已在上下文中完整准确存在。",
 }
 
 class AEActionCatalog(AEFlowInfo):
