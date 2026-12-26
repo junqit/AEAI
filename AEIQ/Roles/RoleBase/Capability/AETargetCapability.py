@@ -3,6 +3,7 @@
 根据 born_action 的决策原因，请求 LLM 生成单一明确目标；回包按调用方传入的 AEFunction 路由到调用方自己的接收方法，
 由调用方经 apply_target_from_data 写入 input.goal 后 continuation。
 """
+from common.AELLMEnums import AELLMDataType
 import logging
 
 from WorkFlows.FlowWork.AEFlowKeys import AE_TARGET, AE_CONSTRAINT
@@ -10,7 +11,7 @@ from WorkFlows.FlowWork.AEFlowKeys import AE_TARGET, AE_CONSTRAINT
 from WorkFlows.FlowWork.AEFlowInfo import AEFlowInfo
 from WorkFlows.FlowWork.AEFlowOutput import AEFlowCompleteResult
 from Roles.RoleBase.AEAction.AEActionType import AEAction
-from Context.Context.AELLMPayload import AELLMPayload, LLM_PLACEHOLDER
+from Context.Context.AELLMPayload import AELLMPayload, llm_placeholder
 from Tools.Excutor.AERuntimeExcutor import AEFunctional
 
 logger = logging.getLogger(__name__)
@@ -23,8 +24,8 @@ class AETargetCapability(AEFlowInfo):
     def requestTargetFromReason(self, ae_function: AEFunctional) -> None:
         reason = self.born_action.reason if self.born_action is not None else ""
         out_schema = self.generateFlowOutput(ae_function, {
-            AE_TARGET: LLM_PLACEHOLDER,
-            AE_CONSTRAINT: LLM_PLACEHOLDER,
+            AE_TARGET: llm_placeholder(AELLMDataType.string),
+            AE_CONSTRAINT: llm_placeholder(AELLMDataType.string),
         })
         payload = AELLMPayload(out_schema=out_schema, deepth=self.deepth, temperature=0.3)
         payload.add_user_message(

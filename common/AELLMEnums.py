@@ -29,3 +29,11 @@ class AELLMOutputFormat(Enum):
     text = "text"
     image = "image"
     video = "video"
+
+
+class AELLMDataType(Enum):
+    """LLM 占位符标注的数据类型，只有基础类型；值为该类型在占位符中的写法。"""
+    string = "字符串"
+    integer = "整数"
+    number = "数字"
+    boolean = "布尔"

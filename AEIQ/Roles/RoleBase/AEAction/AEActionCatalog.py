@@ -4,9 +4,10 @@ LLM 根据【当前任务】 + 各 action 固定功能，为每个 action 生成
 （必选条件 / 可以 / 不可以），供决策环节参考。catalog 幂等：已就绪则直接通知调用方（data=None）。
 回包按调用方传入的 AEFunction 路由到调用方自己的接收方法。
 """
+from common.AELLMEnums import AELLMDataType
 import logging
 
-from Context.Context.AELLMPayload import AELLMPayload, LLM_PLACEHOLDER
+from Context.Context.AELLMPayload import AELLMPayload, llm_placeholder
 from Tools.Excutor.AERuntimeExcutor import AEFunctional
 from WorkFlows.FlowWork.AEFlowInfo import AEFlowInfo
 from WorkFlows.FlowWork.AEFlowOutput import AEFlowCompleteResult
@@ -86,7 +87,7 @@ class AEActionCatalog(AEFlowInfo):
             logger.info("[%s][d=%s] action catalog 已就绪，跳过生成", self.title, self.deepth)
             getattr(self, ae_function)(None)
             return
-        catalog = {a.value: LLM_PLACEHOLDER for a in actions}
+        catalog = {a.value: llm_placeholder(AELLMDataType.string) for a in actions}
         out_schema = self.generateFlowOutput(ae_function, catalog)
         payload = AELLMPayload(out_schema=out_schema, deepth=self.deepth, temperature=0.3)
         meanings = "\n".join(f"- {a.value}：{ACTION_DESCRIPTIONS[a]}" for a in actions)

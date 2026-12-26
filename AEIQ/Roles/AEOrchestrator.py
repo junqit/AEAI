@@ -15,7 +15,8 @@ from typing import Optional
 from WorkFlows.FlowWork.AEFlowInfo import DEFAULT_DEEPTH
 from WorkFlows.FlowWork.AEFlowInput import AEFlowInput
 from WorkFlows.FlowWork.AEFlowOutput import AEFlowOutput, AE_OUT_DATA, AEFlowCompleteResult
-from Context.Context.AELLMPayload import AELLMPayload, LLM_PLACEHOLDER
+from common.AELLMEnums import AELLMDataType
+from Context.Context.AELLMPayload import AELLMPayload, llm_placeholder
 from Tools.Excutor.AERuntimeExcutor import AEFunctional
 from Roles.RoleBase.AEAction.AEActionType import AEAction
 from Roles.RoleBase.AEAction.AEActionInfo import AEActionInfo
@@ -100,8 +101,8 @@ class AEOrchestrator(AERoleGather, AERoleExecute,
         if data is not None:
             self._apply_catalog_data(data)
         out_schema = self.generateFlowOutput(AEOrchestratorFunction.receive_orchestrate, {
-            "action": LLM_PLACEHOLDER,
-            "reason": LLM_PLACEHOLDER,
+            "action": llm_placeholder(AELLMDataType.string),
+            "reason": llm_placeholder(AELLMDataType.string),
         })
         payload = AELLMPayload(out_schema=out_schema, deepth=self.deepth, temperature=0.3)
         self._build_decision_messages(payload)
@@ -201,7 +202,7 @@ class AEOrchestrator(AERoleGather, AERoleExecute,
         """创建子 flow 处理独立目标（已 add_flow，未 on_flow_start，由调用方决定启动）。"""
         from Roles.AEOrchestrator import AEOrchestrator
         sub = AEOrchestrator(
-            flowOutput=AEFlowOutput(ident=self.ident, out_schema={AE_OUT_DATA: LLM_PLACEHOLDER}),
+            flowOutput=AEFlowOutput(ident=self.ident, out_schema={AE_OUT_DATA: llm_placeholder(AELLMDataType.string)}),
         )
         sub.update_flow_input(AEFlowInput(content=target, ident=sub.ident))
         self.add_flow(sub)

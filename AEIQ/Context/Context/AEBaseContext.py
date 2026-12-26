@@ -1,3 +1,4 @@
+from common.AELLMEnums import AELLMDataType
 import uuid
 import hashlib
 import json
@@ -73,11 +74,11 @@ class AEBaseContext:
         if question is None:
             logger.error("[Context] 收到的 AENetQues 为空，忽略")
             return
-        from .AELLMPayload import LLM_PLACEHOLDER
+        from .AELLMPayload import llm_placeholder
         chat_ident = uuid.uuid4().hex
         chat = AEOrchestrator(
             ident=chat_ident,
-            flowOutput=AEFlowOutput(ident=chat_ident, out_schema={AE_OUT_DATA: LLM_PLACEHOLDER}),
+            flowOutput=AEFlowOutput(ident=chat_ident, out_schema={AE_OUT_DATA: llm_placeholder(AELLMDataType.string)}),
         )
         chat.req = req
         chat.set_delegate(self)

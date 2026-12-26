@@ -4,6 +4,7 @@ from dataclasses import dataclass, field
 from typing import List, Dict, Any, Optional, Tuple
 
 from common.AELLMEnums import AELLMType
+from common.AELLMEnums import AELLMDataType
 from common.AELLMKeys import AE_INPUT_FORMAT, AE_LLM_TYPE, AE_MESSAGES, AE_OUTPUT_FORMAT, AE_TEMPERATURE
 from Roles.RoleBase.AERoleType import AEConentRole, AE_ROLE
 from WorkFlows.FlowWork.AEFlowOutput import AE_OUT_DATA
@@ -14,13 +15,20 @@ logger = logging.getLogger(__name__)
 # 多条 user 消息合并为一条时的分隔符
 USER_MESSAGE_SEPARATOR = "\n\n"
 
-# LLM 占位符：out_data 中每个值的位置只放该占位符，值的含义在 User 信息中说明
-LLM_PLACEHOLDER = "{{LLM填写}}"
+# 占位符的首尾标记，中间为数据类型在枚举中的值
+_PLACEHOLDER_START = "{{LLM填写:"
+_PLACEHOLDER_END = "}}"
 
 
-# 判断 value 是否为未被替换的 LLM 占位符
+# 生成 LLM 占位符，如 {{LLM填写:整数}}：标明该值由 LLM 填写及其数据类型。
+# out_data 中每个值的位置只放占位符，值的含义在 User 信息中说明
+def llm_placeholder(data_type: AELLMDataType) -> str:
+    return f"{_PLACEHOLDER_START}{data_type.value}{_PLACEHOLDER_END}"
+
+
+# 判断 value 是否为 LLM 占位符：只看是否为 {{LLM填写:…}} 的形式，不判断其中的数据类型
 def is_llm_placeholder(value: Any) -> bool:
-    return isinstance(value, str) and value == LLM_PLACEHOLDER
+    return isinstance(value, str) and value.startswith(_PLACEHOLDER_START) and value.endswith(_PLACEHOLDER_END)
 
 
 # 递归判断 dict / list 中是否仍有值未被替换（仍为 LLM 占位符）
@@ -113,14 +121,15 @@ class AELLMPayload:
                 break
         return node, child if isinstance(child, (dict, list, str)) else {}
 
-    # filled 的字段名包含 template 的字段名则匹配，替换成 template 字段名；不包含返回 None（错误）
+    # filled 的字段名与 template 的字段名一致时匹配；没有同名字段时，字段名包含 template 的字段名也算匹配，并替换成 template 字段名；
+    # 都找不到返回 None（错误）
     def _match_and_extract(self, filled, template):
         if isinstance(template, dict):
             if not isinstance(filled, dict):
                 return None
             result = {}
             for k, v in template.items():
-                matched_key = next((fk for fk in filled if k in fk), None)
+                matched_key = k if k in filled else next((fk for fk in filled if k in fk), None)
                 if matched_key is None:
                     return None
                 if matched_key != k:
@@ -150,7 +159,8 @@ class AELLMPayload:
         _, content_template = self._deepest_out_data_node(self.out_schema)
         if isinstance(content_template, str):
             instruction = (
-                f"必须按下面的结构返回。{LLM_PLACEHOLDER} 表示待填写的内容，按用户消息中的说明填写，不得输出其他内容。\n\n"
+                "必须按下面的结构返回。{{LLM填写:类型}} 表示待填写的内容，按标注的数据类型和用户消息中的说明填写，"
+                "不得输出其他内容。\n\n"
                 "结构：\n"
                 + content_template
             )
@@ -159,8 +169,8 @@ class AELLMPayload:
             instruction = (
                 "必须以下面的完整 JSON 结构返回。\n"
                 "规则：\n"
-                f'1. "{LLM_PLACEHOLDER}" 只出现在值的位置，表示该值待填写；按用户消息对该字段的说明填写。\n'
-                f'2. 所有 "{LLM_PLACEHOLDER}" 都必须替换为实际内容，不得保留、不得留空、不得用 null 替代。\n'
+                '1. "{{LLM填写:类型}}" 只出现在值的位置，表示该值待填写；按标注的数据类型和用户消息对该字段的说明填写。\n'
+                '2. 所有 "{{LLM填写:类型}}" 占位符都必须替换为符合所标注类型的实际内容，不得保留、不得留空、不得用 null 替代。\n'
                 "3. 键名必须逐字符保留，不增删、改名或改大小写。\n"
                 "4. 不得在 JSON 之外输出任何解释、分析或前缀文字。\n"
                 "5. 如果无法确定某个字段的内容，也必须输出该字段，值写“无法确定”，不得跳过。\n"

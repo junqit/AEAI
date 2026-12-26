@@ -3,10 +3,11 @@
 根据当前角色身份与能力范围，把原始目标补充完整，使其更准确、明确、可执行，方便 LLM 理解与执行。
 角色身份与能力范围经 role_brief 作为 system 消息传入，不需要单独生成 prompt 模板。
 """
+from common.AELLMEnums import AELLMDataType
 import logging
 
 from WorkFlows.FlowWork.AEFlowKeys import AE_TARGET, AE_CONSTRAINT
-from Context.Context.AELLMPayload import AELLMPayload, LLM_PLACEHOLDER
+from Context.Context.AELLMPayload import AELLMPayload, llm_placeholder
 from Tools.Excutor.AERuntimeExcutor import AEFunctional
 from WorkFlows.FlowWork.AEFlowInfo import AEFlowInfo
 from WorkFlows.FlowWork.AEFlowOutput import AEFlowCompleteResult
@@ -32,8 +33,8 @@ class AEActionOptimize(AEFlowInfo):
                 self.input.set_goal("")
             return
         out_schema = self.generateFlowOutput(AEActionOptimizeFunction.receiveOptimizeInput, {
-            AE_TARGET: LLM_PLACEHOLDER,
-            AE_CONSTRAINT: LLM_PLACEHOLDER,
+            AE_TARGET: llm_placeholder(AELLMDataType.string),
+            AE_CONSTRAINT: llm_placeholder(AELLMDataType.string),
         })
         payload = AELLMPayload(out_schema=out_schema, deepth=self.deepth, temperature=0.3)
         payload.add_user_message(

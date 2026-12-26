@@ -95,6 +95,3 @@ class AEScriptSystem:
     def get_scripts_info(self) -> Dict[str, dict]:
         return self._runtimes
 
-    # 单个脚本类型的基础信息；不支持的脚本类型返回空字典
-    def get_script_info(self, name: str) -> dict:
-        return self._runtimes.get(name, {})

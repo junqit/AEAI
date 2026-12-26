@@ -3,10 +3,11 @@
 请求 LLM 将【当前任务】拆解为并行、互不关联的子任务列表；回包按调用方传入的 AEFunction（funcationkey）路由到调用方自己的接收方法。
 由 AERole 继承使用；generateFlowOutput/deepth 经 AEFlowInfo 自持，flow_send_request 经 MRO 用 AEFlow。
 """
+from common.AELLMEnums import AELLMDataType
 import logging
 import uuid
 
-from Context.Context.AELLMPayload import AELLMPayload, LLM_PLACEHOLDER
+from Context.Context.AELLMPayload import AELLMPayload, llm_placeholder
 from Tools.Excutor.AERuntimeExcutor import AEFunctional
 from WorkFlows.FlowWork.AEFlowInfo import AEFlowInfo
 
@@ -20,8 +21,8 @@ class AEParallelCapability(AEFlowInfo):
     # ae_function: 调用方接收方法的 AEFunctional（方法名），回包经 funcationkey 路由到 self.<ae_function>。
     def request_decompose(self, ae_function: AEFunctional) -> None:
         out_schema = self.generateFlowOutput(ae_function, [{
-            "target": LLM_PLACEHOLDER,
-            "reason": LLM_PLACEHOLDER,
+            "target": llm_placeholder(AELLMDataType.string),
+            "reason": llm_placeholder(AELLMDataType.string),
         }])
         payload = AELLMPayload(out_schema=out_schema, deepth=self.deepth, temperature=0.3)
         payload.add_user_message(

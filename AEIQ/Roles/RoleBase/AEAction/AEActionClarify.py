@@ -1,9 +1,10 @@
 """AEActionClarify - 角色信息能力 mixin：一次请求生成 title / responsibility。
 title / responsibility 由本 mixin 自身定义与持有。"""
+from common.AELLMEnums import AELLMDataType
 import logging
 
 from WorkFlows.FlowWork.AEFlowKeys import AE_TITLE, AE_RESPONSIBILITY
-from Context.Context.AELLMPayload import AELLMPayload, LLM_PLACEHOLDER
+from Context.Context.AELLMPayload import AELLMPayload, llm_placeholder
 from Tools.Excutor.AERuntimeExcutor import AEFunctional
 from WorkFlows.FlowWork.AEFlowInfo import AEFlowInfo
 from WorkFlows.FlowWork.AEFlowOutput import AEFlowCompleteResult
@@ -29,8 +30,8 @@ class AEActionClarify(AEFlowInfo):
     # 请求 LLM 生成 title / responsibility（一次请求），回包经 receiveRoleInfomation 写入
     def do_clarify(self, action_result: AEActionInfo) -> None:
         out_schema = self.generateFlowOutput(AEActionClarifyFunction.receiveRoleInfomation, {
-            AE_TITLE: LLM_PLACEHOLDER,
-            AE_RESPONSIBILITY: LLM_PLACEHOLDER,
+            AE_TITLE: llm_placeholder(AELLMDataType.string),
+            AE_RESPONSIBILITY: llm_placeholder(AELLMDataType.string),
         })
         payload = AELLMPayload(out_schema=out_schema, deepth=self.deepth, temperature=0.3)
         payload.add_user_message(

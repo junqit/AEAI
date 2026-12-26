@@ -19,7 +19,8 @@ sys.path[:0] = [os.path.join(_ROOT, "llms"), _ROOT, os.path.join(_ROOT, "AEIQ")]
 base_provider = importlib.import_module("LLMProviders.AEBaseProvider")  # noqa: E402
 from llm.AELLMInterface import AELLMInterface  # noqa: E402
 from llm.deepseek import deepseek as ds  # noqa: E402
-from Context.Context.AELLMPayload import AELLMPayload, LLM_PLACEHOLDER  # noqa: E402
+from common.AELLMEnums import AELLMDataType  # noqa: E402
+from Context.Context.AELLMPayload import AELLMPayload, llm_placeholder  # noqa: E402
 from WorkFlows.FlowWork.AEFlowKeys import AE_CONSTRAINT, AE_IDENT, AE_TARGET  # noqa: E402
 from WorkFlows.FlowWork.AEFlowOutput import AE_OUT_DATA  # noqa: E402
 
@@ -123,7 +124,7 @@ class TestRequest(unittest.TestCase):
 
     def test_request_matches_gateway_api(self):
         gateway = _FakeGateway([_StreamResponse(_stream_lines("{}"))])
-        _send(_payload({AE_TARGET: LLM_PLACEHOLDER}), gateway)
+        _send(_payload({AE_TARGET: llm_placeholder(AELLMDataType.string)}), gateway)
         sent = gateway.requests[0]
         self.assertEqual(sent["url"], "https://api.llm.mioffice.cn/v1/chat/completions")
         self.assertEqual(sent["headers"], {
@@ -137,7 +138,7 @@ class TestRequest(unittest.TestCase):
         self.assertTrue(sent["stream"])
 
     def test_system_messages_are_merged_into_first_message(self):
-        payload = _payload({AE_TARGET: LLM_PLACEHOLDER})
+        payload = _payload({AE_TARGET: llm_placeholder(AELLMDataType.string)})
         payload.add_system_message("规则一")
         payload.add_system_message("规则二")
         payload.add_user_message("任务")
@@ -164,7 +165,7 @@ class TestRoundTrip(unittest.TestCase):
 
     def test_dict_template(self):
         reply = json.dumps(DICT_REPLY, ensure_ascii=False)
-        payload = _payload({AE_TARGET: LLM_PLACEHOLDER, AE_CONSTRAINT: LLM_PLACEHOLDER})
+        payload = _payload({AE_TARGET: llm_placeholder(AELLMDataType.string), AE_CONSTRAINT: llm_placeholder(AELLMDataType.string)})
         gateway = _FakeGateway([_StreamResponse(_stream_lines(reply))])
         result, thinks, deltas = _send(payload, gateway)
         self.assertEqual(result["result"], DICT_REPLY)
@@ -176,7 +177,7 @@ class TestRoundTrip(unittest.TestCase):
 
     def test_list_template(self):
         reply = json.dumps(LIST_REPLY, ensure_ascii=False)
-        payload = _payload([{"target": LLM_PLACEHOLDER, "reason": LLM_PLACEHOLDER}])
+        payload = _payload([{"target": llm_placeholder(AELLMDataType.string), "reason": llm_placeholder(AELLMDataType.string)}])
         gateway = _FakeGateway([_StreamResponse(_stream_lines(reply))])
         result, thinks, deltas = _send(payload, gateway)
         self.assertEqual(result["result"], LIST_REPLY)
@@ -186,7 +187,7 @@ class TestRoundTrip(unittest.TestCase):
         self.assertEqual(envelope[AE_OUT_DATA], LIST_REPLY)
 
     def test_text_template(self):
-        payload = _payload(LLM_PLACEHOLDER)
+        payload = _payload(llm_placeholder(AELLMDataType.string))
         gateway = _FakeGateway([_StreamResponse(_stream_lines(TEXT_REPLY))])
         result, thinks, deltas = _send(payload, gateway)
         self.assertEqual(result["result"], TEXT_REPLY)
@@ -202,14 +203,14 @@ class TestFailures(unittest.TestCase):
         # 既没有结束分片也没有 [DONE]，视为流被中途截断
         lines = [line for line in _stream_lines("{}") if b'"finish_reason": "stop"' not in line][:-1]
         gateway = _FakeGateway([_StreamResponse(lines)] * 10)
-        result, _, _ = _send(_payload({AE_TARGET: LLM_PLACEHOLDER}), gateway)
+        result, _, _ = _send(_payload({AE_TARGET: llm_placeholder(AELLMDataType.string)}), gateway)
         self.assertIsNone(result["result"])
         self.assertIn("重试 10 次", result["error"])
         self.assertEqual(len(gateway.requests), 10)
 
     def test_client_error_is_not_retried(self):
         gateway = _FakeGateway([_ErrorResponse(401)])
-        result, _, _ = _send(_payload({AE_TARGET: LLM_PLACEHOLDER}), gateway)
+        result, _, _ = _send(_payload({AE_TARGET: llm_placeholder(AELLMDataType.string)}), gateway)
         self.assertIsNone(result["result"])
         self.assertIn("不可重试", result["error"])
         self.assertEqual(len(gateway.requests), 1)
@@ -217,7 +218,7 @@ class TestFailures(unittest.TestCase):
     def test_server_error_is_retried(self):
         reply = json.dumps(DICT_REPLY, ensure_ascii=False)
         gateway = _FakeGateway([_ErrorResponse(503), _StreamResponse(_stream_lines(reply))])
-        result, _, _ = _send(_payload({AE_TARGET: LLM_PLACEHOLDER, AE_CONSTRAINT: LLM_PLACEHOLDER}), gateway)
+        result, _, _ = _send(_payload({AE_TARGET: llm_placeholder(AELLMDataType.string), AE_CONSTRAINT: llm_placeholder(AELLMDataType.string)}), gateway)
         self.assertEqual(result["result"], DICT_REPLY)
         self.assertEqual(len(gateway.requests), 2)
 
@@ -231,7 +232,7 @@ class TestInterface(unittest.TestCase):
     def test_max_tokens_is_optional(self):
         reply = json.dumps(DICT_REPLY, ensure_ascii=False)
         gateway = _FakeGateway([_StreamResponse(_stream_lines(reply))])
-        payload = _payload({AE_TARGET: LLM_PLACEHOLDER, AE_CONSTRAINT: LLM_PLACEHOLDER})
+        payload = _payload({AE_TARGET: llm_placeholder(AELLMDataType.string), AE_CONSTRAINT: llm_placeholder(AELLMDataType.string)})
         with mock.patch.object(ds.requests, "post", side_effect=gateway.post):
             result = ds.AEDeepSeekModel().generate(payload.to_llm_request_dic()["messages"], auth_key=TEST_KEY, max_tokens=100)
         self.assertEqual(result["result"], DICT_REPLY)
