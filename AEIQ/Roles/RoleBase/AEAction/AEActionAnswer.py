@@ -22,7 +22,7 @@ class AEActionAnswer(AEFlowInfo):
     # 请求 LLM 作答；生成 '回答'，llm 未返回则错误完成闭环。
     def do_answer(self) -> bool:
         if self.input is None or not self.input.get_target():
-            logger.warning("[%s][d=%s] 生成 '回答'，llm 未返回，以错误完成本 flow 避免卡死", self.title, self.deepth)
+            logger.warning("[%s][d=%s] 生成 '回答'，llm 未返回，以错误完成本 flow 避免卡死", self.ident[:8], self.deepth)
             self.flow_complete("生成 '回答'，llm 未返回", AEFlowCompleteResult.error)
             return False
         out_schema = self.generateFlowOutput(AEFunctional.receive_summarize_result)

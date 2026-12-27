@@ -21,7 +21,6 @@ from ..Context.AEDirectoryContext import AEDirectoryContext
 from ..Context.AEWorkSpaceContext import AEWorkSpaceContext
 from WorkFlows.FlowWork.AEFlowOutput import AE_OUT_DATA
 from WorkFlows.FlowWork.AEFlowKeys import AE_IDENT
-from WorkFlows.FlowWork.AEFlowKeys import AE_TITLE
 logger = logging.getLogger(__name__)
 
 
@@ -52,7 +51,7 @@ class AEContextCenter(AEContextDelegate):
     def send_llm_request(self, payload) -> None:
         """转发 LLM 请求给上层 delegate；注入目录级 Context 环境参数 prompt 与系统规则。
 
-        铁律已下沉到各角色 role_brief，按角色能力适配，不再在此 blanket 注入。
+        铁律不再在此 blanket 注入。
         """
         self._delegate.send_llm_request(payload)
 
@@ -173,7 +172,7 @@ class AEContextCenter(AEContextDelegate):
         chats = []
         if isinstance(context, AEWorkSpaceContext):
             chats = [
-                {AE_IDENT: c.ident, AE_TITLE: c.title, "status": c.status.value}
+                {AE_IDENT: c.ident, "status": c.status.value}
                 for c in context._chat_map.values()
             ]
         response = AENetRsp(

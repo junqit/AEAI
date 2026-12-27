@@ -33,7 +33,7 @@ ACTION_DESCRIPTIONS = {
 
     AEAction.complete: "【必选】当前任务所需的信息已全部在上下文中具备，且这些信息已构成对当前任务的完整回答。",
 
-    AEAction.answer: "【必选】当前任务无需额外处理，且执行所需信息已在上下文中完整准确存在。",
+    # AEAction.answer: "【必选】当前任务无需额外处理，且执行所需信息已在上下文中完整准确存在。",
 }
 
 class AEActionCatalog(AEFlowInfo):
@@ -66,7 +66,7 @@ class AEActionCatalog(AEFlowInfo):
         actions = self._available_actions()
         # catalog 完整则跳过生成，直接通知调用方（data=None 表示已就绪）
         if len(self._action_catalog) == len(actions):
-            logger.info("[%s][d=%s] action catalog 已就绪，跳过生成", self.title, self.deepth)
+            logger.info("[%s][d=%s] action catalog 已就绪，跳过生成", self.ident[:8], self.deepth)
             getattr(self, ae_function)(None)
             return
         catalog = {a.value: llm_placeholder(AELLMDataType.string) for a in actions}
@@ -81,7 +81,7 @@ class AEActionCatalog(AEFlowInfo):
             f"行动列表：\n{meanings}"
         )
 
-        logger.info("[%s][d=%s] 生成 action catalog", self.title, self.deepth)
+        logger.info("[%s][d=%s] 生成 action catalog", self.ident[:8], self.deepth)
         self.flow_send_request(payload)
 
     # 填充 action catalog（有多少填多少，不完整也填充供决策参考）；完整返回 True，不完整返回 False
@@ -101,8 +101,8 @@ class AEActionCatalog(AEFlowInfo):
             return False
         if received < expected:
             logger.warning("[%s][d=%s] action catalog 不完整：收到 %d/%d，使用部分 catalog",
-                           self.title, self.deepth, received, expected)
+                           self.ident[:8], self.deepth, received, expected)
             return False
         logger.info("[%s][d=%s] action catalog 就绪（%d/%d）",
-                    self.title, self.deepth, received, expected)
+                    self.ident[:8], self.deepth, received, expected)
         return True

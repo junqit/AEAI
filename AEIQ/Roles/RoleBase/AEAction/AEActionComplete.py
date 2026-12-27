@@ -43,7 +43,7 @@ class AEActionComplete(AEFlowInfo):
                 "根据【当前任务】与已有结果，汇总为完整结论。\n"
                 "填写内容：【当前任务】与已有结果融合为最终准确连贯的结论；与【当前任务】直接相关的信息与数据，相关数据值与实际结果一致，保持原值，完整呈现。"
             )
-        logger.info("[%s][d=%s] 请求 LLM 汇总（llm_history + subflow 结果）", self.title, self.deepth)
+        logger.info("[%s][d=%s] 请求 LLM 汇总（llm_history + subflow 结果）", self.ident[:8], self.deepth)
         self.flow_send_request(payload)
 
     # LLM 汇总回包：直接 flow_complete（不回 orchestrate）；synthesis 空 input.goal 兜底

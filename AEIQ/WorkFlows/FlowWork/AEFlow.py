@@ -61,8 +61,6 @@ class AEFlow(AEFlowInfo, AEFlowDelegateImpl, AEFlowInterfaceImpl):
         info = {
             "ident": self.ident,
             "group_ident": self.group_ident,
-            "title": self.title,
-            "responsibility": self.responsibility,
             "question": "",
             "goal": self.input.get_goal() if self.input else "",
             "answer": "",
@@ -86,7 +84,7 @@ class AEFlow(AEFlowInfo, AEFlowDelegateImpl, AEFlowInterfaceImpl):
             try:
                 child.on_flow_start()
             except Exception as e:
-                logger.error("[%s][d=%s] 子 flow 线程异常: %s", child.title, child.deepth, e, exc_info=True)
+                logger.error("[%s][d=%s] 子 flow 线程异常: %s", child.ident[:8], child.deepth, e, exc_info=True)
                 try:
                     child.flow_complete(f"子 flow 执行异常：{e}", AEFlowCompleteResult.error)
                 except Exception:

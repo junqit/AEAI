@@ -73,7 +73,7 @@ class AEFlowDelegateImpl(AEFlowDelegate):
             else:
                 flows = self.sub_flow_manager.all_flows()
                 logger.info("[%s][d=%s] 子 flow 未全部完成: %d/%d",
-                            self.title, self.deepth,
+                            self.ident[:8], self.deepth,
                             sum(1 for f in flows if f.status == AEFlowStatus.complete),
                             len(flows))
             return True

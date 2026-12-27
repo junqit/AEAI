@@ -10,12 +10,6 @@ AE_IDENT = "ident"
 # 信封内功能性调用唯一标识的字段名，每次 generateFlowOutput 随机生成
 AE_funcationkey = "excutor"
 
-# title 字段名
-AE_TITLE = "title"
-
-# responsibility 字段名
-AE_RESPONSIBILITY = "responsibility"
-
 # content 字段名
 AE_CONTENT = "content"
 

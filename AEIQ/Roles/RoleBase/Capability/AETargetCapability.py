@@ -56,5 +56,5 @@ class AETargetCapability(AEFlowInfo):
             self.input.set_goal(goal)
             # self.input.set_constraint(constraint)
         self.mark_action_used(AEAction.optimize_goal)
-        logger.info("[%s][d=%s] 根因生成目标: goal=%s", self.title, self.deepth, goal[:80])
+        logger.info("[%s][d=%s] 根因生成目标: goal=%s", self.ident[:8], self.deepth, goal[:80])
         return True

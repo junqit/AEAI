@@ -43,12 +43,12 @@ class AEOrchestrator(AERoleGather, AERoleExecute,
 
     替代 AERoleExcutor 的硬编码链路（on_flow_start→do_clarify→...→flow_complete），
     改为 LLM 看上下文全貌自主决定下一步。现有能力 mixin 作为 action handler 按需调用。
-    flow 自身状态（title/responsibility/input.goal 等）直接读取，不经 AEFlowContext 中转。
+    flow 自身状态（input.goal 等）直接读取，不经 AEFlowContext 中转。
     """
 
     def on_flow_start(self, flowInput: Optional[AEFlowInput] = None) -> bool:
         if not super().on_flow_start(flowInput):
-            logger.warning("[%s][d=%s] on_flow_start 失败：flow 已启动", self.title, self.deepth)
+            logger.warning("[%s][d=%s] on_flow_start 失败：flow 已启动", self.ident[:8], self.deepth)
             self.flow_complete("flow 已启动，重复启动失败", AEFlowCompleteResult.error)
             return False
         if self.born_action is not None and self.born_action.has_action:
@@ -61,14 +61,14 @@ class AEOrchestrator(AERoleGather, AERoleExecute,
     def receive_catalog_then_orchestrate(self, data) -> bool:
         if data is not None:
             self._apply_catalog_data(data)
-        logger.info("[%s][d=%s] action catalog 就绪，进入决策循环", self.title, self.deepth)
+        logger.info("[%s][d=%s] action catalog 就绪，进入决策循环", self.ident[:8], self.deepth)
         self.orchestrate()
         return True
 
     # catalog 就绪后，有 born_action 则执行该 action，无则 orchestrate 决策
     def _execute_born_action(self, action_info: AEActionInfo) -> None:
         action = action_info.action
-        logger.info("[%s][d=%s] subFlow 直接执行 action: %s", self.title, self.deepth, action.value)
+        logger.info("[%s][d=%s] subFlow 直接执行 action: %s", self.ident[:8], self.deepth, action.value)
         if action == AEAction.clarify_role:
             self.do_clarify(action_info)
         elif action == AEAction.optimize_goal:
@@ -85,8 +85,8 @@ class AEOrchestrator(AERoleGather, AERoleExecute,
         #     self.do_verify(action_info)
         elif action == AEAction.complete:
             self.do_complete()
-        elif action == AEAction.answer:
-            self.do_answer()
+        # elif action == AEAction.answer:
+        #     self.do_answer()
         else:
             self.orchestrate()
 
@@ -114,17 +114,17 @@ class AEOrchestrator(AERoleGather, AERoleExecute,
         result = AEActionInfo.from_data(data)
 
         logger.info("[%s][d=%s] LLM 决策: action=%s, reason=%s",
-                    self.title, self.deepth, result.action, result.reason[:80])
+                    self.ident[:8], self.deepth, result.action, result.reason[:80])
 
         # 按行动分发；无效 action 直接 error 终止，不重试（防循环）
         if not result.has_action:
             raw = str(data.get("action", "") or "").strip() if isinstance(data, dict) else ""
-            logger.warning("[%s][d=%s] 未识别的行动 %s，error 终止", self.title, self.deepth, raw)
+            logger.warning("[%s][d=%s] 未识别的行动 %s，error 终止", self.ident[:8], self.deepth, raw)
             self.flow_complete(f"生成 '行动决策'，llm 未返回：{raw}", AEFlowCompleteResult.error)
             return True
 
         action = result.action
-        if action in (AEAction.complete, AEAction.answer, AEAction.optimize_goal, AEAction.clarify_role, AEAction.execute_script):
+        if action in (AEAction.complete, AEAction.optimize_goal, AEAction.clarify_role, AEAction.execute_script):
             self._execute_born_action(result)
         else:
             self._create_and_start_subflow(result)
@@ -154,29 +154,32 @@ class AEOrchestrator(AERoleGather, AERoleExecute,
             "- reason：选择该行动的原因"
         )
 
-    # ==================== LLM 请求：统一加角色身份与上下文 ====================
+    # ==================== LLM 请求：统一加任务角色与上下文 ====================
 
     def flow_send_request(self, payload: "AELLMPayload", include_llm_history: bool = True) -> None:
-        """发起方：【当前任务】 → 子 flow 结论 → 角色身份；转发层：【父任务】+ 已有子 flow 结论。"""
+        """发起方：【当前任务】 → 子 flow 结论 → 任务角色；转发层：【父任务】+ 已有子 flow 结论。"""
         goal = self.input.get_target() if self.input is not None else ""
         if payload.deepth == self.deepth:
             for result in self.flow_context.get_subflow_results():
                 payload.add_system_message(result)
             if goal:
-                payload.add_system_message(f"【当前任务】：{goal}")
-            role_brief = self.role_brief()
-            if role_brief:
-                payload.add_system_message(role_brief, 0)
+                payload.add_target_task(f"【当前任务】：{goal}")
+            if self.task_role:
+                payload.add_system_message(self.task_role, 0)
             user_content = payload.get_user_message()
             if user_content:
                 self.flow_context.record_llm_request(user_content)
         elif goal:
-            # 父任务只作为背景参考，不参与本次任务执行
-            payload.add_system_message(
-                f"【父任务】，第 {self.deepth} 级，仅作背景参考：{goal}\n"
-                "注意：【父任务】不参与本次执行。",
-                0,
-            )
+            if not payload.get_target_tasks():
+                # 没有任务列表时，flow 的任务就是当前任务
+                payload.add_target_task(f"【当前任务】：{goal}")
+            else:
+                # 有任务列表时，flow 的任务只是任务的描述，作为背景参考，不参与本次任务执行
+                payload.add_target_task(
+                    f"【父任务】，第 {self.deepth} 级，仅作背景参考：{goal}\n"
+                    "注意：【父任务】不参与本次执行。",
+                    0,
+                )
             # 仅当根流程为更深层级的请求做转发时，说明两个任务的关系
             if self.deepth == DEFAULT_DEEPTH and payload.deepth > 1:
                 payload.add_system_message(
@@ -217,14 +220,12 @@ class AEOrchestrator(AERoleGather, AERoleExecute,
 
     # ==================== 能力回包 → orchestrate 由 LLM 确认下一步 ====================
 
-    def receiveRoleInfomation(self, data: dict) -> bool:
-        """角色信息回包：super 写入 title/responsibility；标记 clarify_role 已执行并清除 catalog；orchestrate。"""
-        result = super().receiveRoleInfomation(data)
-        if not result:
-            logger.warning("[%s][d=%s] 角色信息生成失败", self.title, self.deepth)
-        else:
-            self.mark_action_used(AEAction.clarify_role)
-            self.clear_action_catalog()
+    def receiveRoleInfomation(self, data) -> bool:
+        """角色信息回包：super 写入 task_role；标记 clarify_role 已执行；回到决策循环。"""
+        if not super().receiveRoleInfomation(data):
+            logger.warning("[%s][d=%s] 角色信息生成失败", self.ident[:8], self.deepth)
+            return False
+        self.mark_action_used(AEAction.clarify_role)
         self.orchestrate()
         return True
 

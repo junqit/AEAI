@@ -36,7 +36,7 @@ class AEParallelCapability(AEFlowInfo):
     # 解析拆解回包，返回有效 target 列表（不创建子 flow，供调用方按数量决策）
     def parse_tasks(self, data) -> list:
         tasks = data if isinstance(data, list) else []
-        logger.info("[%s][d=%s] 拆解出 %d 个任务", self.title, self.deepth, len(tasks))
+        logger.info("[%s][d=%s] 拆解出 %d 个任务", self.ident[:8], self.deepth, len(tasks))
         targets = []
         for i, t in enumerate(tasks):
             if isinstance(t, dict):

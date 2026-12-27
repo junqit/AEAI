@@ -1,1 +1,1 @@
-"""Script 子包：脚本执行的环境探测（AEScriptSystem）、单个脚本的执行（AEScript）、执行步骤的记录（AEScriptStep）。"""
+"""Script 子包：脚本执行的环境探测（AEScriptSystem）与一次脚本的执行和结论（AEScript）。"""

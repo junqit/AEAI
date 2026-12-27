@@ -1,7 +1,6 @@
 """AEActionOptimize - 目标优化能力 mixin。
 
 根据当前角色身份与能力范围，把原始目标补充完整，使其更准确、明确、可执行，方便 LLM 理解与执行。
-角色身份与能力范围经 role_brief 作为 system 消息传入，不需要单独生成 prompt 模板。
 """
 from common.AELLMEnums import AELLMDataType
 import logging
@@ -24,11 +23,11 @@ class AEActionOptimizeFunction(AEFunctional):
 class AEActionOptimize(AEFlowInfo):
     """目标优化能力 mixin：根据角色身份与能力范围，把【当前任务】优化为更准确、明确、可执行的目标。"""
 
-    # 根据当前角色身份与能力范围，把【当前任务】补充完整（role_brief 已在 system 消息中）
+    # 根据当前角色身份与能力范围，把【当前任务】补充完整
     def do_optimize(self, action_result: AEActionInfo) -> None:
         current_goal = self.input.get_target() if self.input is not None else ""
         if not current_goal:
-            logger.warning("[%s][d=%s] 无【当前任务】，跳过目标优化", self.title, self.deepth)
+            logger.warning("[%s][d=%s] 无【当前任务】，跳过目标优化", self.ident[:8], self.deepth)
             if self.input is not None:
                 self.input.set_goal("")
             return

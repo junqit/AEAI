@@ -8,7 +8,7 @@
 """
 from common.AELLMEnums import AELLMDataType
 import logging
-from typing import Optional
+from typing import List, Optional
 
 from Context.Context.AELLMPayload import AELLMPayload, llm_placeholder
 from WorkFlows.FlowWork.AEFlowOutput import AEFlowCompleteResult
@@ -35,7 +35,7 @@ class AERoleExecute(AERole):
     """脚本执行能力 mixin：规划 → 执行 → 验证，验证未达成时修正脚本。
 
     流程：do_execute → _detect_env → _request_plan → receive_plan → _request_generate → receive_generate →
-    _run_script → _request_verify_script → receive_verify_script → _request_verify_judgement →
+    run.run → _request_verify_script → receive_verify_script → _request_verify_judgement →
     receive_script_verify → _summarize_step_result。
     """
 
@@ -44,21 +44,21 @@ class AERoleExecute(AERole):
 
     # 本次执行的规划：完成任务的步骤、是否写文件、完成标准
     _plan: Optional[dict] = None
-    # 执行步骤与已执行次数由 AEScript 记录，在第一次生成脚本后创建
-    _script: Optional[AEScript] = None
+    # 每次执行对应一个 AEScript，按执行顺序保存
+    _runs: Optional[List[AEScript]] = None
 
     # ==================== 流程入口 ====================
 
     # 流程入口：重置状态后进入规划；【当前任务】沿用本 flow 已有的目标。
     def do_execute(self, action_result: AEActionInfo) -> None:
         self._plan = None
-        self._script = None
+        self._runs = []
         self._detect_env()
 
     # 探测环境（AEScriptSystem 为单例，首次构造时完成探测），完成后请求规划。
     def _detect_env(self) -> None:
         AEScriptSystem()
-        logger.info("[%s][d=%s] 环境探测完成", self.title, self.deepth)
+        logger.info("[%s][d=%s] 环境探测完成", self.ident[:8], self.deepth)
         self._request_plan()
 
     # 当前系统信息与各脚本类型的信息，各自作为独立的 system message
@@ -86,7 +86,7 @@ class AERoleExecute(AERole):
             "- write：是否需要写文件或数据\n"
             "- completion：任务完成的判断标准，以实际结果为检查依据，例如产出文件的数量与位置"
         )
-        logger.info("[%s][d=%s] 请求 LLM 规划任务", self.title, self.deepth)
+        logger.info("[%s][d=%s] 请求 LLM 规划任务", self.ident[:8], self.deepth)
         self.flow_send_request(payload)
 
     # 规划回包：保存规划，随后请求生成脚本。
@@ -104,7 +104,7 @@ class AERoleExecute(AERole):
             "write": self._parse_write(data.get("write")),
             "completion": completion,
         }
-        logger.info("[%s][d=%s] 规划完成，是否需要写文件: %s", self.title, self.deepth, self._plan["write"])
+        logger.info("[%s][d=%s] 规划完成，是否需要写文件: %s", self.ident[:8], self.deepth, self._plan["write"])
         self._request_generate()
         return True
 
@@ -140,11 +140,11 @@ class AERoleExecute(AERole):
             "- script：脚本代码\n"
             "- timeout：脚本最长执行秒数，整数，超时即终止"
         )
-        attempts = self._script.get_attempts() if self._script else 0
+        attempts = len(self._runs)
         if attempts > 0:
-            user_msg += f"\n\n—— 第 {attempts} 次尝试未达成，修正脚本 ——\n{self._script.get_last_step().to_prompt()}"
+            user_msg += f"\n\n—— 第 {attempts} 次尝试未达成，修正脚本 ——\n{self._runs[-1].to_prompt()}"
         payload.add_user_message(user_msg)
-        logger.info("[%s][d=%s] 请求 LLM 生成脚本（第 %d 次）", self.title, self.deepth, attempts + 1)
+        logger.info("[%s][d=%s] 请求 LLM 生成脚本（第 %d 次）", self.ident[:8], self.deepth, attempts + 1)
         self.flow_send_request(payload, include_llm_history=False)
 
     # 生成回包：按给出的脚本类型运行脚本。
@@ -160,12 +160,13 @@ class AERoleExecute(AERole):
         if not script:
             self.flow_complete("生成 '脚本'，llm 未返回", AEFlowCompleteResult.error)
             return True
-        if self._script is None:
-            self._script = AEScript(type_value, write=self._plan["write"])
-        # 修正时允许更换脚本类型，执行步骤与次数记录保持不变
-        self._script.script_type = type_value
         timeout = self._parse_timeout(data.get("timeout"))
-        self._run_script(script, timeout)
+        run = AEScript(type_value, write=self._plan["write"])
+        self._runs.append(run)
+        run.run(script, timeout)
+        if run.error:
+            logger.error("[%s][d=%s] 脚本执行失败(type=%s): %s", self.ident[:8], self.deepth, run.script_type, run.error)
+        self._request_verify_script()
         return True
 
     # 解析 LLM 给出的超时秒数；非法/缺失回退 30，限制 1-600
@@ -176,14 +177,6 @@ class AERoleExecute(AERole):
         except (TypeError, ValueError):
             return 30
         return max(1, min(600, n))
-
-    # 运行脚本：由 AEScript 执行并记录本次步骤，随后请求编写验证脚本。
-    def _run_script(self, script: str, timeout: float = 30) -> None:
-        self._script.run(script, timeout)
-        step = self._script.get_last_step()
-        if step.error:
-            logger.error("[%s][d=%s] 脚本执行失败(type=%s): %s", self.title, self.deepth, self._script.script_type, step.error)
-        self._request_verify_script()
 
     # ==================== 第三步：验证 ====================
 
@@ -196,7 +189,7 @@ class AERoleExecute(AERole):
         })
         payload = AELLMPayload(out_schema=out_schema, deepth=self.deepth, temperature=0.3)
         self._add_environment(payload)
-        step = self._script.get_last_step()
+        run = self._runs[-1]
         payload.add_user_message(
             "根据完成标准，编写检查任务实际结果的验证脚本，并运行它得到实际情况。\n"
             "验证脚本直接检查任务产生的实际结果，例如磁盘上的文件，不以任务脚本打印的内容为依据；"
@@ -206,34 +199,25 @@ class AERoleExecute(AERole):
             "- verify_script：验证脚本代码，把检查到的实际情况通过 stdout 输出\n"
             "- timeout：验证脚本最长执行秒数，整数，超时即终止\n\n"
             f"完成标准：{self._plan['completion']}\n\n"
-            f"任务脚本：\n{step.script}\n\n"
-            f"任务脚本的输出：\n{step.output}"
+            f"任务脚本：\n{run.script}\n\n"
+            f"任务脚本的输出：\n{run.result}"
         )
-        logger.info("[%s][d=%s] 请求 LLM 编写验证脚本", self.title, self.deepth)
+        logger.info("[%s][d=%s] 请求 LLM 编写验证脚本", self.ident[:8], self.deepth)
         self.flow_send_request(payload, include_llm_history=False)
 
     # 验证脚本回包：运行验证脚本，记录它的实际运行结果，随后请求判断是否达成。
     def receive_verify_script(self, data: dict) -> bool:
         if not isinstance(data, dict):
             data = {}
-        step = self._script.get_last_step()
+        run = self._runs[-1]
         type_value = data.get("script_type")
         type_value = type_value.value if isinstance(type_value, AEScriptType) else type_value
         script = str(data.get("verify_script", "") or "").strip()
         if type_value not in self.VALID_TYPES or not script:
-            step.apply_verify_script("")
-            step.apply_verify_output("", "LLM 未返回可运行的验证脚本")
-            self._request_verify_judgement()
-            return True
-        step.apply_verify_script(script)
-        try:
-            captured = self._script.run_verify_script(type_value, script, self._parse_timeout(data.get("timeout")))
-        except Exception as e:
-            step.apply_verify_output("", f"验证脚本无法运行：{e}")
+            run.mark_unverified("LLM 未返回可运行的验证脚本")
         else:
-            error = "" if captured["returncode"] == 0 else f"退出码 {captured['returncode']}"
-            step.apply_verify_output(AEScript.merge_output(captured["stdout"], captured["stderr"]), error)
-        logger.info("[%s][d=%s] 验证脚本运行结束，%s", self.title, self.deepth, step.verification.replace("\n", "；")[:200])
+            run.run_verify(type_value, script, self._parse_timeout(data.get("timeout")))
+        logger.info("[%s][d=%s] 验证脚本运行结束，%s", self.ident[:8], self.deepth, run.verification.replace("\n", "；")[:200])
         self._request_verify_judgement()
         return True
 
@@ -244,7 +228,7 @@ class AERoleExecute(AERole):
             "reason": llm_placeholder(AELLMDataType.string),
         })
         payload = AELLMPayload(out_schema=out_schema, deepth=self.deepth, temperature=0.3)
-        step = self._script.get_last_step()
+        run = self._runs[-1]
         payload.add_user_message(
             "根据完成标准，判断任务的实际结果是否达成【当前任务】。\n"
             "填写以下两个字段：\n"
@@ -252,25 +236,25 @@ class AERoleExecute(AERole):
             "- reason：未达成的原因\n"
             "判断依据：以验证脚本的实际运行结果为准，任务脚本打印的内容仅作参考。\n\n"
             f"完成标准：{self._plan['completion']}\n\n"
-            f"验证脚本的运行结果：\n{step.verification}\n\n"
-            f"验证脚本：\n{step.verify_script or '无'}\n\n"
-            f"任务脚本的输出：\n{step.output}"
+            f"验证脚本的运行结果：\n{run.verification}\n\n"
+            f"验证脚本：\n{run.verify_script or '无'}\n\n"
+            f"任务脚本的输出：\n{run.result}"
         )
-        logger.info("[%s][d=%s] 请求 LLM 判断任务是否达成", self.title, self.deepth)
+        logger.info("[%s][d=%s] 请求 LLM 判断任务是否达成", self.ident[:8], self.deepth)
         self.flow_send_request(payload, include_llm_history=False)
 
     # 验证结论回包：达成则总结；未达成且未达上限则修正重试；达上限则以失败结束并说明原因。
     def receive_script_verify(self, data: dict) -> bool:
-        step = self._script.get_last_step()
-        if not step.apply_verify_result(data if isinstance(data, dict) else {}):
+        run = self._runs[-1]
+        if not run.apply_verdict(data if isinstance(data, dict) else {}):
             self.flow_complete("生成 '验证结论'，llm 未返回", AEFlowCompleteResult.error)
             return True
-        if step.passed:
+        if run.passed:
             self._summarize_step_result()
-        elif self._script.get_attempts() >= self.MAX_ATTEMPTS:
-            failure = f"脚本执行 {self._script.get_attempts()} 次，均未达成完成标准。"
-            if step.reason:
-                failure += f"\n未达成的原因：{step.reason}"
+        elif len(self._runs) >= self.MAX_ATTEMPTS:
+            failure = f"脚本执行 {len(self._runs)} 次，均未达成完成标准。"
+            if run.reason:
+                failure += f"\n未达成的原因：{run.reason}"
             self.flow_complete(failure, AEFlowCompleteResult.error)
         else:
             self._request_generate()
@@ -282,12 +266,12 @@ class AERoleExecute(AERole):
     def _summarize_step_result(self) -> None:
         out_schema = self.generateFlowOutput(AERoleExecuteFunction.receive_summary)
         payload = AELLMPayload(out_schema=out_schema, deepth=self.deepth, temperature=0.7)
-        step = self._script.get_last_step()
+        run = self._runs[-1]
         payload.add_user_message(
             "根据【当前任务】整理成易于理解的结论，结论以验证脚本的实际运行结果为准。\n"
             "填写内容：结论性表述，准确连贯；结果数据与实际结果一致，保持原值，完整呈现。\n\n"
-            f"验证脚本的运行结果：\n{step.verification}\n\n"
-            f"任务脚本的输出：\n{step.output}"
+            f"验证脚本的运行结果：\n{run.verification}\n\n"
+            f"任务脚本的输出：\n{run.result}"
         )
         self.flow_send_request(payload)
 

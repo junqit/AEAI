@@ -4,7 +4,7 @@ from dataclasses import dataclass, field
 from typing import List, Dict, Any, Optional, Tuple
 
 from common.AELLMEnums import AELLMType
-from common.AELLMEnums import AELLMDataType
+from common.AELLMEnums import AELLMDataType, AELLMInputType, AELLMOutputFormat
 from common.AELLMKeys import AE_INPUT_FORMAT, AE_LLM_TYPE, AE_MESSAGES, AE_OUTPUT_FORMAT, AE_TEMPERATURE
 from Roles.RoleBase.AERoleType import AEConentRole, AE_ROLE
 from WorkFlows.FlowWork.AEFlowOutput import AE_OUT_DATA
@@ -56,19 +56,32 @@ def _template_keys(template) -> list:
 
 @dataclass
 class AELLMPayload:
-    # LLM 必须严格按该结构输出（始终存在）
+    # ==================== 输出结构 ====================
+    # LLM 按该结构输出，始终存在
     out_schema: Dict[str, Any]
+
+    # ==================== 任务与流程 ====================
+    # flow 的层级：根 flow 为 1，子 flow 为父 flow 的层级加 1
     deepth: int
-    llm_type: AELLMType = AELLMType.DEEPSEEK
+
+    # ==================== LLM 请求参数 ====================
+    llm_type: Optional[AELLMType] = None
     temperature: float = 0.7
-    # 请求的格式：text、image、video；为 None 时由 LLM 服务按 text 处理
-    input_format: str = None
-    # 输出的格式：text、image、video；为 None 时由 LLM 服务按 text 处理
-    output_format: str = None
+    # 请求的格式：文字、图片或视频
+    input_format: AELLMInputType = AELLMInputType.text
+    # 输出的格式：文字、图片或视频
+    output_format: AELLMOutputFormat = AELLMOutputFormat.text
+
+    # ==================== 消息内容 ====================
     _system: List[str] = field(default_factory=list)
-    _context: List[str] = field(default_factory=list)
     # user 消息；发送时合并为一条，避免出现连续的 user 消息
     _user: List[str] = field(default_factory=list)
+    # 目标任务列表
+    _target_tasks: List[str] = field(default_factory=list)
+
+    # ==================== 背景信息 ====================
+    # 请求的背景，发送时作为 system 消息注入
+    _context: List[str] = field(default_factory=list)
 
     def __post_init__(self):
         if not (0.0 <= self.temperature <= 1.0):
@@ -96,14 +109,27 @@ class AELLMPayload:
         """返回全部 user 消息合并后的文本，多条之间以空行分隔。"""
         return USER_MESSAGE_SEPARATOR.join(self._user)
 
+    def add_target_task(self, content: str, index: Optional[int] = None) -> None:
+        """添加一个目标任务；index 为空加到队尾，否则插入指定位置。"""
+        if index is None:
+            self._target_tasks.append(content)
+        else:
+            self._target_tasks.insert(index, content)
+
+    def get_target_tasks(self) -> List[str]:
+        """返回全部目标任务。"""
+        return self._target_tasks
+
     @property
-    def messages(self) -> List[Dict[str, str]]:
-        """组装 messages（system + context + user）。"""
+    def llm_messages(self) -> List[Dict[str, str]]:
+        """组装发给 LLM 的消息列表：system、context、目标任务每条各为一条 system 消息，user 合并为一条 user 消息。"""
         result = []
         for s in self._system:
             result.append({AE_ROLE: AEConentRole.SYSTEM.value, AE_CONTENT: s})
         for c in self._context:
             result.append({AE_ROLE: AEConentRole.SYSTEM.value, AE_CONTENT: c})
+        for task in self._target_tasks:
+            result.append({AE_ROLE: AEConentRole.SYSTEM.value, AE_CONTENT: task})
         user = self.get_user_message()
         if user:
             result.append({AE_ROLE: AEConentRole.USER.value, AE_CONTENT: user})
@@ -177,16 +203,16 @@ class AELLMPayload:
                 "JSON 结构：\n"
                 + template_json
             )
-        messages = self.messages.copy()
+        messages = self.llm_messages.copy()
         user_messages = [m for m in messages if m.get(AE_ROLE) == AEConentRole.USER.value]
         non_user = [m for m in messages if m.get(AE_ROLE) != AEConentRole.USER.value]
         non_user.append({AE_ROLE: AEConentRole.SYSTEM.value, AE_CONTENT: instruction})
         messages = non_user + user_messages
         return {
             AE_MESSAGES: messages,
-            AE_INPUT_FORMAT: self.input_format,
-            AE_LLM_TYPE: self.llm_type.value,
-            AE_OUTPUT_FORMAT: self.output_format,
+            AE_INPUT_FORMAT: self.input_format.value,
+            AE_LLM_TYPE: self.llm_type.value if self.llm_type else None,
+            AE_OUTPUT_FORMAT: self.output_format.value,
             AE_TEMPERATURE: self.temperature,
         }
 

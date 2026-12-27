@@ -92,8 +92,8 @@ async def process_question(request: AEQuestionRequest):
             "zhipu": AELLMType.ZHIPU,
             "qwen": AELLMType.QWEN
         }
-        llm_type = llm_type_map.get(request.llm_type.lower())
-        if not llm_type:
+        llm_type = llm_type_map.get(request.llm_type.lower()) if request.llm_type else None
+        if request.llm_type and not llm_type:
             error_msg = f"不支持的 LLM 类型: {request.llm_type}"
             logger.error(f"❌ [Request-{request_id}] {error_msg}")
             raise HTTPException(
@@ -101,7 +101,7 @@ async def process_question(request: AEQuestionRequest):
                 detail=error_msg
             )
 
-        logger.info(f"🔄 [Request-{request_id}] 开始处理 - LLM={llm_type.value}")
+        logger.info(f"🔄 [Request-{request_id}] 开始处理 - LLM={llm_type.value if llm_type else None}")
 
         # 解析输出格式；无法识别时按文字处理
         try:
@@ -134,7 +134,7 @@ async def process_question(request: AEQuestionRequest):
         def _delta_cb(info: Dict[str, Any]) -> None:
             question.feed_delta(info)
 
-        logger.info(f"🚀 [Request-{request_id}] [LLM-{llm_type.value}] 调用 LLM")
+        logger.info(f"🚀 [Request-{request_id}] [LLM-{llm_type.value if llm_type else None}] 调用 LLM")
 
         # 调用 LLM（并发控制由 provider 层 per-provider 信号量管理）
         result = await manager.generate(question, think_process=_think_cb, delta_process=_delta_cb)

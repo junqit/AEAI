@@ -1,12 +1,12 @@
 from dataclasses import dataclass
-from typing import List, Dict, Any
+from typing import List, Dict, Any, Optional
 from common.AELLMEnums import AELLMType, AELLMInputType, AELLMOutputFormat  # noqa: F401  (re-export)
 
 
 @dataclass
 class AEQuestion:
     messages: List[Dict[str, Any]]
-    llm_type: AELLMType
+    llm_type: Optional[AELLMType] = None
     # 请求的格式：文字、图片或视频，决定使用哪个 provider，并供 provider 按格式适配（默认文字）
     input_format: AELLMInputType = AELLMInputType.text
     # 输出格式：文字、图片或视频（默认文字）

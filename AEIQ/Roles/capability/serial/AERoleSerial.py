@@ -44,7 +44,7 @@ class AERoleSerial(AESerialCapability, AERole):
             return True
         # 反转串行任务，构建嵌套链：反转后第一个加入当前 flow，下一个添加到 subflow
         reversed_targets = list(reversed(targets))
-        logger.info("[%s][d=%s] 串行任务反转后: %s", self.title, self.deepth, reversed_targets)
+        logger.info("[%s][d=%s] 串行任务反转后: %s", self.ident[:8], self.deepth, reversed_targets)
         parent = self
         for target in reversed_targets:
             sub = parent._create_subflow(target)

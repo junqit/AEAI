@@ -1,20 +1,22 @@
-"""AEScript - 单个脚本的执行。
+"""AEScript - 一次脚本的执行与结论。
 
-按脚本类型执行一段脚本文本，每次执行的步骤记录为一个 AEScriptStep，按执行顺序保存；
-验证脚本的实际运行结果记录在对应的步骤上。
+一个实例对应一次任务脚本的执行：记录任务脚本及其运行结果、为它编写的验证脚本及其实际运行结果、验证结论与原因。
+验证结论由 LLM 对照完成标准给出，只有达成与未达成，不包含评分。
 """
 import logging
 import subprocess
-from typing import List, Optional
 
 from Tools.Scrips.AEScriptRunner import AEScriptType, get_runner
-from Roles.capability.execute.Script.AEScriptStep import AEScriptStep
 
 logger = logging.getLogger(__name__)
 
+# 验证结论中表示达成与未达成的文字写法
+_PASSED_WORDS = ("true", "yes", "y", "1", "是", "达成")
+_FAILED_WORDS = ("false", "no", "n", "0", "否", "未达成")
+
 
 class AEScript:
-    """单个脚本：绑定脚本类型与是否需要写文件；每次执行的步骤记录为一个 AEScriptStep，依次保存在内部列表中。"""
+    """一次脚本的执行与结论：任务脚本与运行结果、验证脚本与运行结果、验证结论与原因。"""
 
     def __init__(self, script_type: str, write: bool = False):
         """
@@ -26,41 +28,90 @@ class AEScript:
         """
         self.script_type = AEScriptType(script_type).value
         self.write = write
-        self._steps: List[AEScriptStep] = []
+        # 任务脚本及其运行结果；运行出错时 error 为错误原因
+        self.script = ""
+        self.output = ""
+        self.error = ""
+        # 验证脚本及其实际运行结果
+        self.verify_script = ""
+        self.verification = "验证脚本尚未运行"
+        # LLM 给出的验证结论与原因
+        self.passed = False
+        self.reason = ""
 
-    # 执行一段脚本，本次执行的步骤记录为 AEScriptStep 并加入内部列表；执行失败不抛异常，失败原因记入 step.error
-    def run(self, script: str, timeout: Optional[float] = 30) -> None:
-        step = AEScriptStep(script=script)
+    # 执行任务脚本并记录运行结果；运行出错不抛异常，错误原因记入 error
+    def run(self, script: str, timeout: float = 30) -> None:
+        self.script = script
         try:
             captured = get_runner(self.script_type).run_capture(script, timeout)
         except subprocess.TimeoutExpired as e:
-            step.error = f"脚本执行超时，上限 {timeout} 秒"
-            step.stdout = self.merge_output(e.stdout, e.stderr)
+            self.error = f"脚本执行超时，上限 {timeout} 秒"
+            self.output = self.merge_output(e.stdout, e.stderr)
         except Exception as e:
-            step.error = str(e)
+            self.error = str(e)
         else:
+            self.output = captured["stdout"] if captured["returncode"] == 0 else self.merge_output(captured["stdout"], captured["stderr"])
             if captured["returncode"] != 0:
-                step.error = f"执行失败，退出码 {captured['returncode']}"
-                step.stdout = self.merge_output(captured["stdout"], captured["stderr"])
-            else:
-                step.stdout = captured["stdout"]
-        self._steps.append(step)
-        if step.error:
-            logger.info("[AEScript] %s 脚本执行失败: %s", self.script_type, step.error)
+                self.error = f"执行失败，退出码 {captured['returncode']}"
+        if self.error:
+            logger.info("[AEScript] %s 脚本执行失败: %s", self.script_type, self.error)
         else:
             logger.info("[AEScript] %s 脚本执行成功", self.script_type)
 
-    # 最近一次执行的步骤；尚未执行时返回 None
-    def get_last_step(self) -> Optional[AEScriptStep]:
-        return self._steps[-1] if self._steps else None
+    # 任务脚本的运行结果：出错时为错误原因与程序输出，否则为程序输出
+    @property
+    def result(self) -> str:
+        if self.error and self.output:
+            return f"{self.error}\n程序输出：\n{self.output}"
+        return self.error or self.output
 
-    # 已执行的次数
-    def get_attempts(self) -> int:
-        return len(self._steps)
+    # 运行验证脚本并记录它的实际运行结果；运行出错不抛异常，出错信息记入运行结果
+    def run_verify(self, script_type: str, script: str, timeout: float = 30) -> None:
+        self.verify_script = script
+        try:
+            captured = get_runner(script_type).run_capture(script, timeout)
+        except Exception as e:
+            self.verification = f"验证脚本运行出错：{e}"
+            return
+        output = self.merge_output(captured["stdout"], captured["stderr"])
+        if captured["returncode"] != 0:
+            output = f"验证脚本运行出错，退出码 {captured['returncode']}\n{output}"
+        self.verification = output if output.strip() else "验证脚本没有输出任何内容"
 
-    # 运行验证脚本：不记入执行步骤，返回退出码与程序输出
-    def run_verify_script(self, script_type: str, script: str, timeout: Optional[float] = 30) -> dict:
-        return get_runner(script_type).run_capture(script, timeout)
+    # 记录验证脚本未能提供时的情况，例如 LLM 没有给出可运行的验证脚本
+    def mark_unverified(self, reason: str) -> None:
+        self.verify_script = ""
+        self.verification = f"验证脚本运行出错：{reason}"
+
+    # 解析 LLM 的验证结论，设置是否达成与原因；结论缺失或无法识别返回 False
+    def apply_verdict(self, data: dict) -> bool:
+        if not isinstance(data, dict):
+            data = {}
+        verdict = data.get("passed")
+        if isinstance(verdict, bool):
+            passed = verdict
+        elif isinstance(verdict, str) and verdict.strip().lower() in _PASSED_WORDS:
+            passed = True
+        elif isinstance(verdict, str) and verdict.strip().lower() in _FAILED_WORDS:
+            passed = False
+        else:
+            return False
+        self.passed = passed
+        reason = str(data.get("reason", "") or "").strip()
+        if reason:
+            self.reason = (self.reason + ("；" if self.reason else "") + reason).strip()
+        return True
+
+    # 修正脚本时提供给 LLM 的描述：任务脚本、验证结果、运行结果、验证结论与原因
+    def to_prompt(self) -> str:
+        parts = [f"脚本：\n{self.script}"]
+        parts.append(f"验证脚本的运行结果：\n{self.verification}")
+        if self.result:
+            parts.append(f"运行结果：\n{self.result}")
+        parts.append(f"验证结论：{'达成' if self.passed else '未达成'}")
+        if self.reason:
+            parts.append(f"原因：{self.reason}")
+        return "\n\n".join(parts)
 
     # 合并程序输出：stdout 在前，stderr 非空时在其后标出；超时时已输出的内容是字节，先转成文本
     @staticmethod
