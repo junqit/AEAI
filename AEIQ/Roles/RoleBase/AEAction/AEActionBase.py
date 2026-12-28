@@ -43,14 +43,14 @@ class AEActionBase(AEFlowInfo):
         self._born_action: Optional[AEActionInfo] = None
 
     # 设置 born_action（父 flow 创建子 flow 并指定其直接执行的 action 时调用），并按出生行动指定可用行动：
-    # 背景确认（gather_context）开放 并行拆解 / 串行拆解 / 任务程序化；执行任务（execute_task）开放 串行拆解 / 任务程序化；
+    # 背景确认（gather_context）开放 并行拆解 / 任务程序化；执行任务（execute_task）开放 串行拆解 / 任务程序化；
     # 其余出生行动保持构造时的默认行动
     def set_born_action(self, action_info: Optional[AEActionInfo]) -> None:
         self._born_action = action_info
         if action_info is None:
             return
         if action_info.action == AEAction.gather_context:
-            self._remaining_actions = {AEAction.parallel_decompose, AEAction.serial_decompose, AEAction.program_task}
+            self._remaining_actions = {AEAction.parallel_decompose, AEAction.program_task}
         elif action_info.action == AEAction.execute_task:
             self._remaining_actions = {AEAction.serial_decompose, AEAction.program_task}
 
