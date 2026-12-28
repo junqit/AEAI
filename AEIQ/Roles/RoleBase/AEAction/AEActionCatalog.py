@@ -25,13 +25,13 @@ ACTION_DESCRIPTIONS = {
 
     AEAction.parallel_decompose: "【必选】当前任务可分解为多个彼此无依赖、无先后顺序的部分。",
 
-    AEAction.serial_decompose: "【必选】当前任务可分解为多个存在先后顺序、后一步依赖前一步产出的部分。",
+    AEAction.serial_decompose: "【必选】当前任务可分成若干步骤，步骤间存在先后顺序，须按序依次执行。",
 
     AEAction.execute_task: "【必选】当前上下文信息已足以解决当前任务，且该任务无法再拆解为更小子任务。",
 
     AEAction.complete: "【必选】当前任务所需的信息已全部在上下文中具备，且这些信息已构成对当前任务的完整回答。",
 
-    AEAction.program_task: "【必选】当前任务可直接通过编写并运行程序完成。",
+    AEAction.program_task: "【必选】当前任务不可再拆解，且可通过编写并运行程序直接完成。"
 }
 
 
