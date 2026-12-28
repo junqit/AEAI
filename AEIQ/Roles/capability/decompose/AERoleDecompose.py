@@ -8,7 +8,7 @@ import logging
 
 from Roles.RoleBase.Capability.AEParallelCapability import AEParallelCapability
 from Roles.RoleBase.AERole import AERole
-from Roles.RoleBase.AEAction.AEActionInfo import AEActionInfo
+from Roles.RoleBase.AEAction.AEActionBase import AEActionInfo
 from Tools.Excutor.AERuntimeExcutor import AEFunctional
 
 logger = logging.getLogger(__name__)

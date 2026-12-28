@@ -1,14 +1,12 @@
 """AERole - 角色 Flow 基类（角色属性 + 上下文 hook）。
 
-持有 born_action，继承全部 action 维度能力 mixin（AETargetCapability / AEActionCatalog / AEActionClarify /
-AEActionOptimize / AEActionComplete），由 AERole 统一组合使用。
-各 action 继承 AEFlow；提供 flow_complete_info hook。
+继承全部 action 维度能力 mixin（AETargetCapability / AEActionCatalog / AEActionClarify /
+AEActionOptimize / AEActionComplete），由 AERole 统一组合使用；born_action 由 AEActionBase 持有。
+各 action 继承 AEActionBase；提供 flow_complete_info hook。
 """
 import logging
-from typing import Optional
 
 from WorkFlows.FlowWork.AEFlow import AEFlow
-from Roles.RoleBase.AEAction.AEActionInfo import AEActionInfo
 from Roles.RoleBase.Capability.AETargetCapability import AETargetCapability
 from Roles.RoleBase.AEAction.AEActionCatalog import AEActionCatalog
 from Roles.RoleBase.AEAction.AEActionClarify import AEActionClarify
@@ -19,11 +17,7 @@ logger = logging.getLogger(__name__)
 
 
 class AERole(AETargetCapability, AEActionCatalog, AEActionClarify, AEActionOptimize, AEActionComplete, AEFlow):
-    """角色 Flow 基类：持有 born_action，继承全部 action 维度能力 mixin，提供 flow_complete_info hook。"""
-
-    def __init__(self, *args, **kwargs):
-        super().__init__(*args, **kwargs)
-        self.born_action: Optional[AEActionInfo] = None
+    """角色 Flow 基类：继承全部 action 维度能力 mixin，提供 flow_complete_info hook。"""
 
     # ==================== 角色上下文 hook（供 on_sub_flows_complete 调用）====================
 
@@ -31,10 +25,11 @@ class AERole(AETargetCapability, AEActionCatalog, AEActionClarify, AEActionOptim
     def flow_complete_info(self) -> dict:
         info = super().flow_complete_info()
         info["deepth"] = self.deepth
-        if self.born_action is not None and self.born_action.has_action:
+        born_action = self.get_born_action()
+        if born_action is not None:
             info["bornAction"] = {
-                "action": self.born_action.action.value,
-                "reason": self.born_action.reason,
+                "action": born_action.action.value,
+                "reason": born_action.reason,
             }
         else:
             info["bornAction"] = None

@@ -22,7 +22,8 @@ class AETargetCapability(AEFlowInfo):
 
     # 请求 LLM 根据决策原因生成目标；回包按 ae_function 路由到调用方自己的接收方法。
     def requestTargetFromReason(self, ae_function: AEFunctional) -> None:
-        reason = self.born_action.reason if self.born_action is not None else ""
+        born_action = self.get_born_action()
+        reason = born_action.reason if born_action is not None else ""
         out_schema = self.generateFlowOutput(ae_function, {
             AE_TARGET: llm_placeholder(AELLMDataType.string),
             # AE_CONSTRAINT: llm_placeholder(AELLMDataType.string),

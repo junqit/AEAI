@@ -4,9 +4,8 @@ import logging
 
 from Context.Context.AELLMPayload import AELLMPayload, llm_placeholder
 from Tools.Excutor.AERuntimeExcutor import AEFunctional
-from WorkFlows.FlowWork.AEFlowInfo import AEFlowInfo
 from WorkFlows.FlowWork.AEFlowOutput import AEFlowCompleteResult
-from Roles.RoleBase.AEAction.AEActionInfo import AEActionInfo
+from Roles.RoleBase.AEAction.AEActionBase import AEActionBase, AEActionInfo
 
 logger = logging.getLogger(__name__)
 
@@ -16,7 +15,7 @@ class AEActionClarifyFunction(AEFunctional):
     receiveRoleInfomation = "receiveRoleInfomation"
 
 
-class AEActionClarify(AEFlowInfo):
+class AEActionClarify(AEActionBase):
     """角色信息能力 mixin：一次请求生成一段角色信息（角色身份、能力范围与禁止事项），保存在 task_role。"""
 
     def __init__(self, *args, **kwargs):

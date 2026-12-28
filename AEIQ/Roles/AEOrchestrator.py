@@ -19,7 +19,7 @@ from common.AELLMEnums import AELLMDataType
 from Context.Context.AELLMPayload import AELLMPayload, llm_placeholder
 from Tools.Excutor.AERuntimeExcutor import AEFunctional
 from Roles.RoleBase.AEAction.AEActionType import AEAction
-from Roles.RoleBase.AEAction.AEActionInfo import AEActionInfo
+from Roles.RoleBase.AEAction.AEActionBase import AEActionInfo
 from Roles.capability.gather.AERoleGather import AERoleGather
 from Roles.RoleBase.AERole import AERole
 from Roles.capability.decompose.AERoleDecompose import AERoleDecompose
@@ -50,8 +50,9 @@ class AEOrchestrator(AERoleGather, AERoleExecute,
             logger.warning("[%s][d=%s] on_flow_start 失败：flow 已启动", self.ident[:8], self.deepth)
             self.flow_complete("flow 已启动，重复启动失败", AEFlowCompleteResult.error)
             return False
-        if self.born_action is not None and self.born_action.has_action:
-            self._execute_born_action(self.born_action)
+        born_action = self.get_born_action()
+        if born_action is not None:
+            self._execute_born_action(born_action)
         else:
             self.request_action_catalog(AEOrchestratorFunction.receive_catalog_then_orchestrate)
         return True
@@ -108,15 +109,15 @@ class AEOrchestrator(AERoleGather, AERoleExecute,
         """LLM 决策回包：执行选定的行动。"""
         result = AEActionInfo.from_data(data)
 
-        logger.info("[%s][d=%s] LLM 决策: action=%s, reason=%s",
-                    self.ident[:8], self.deepth, result.action, result.reason[:80])
-
         # 按行动分发；无效 action 直接 error 终止，不重试（防循环）
-        if not result.has_action:
+        if result is None:
             raw = str(data.get("action", "") or "").strip() if isinstance(data, dict) else ""
             logger.warning("[%s][d=%s] 未识别的行动 %s，error 终止", self.ident[:8], self.deepth, raw)
             self.flow_complete(f"生成 '行动决策'，llm 未返回：{raw}", AEFlowCompleteResult.error)
             return True
+
+        logger.info("[%s][d=%s] LLM 决策: action=%s, reason=%s",
+                    self.ident[:8], self.deepth, result.action, result.reason[:80])
 
         action = result.action
         if action in (AEAction.complete, AEAction.optimize_goal, AEAction.clarify_role, AEAction.program_task):
@@ -128,7 +129,7 @@ class AEOrchestrator(AERoleGather, AERoleExecute,
     # 创建并启动 subFlow 执行 action（subFlow 内部据决策原因生成目标与约束）
     def _create_and_start_subflow(self, action_info: AEActionInfo) -> None:
         sub = self._create_subflow("")
-        sub.born_action = action_info
+        sub.set_born_action(action_info)
         sub.on_flow_start()
 
     # ==================== 决策消息构建 ====================

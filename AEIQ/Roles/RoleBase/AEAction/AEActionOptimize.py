@@ -8,9 +8,8 @@ import logging
 from WorkFlows.FlowWork.AEFlowKeys import AE_TARGET
 from Context.Context.AELLMPayload import AELLMPayload, llm_placeholder
 from Tools.Excutor.AERuntimeExcutor import AEFunctional
-from WorkFlows.FlowWork.AEFlowInfo import AEFlowInfo
 from WorkFlows.FlowWork.AEFlowOutput import AEFlowCompleteResult
-from Roles.RoleBase.AEAction.AEActionInfo import AEActionInfo
+from Roles.RoleBase.AEAction.AEActionBase import AEActionBase, AEActionInfo
 
 logger = logging.getLogger(__name__)
 
@@ -20,7 +19,7 @@ class AEActionOptimizeFunction(AEFunctional):
     receiveOptimizeInput = "receiveOptimizeInput"      # 接收优化后的目标，存入 input.goal
 
 
-class AEActionOptimize(AEFlowInfo):
+class AEActionOptimize(AEActionBase):
     """目标优化能力 mixin：根据角色身份与能力范围，把【当前任务】优化为更准确、明确、可执行的目标。"""
 
     # 根据当前角色身份与能力范围，把【当前任务】补充完整

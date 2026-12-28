@@ -15,7 +15,7 @@ from WorkFlows.FlowWork.AEFlowOutput import AEFlowCompleteResult
 from Tools.Excutor.AERuntimeExcutor import AEFunctional
 from Tools.Scrips.AEScriptRunner import AEScriptType
 from Roles.RoleBase.AERole import AERole
-from Roles.RoleBase.AEAction.AEActionInfo import AEActionInfo
+from Roles.RoleBase.AEAction.AEActionBase import AEActionInfo
 from Roles.capability.execute.Script.AEScript import AEScript
 from Roles.capability.execute.Script.AEScriptSystem import AEScriptSystem
 

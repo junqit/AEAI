@@ -8,7 +8,7 @@ import logging
 
 from Roles.RoleBase.Capability.AESerialCapability import AESerialCapability
 from Roles.RoleBase.AERole import AERole
-from Roles.RoleBase.AEAction.AEActionInfo import AEActionInfo
+from Roles.RoleBase.AEAction.AEActionBase import AEActionInfo
 from Tools.Excutor.AERuntimeExcutor import AEFunctional
 from WorkFlows.FlowWork.AEFlowOutput import AEFlowCompleteResult
 
