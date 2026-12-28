@@ -34,9 +34,10 @@ class AERoleExecuteFunction(AEFunctional):
 class AERoleExecute(AERole):
     """脚本执行能力 mixin：规划 → 执行 → 验证，验证未达成时修正脚本。
 
-    流程：do_execute → _detect_env → _request_plan → receive_plan → _request_generate → receive_generate →
-    run.run → _request_verify_script → receive_verify_script → _request_verify_judgement →
-    receive_script_verify → _summarize_step_result。
+    流程：do_execute（请求 Action 决策：串行拆解 / 任务程序化）→ 决策为 program_task 时 do_program_task →
+    _detect_env → _request_plan → receive_plan → _request_generate → receive_generate → run.run →
+    _request_verify_script → receive_verify_script → _request_verify_judgement → receive_script_verify →
+    _summarize_step_result。
     """
 
     VALID_TYPES = tuple(t.value for t in AEScriptType)
@@ -49,8 +50,14 @@ class AERoleExecute(AERole):
 
     # ==================== 流程入口 ====================
 
-    # 流程入口：重置状态后进入规划；【当前任务】沿用本 flow 已有的目标。
+    # 流程入口（execute_task 行动）：【当前任务】沿用本 flow 已有的目标。
+    # 不直接编写程序，而是以 set_born_action 指定的可用行动（串行拆解 / 任务程序化）请求 Action 决策：
+    # 决策为 serial_decompose 由编排器另起子 flow；决策为 program_task 进入 do_program_task。
     def do_execute(self, action_result: AEActionInfo) -> None:
+        self.orchestrate()
+
+    # program_task 行动：重置状态后探测环境，进入 规划 → 执行 → 验证。
+    def do_program_task(self, action_result: AEActionInfo) -> None:
         self._plan = None
         self._runs = []
         self._detect_env()

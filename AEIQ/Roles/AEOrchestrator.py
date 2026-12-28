@@ -75,8 +75,10 @@ class AEOrchestrator(AERoleGather, AERoleExecute,
             self.do_optimize(action_info)
         elif action == AEAction.gather_context:
             self.do_gather(action_info)
-        elif action in (AEAction.execute_task, AEAction.program_task):
+        elif action == AEAction.execute_task:
             self.do_execute(action_info)
+        elif action == AEAction.program_task:
+            self.do_program_task(action_info)
         elif action == AEAction.parallel_decompose:
             self.do_decompose(action_info)
         elif action == AEAction.serial_decompose:
