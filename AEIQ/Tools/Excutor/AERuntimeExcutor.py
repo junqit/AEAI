@@ -25,7 +25,6 @@ class AEFunctional(str):
     值为字符串方法名，由 executor 经 method_call 拼成脚本调用。
     作为 str 子类，可直接用于字符串比较与字典 key，同时作为类型标注约束 generateFlowOutput 入参。
     """
-    receive_summarize_result = "receive_summarize_result"
     receive_orchestrate = "receive_orchestrate"
 
 

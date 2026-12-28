@@ -27,14 +27,18 @@ ACTION_DESCRIPTIONS = {
 
     AEAction.serial_decompose: "【必选】当前任务可分解为多个存在先后顺序、后一步依赖前一步产出的部分。",
 
-    AEAction.execute_script: "【必选】执行当前任务所需信息已在上下文中完整存在，且当前任务单一明确、可程序化完成。",
-
-    # AEAction.verify: "【必选】存在待校验的结论或待校验的信息集合。",
+    AEAction.execute_task: "【必选】当前上下文信息已足以解决当前任务，且该任务无法再拆解为更小子任务。",
 
     AEAction.complete: "【必选】当前任务所需的信息已全部在上下文中具备，且这些信息已构成对当前任务的完整回答。",
-
-    # AEAction.answer: "【必选】当前任务无需额外处理，且执行所需信息已在上下文中完整准确存在。",
 }
+
+# 默认不开放、经 enable_action 启用后参与决策的 action 及其适用条件（不在 ACTION_DESCRIPTIONS 中）
+ON_DEMAND_ACTION_DESCRIPTIONS = {
+    AEAction.program_task: "【必选】当前任务可直接通过编写并运行程序完成。",
+}
+
+# 全部 action 的适用条件（默认表在前、按需启用表在后），供可用列表排序与 catalog 取文案
+ALL_ACTION_DESCRIPTIONS = {**ACTION_DESCRIPTIONS, **ON_DEMAND_ACTION_DESCRIPTIONS}
 
 class AEActionCatalog(AEFlowInfo):
     """action catalog 能力 mixin：为每个 action 生成针对【当前任务】的规则与范围，幂等就绪。
@@ -44,20 +48,24 @@ class AEActionCatalog(AEFlowInfo):
         super().__init__(*args, **kwargs)
         # action catalog（LLM 为每个 action 生成针对【当前任务】的规则与范围）
         self._action_catalog: dict = {}
-        # 已执行的 action（从可用列表排除，避免重复选择）
-        self._used_actions: set = set()
+        # 剩余可用 action（初始为全部默认行动，执行后移除，避免重复选择）
+        self._remaining_actions: set = set(ACTION_DESCRIPTIONS)
 
     # 清除已生成的 action catalog，使下次 request_action_catalog 按当前目标重新生成
     def clear_action_catalog(self) -> None:
         self._action_catalog = {}
 
-    # 当前可用的 action 列表（排除已执行的 _used_actions）
+    # 当前可用的 action 列表（按 ALL_ACTION_DESCRIPTIONS 顺序筛出尚未移除的 _remaining_actions）
     def _available_actions(self) -> list:
-        return [a for a in ACTION_DESCRIPTIONS if a not in self._used_actions]
+        return [a for a in ALL_ACTION_DESCRIPTIONS if a in self._remaining_actions]
 
-    # 标记 action 已执行，从可用列表排除
+    # 标记 action 已执行，从可用集合移除
     def mark_action_used(self, action) -> None:
-        self._used_actions.add(action)
+        self._remaining_actions.discard(action)
+
+    # 启用默认不开放的 action（ON_DEMAND_ACTION_DESCRIPTIONS），加入可用集合
+    def enable_action(self, action) -> None:
+        self._remaining_actions.add(action)
 
     # 生成 action catalog：LLM 根据【当前任务】 + action 固定功能，生成每个 action 的规则与范围。
     # ae_function: 调用方接收方法的 AEFunctional（方法名）；已就绪则直接调 self.<ae_function>(None)，
@@ -72,7 +80,7 @@ class AEActionCatalog(AEFlowInfo):
         catalog = {a.value: llm_placeholder(AELLMDataType.string) for a in actions}
         out_schema = self.generateFlowOutput(ae_function, catalog)
         payload = AELLMPayload(out_schema=out_schema, deepth=self.deepth, temperature=0.3)
-        meanings = "\n".join(f"- {a.value}：{ACTION_DESCRIPTIONS[a]}" for a in actions)
+        meanings = "\n".join(f"- {a.value}：{ALL_ACTION_DESCRIPTIONS[a]}" for a in actions)
         payload.add_user_message(
             "结合上下文与【当前任务】，为下列每个行动填写选择条件，每个行动独立填写。\n"
             "选择条件须写入当前任务的具体信息，且为可判定的客观描述。\n"

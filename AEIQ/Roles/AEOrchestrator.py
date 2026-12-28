@@ -2,11 +2,11 @@
 AEOrchestrator - LLM 驱动的自主决策编排器。
 
 替代 AERoleExcutor 的硬编码执行链：LLM 理解问题全貌后，自主判断需要什么能力
-来全面解决问题，按需调用对应能力（角色信息/目标优化/背景确认/任务拆解/作答/脚本），
+来全面解决问题，按需调用对应能力（角色信息/目标优化/背景确认/任务拆解/脚本），
 结果回写 flow 自身状态 + AEFlowContext（只存 background/action_history/errors），继续决策直到完成。
 
 现有能力 mixin（AEActionClarify/AEActionOptimize/AERoleGather/
-AERoleDecompose/AEActionAnswer/AERoleExecute）作为 action handler 被调用，
+AERoleDecompose/AERoleExecute）作为 action handler 被调用，
 不再是固定序列中的步骤。
 """
 import logging
@@ -21,7 +21,6 @@ from Tools.Excutor.AERuntimeExcutor import AEFunctional
 from Roles.RoleBase.AEAction.AEActionType import AEAction
 from Roles.RoleBase.AEAction.AEActionInfo import AEActionInfo
 from Roles.capability.gather.AERoleGather import AERoleGather
-# from Roles.capability.verify.AERoleVerify import AERoleVerify  # verify 暂禁用
 from Roles.RoleBase.AERole import AERole
 from Roles.capability.decompose.AERoleDecompose import AERoleDecompose
 from Roles.capability.execute.AERoleExecute import AERoleExecute
@@ -75,18 +74,14 @@ class AEOrchestrator(AERoleGather, AERoleExecute,
             self.do_optimize(action_info)
         elif action == AEAction.gather_context:
             self.do_gather(action_info)
-        elif action == AEAction.execute_script:
+        elif action in (AEAction.execute_task, AEAction.program_task):
             self.do_execute(action_info)
         elif action == AEAction.parallel_decompose:
             self.do_decompose(action_info)
         elif action == AEAction.serial_decompose:
             self.do_serial_decompose(action_info)
-        # elif action == AEAction.verify:
-        #     self.do_verify(action_info)
         elif action == AEAction.complete:
             self.do_complete()
-        # elif action == AEAction.answer:
-        #     self.do_answer()
         else:
             self.orchestrate()
 
@@ -124,7 +119,7 @@ class AEOrchestrator(AERoleGather, AERoleExecute,
             return True
 
         action = result.action
-        if action in (AEAction.complete, AEAction.optimize_goal, AEAction.clarify_role, AEAction.execute_script):
+        if action in (AEAction.complete, AEAction.optimize_goal, AEAction.clarify_role, AEAction.program_task):
             self._execute_born_action(result)
         else:
             self._create_and_start_subflow(result)

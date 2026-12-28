@@ -9,7 +9,6 @@ class AEAction(str, Enum):
     gather_context = "gather_context"   # 获取背景信息
     parallel_decompose = "parallel_decompose"             # 拆解为并行子任务
     serial_decompose = "serial_decompose"                   # 拆解为串行子任务
-    execute_script = "execute_script"   # 程序化获取/处理
-    # verify = "verify"                   # 任务完成验证（暂禁用）
+    execute_task = "execute_task"       # 执行无法再拆解的任务
+    program_task = "program_task"       # 任务程序化（默认不开放，按需启用）
     complete = "complete"               # 汇总子结果并输出最终结论
-    answer = "answer"                   # LLM 直接作答（简单问题旁路终态）

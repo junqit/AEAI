@@ -1,7 +1,7 @@
 """AERole - 角色 Flow 基类（角色属性 + 上下文 hook）。
 
 持有 born_action，继承全部 action 维度能力 mixin（AETargetCapability / AEActionCatalog / AEActionClarify /
-AEActionOptimize / AEActionComplete / AEActionAnswer），由 AERole 统一组合使用。
+AEActionOptimize / AEActionComplete），由 AERole 统一组合使用。
 各 action 继承 AEFlow；提供 flow_complete_info hook。
 """
 import logging
@@ -14,12 +14,11 @@ from Roles.RoleBase.AEAction.AEActionCatalog import AEActionCatalog
 from Roles.RoleBase.AEAction.AEActionClarify import AEActionClarify
 from Roles.RoleBase.AEAction.AEActionOptimize import AEActionOptimize
 from Roles.RoleBase.AEAction.AEActionComplete import AEActionComplete
-from Roles.RoleBase.AEAction.AEActionAnswer import AEActionAnswer
 
 logger = logging.getLogger(__name__)
 
 
-class AERole(AETargetCapability, AEActionCatalog, AEActionClarify, AEActionOptimize, AEActionComplete, AEActionAnswer, AEFlow):
+class AERole(AETargetCapability, AEActionCatalog, AEActionClarify, AEActionOptimize, AEActionComplete, AEFlow):
     """角色 Flow 基类：持有 born_action，继承全部 action 维度能力 mixin，提供 flow_complete_info hook。"""
 
     def __init__(self, *args, **kwargs):

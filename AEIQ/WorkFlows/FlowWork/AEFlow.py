@@ -69,7 +69,7 @@ class AEFlow(AEFlowInfo, AEFlowDelegateImpl, AEFlowInterfaceImpl):
         # question 取 flow 的输入（父 flow 传入的问题/子任务内容）
         if self.input is not None and isinstance(self.input, AEFlowInput):
             info["question"] = self.input.get_content() or ""
-        # answer 取 flow 产出（output.outResult，由 receive_summarize_result 填充）
+        # answer 取 flow 产出（output.outResult，由 flow_complete 填充）
         if self.output is not None:
             info["answer"] = self.output.outResult or ""
         return info
