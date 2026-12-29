@@ -21,13 +21,13 @@ from llm.AELLMInterface import AELLMInterface  # noqa: E402
 from llm.deepseek import deepseek as ds  # noqa: E402
 from common.AELLMEnums import AELLMDataType  # noqa: E402
 from Context.Context.AELLMPayload import AELLMPayload, llm_placeholder  # noqa: E402
-from WorkFlows.FlowWork.AEFlowKeys import AE_CONSTRAINT, AE_IDENT, AE_TARGET  # noqa: E402
+from WorkFlows.FlowWork.AEFlowKeys import AE_IDENT, AE_TARGET  # noqa: E402
 from WorkFlows.FlowWork.AEFlowOutput import AE_OUT_DATA  # noqa: E402
 
 # 回复里特意包含「久」：它的 UTF-8 编码带有 0x85 字节，按错误编码解码时这个字节会被当作换行，导致内容丢失
 DICT_REPLY = {
     "target": "获取未来一周的天气预报",
-    "constraint": "位置信息须通过脚本获取并验证，不能沿用长久的旧数据",
+    "reason": "位置信息须通过脚本获取并验证，不能沿用长久的旧数据",
 }
 LIST_REPLY = [
     {"target": "获取当前位置", "reason": "天气查询依赖位置，不能沿用长久的旧数据"},
@@ -165,7 +165,7 @@ class TestRoundTrip(unittest.TestCase):
 
     def test_dict_template(self):
         reply = json.dumps(DICT_REPLY, ensure_ascii=False)
-        payload = _payload({AE_TARGET: llm_placeholder(AELLMDataType.string), AE_CONSTRAINT: llm_placeholder(AELLMDataType.string)})
+        payload = _payload({AE_TARGET: llm_placeholder(AELLMDataType.string), "reason": llm_placeholder(AELLMDataType.string)})
         gateway = _FakeGateway([_StreamResponse(_stream_lines(reply))])
         result, thinks, deltas = _send(payload, gateway)
         self.assertEqual(result["result"], DICT_REPLY)
@@ -218,7 +218,7 @@ class TestFailures(unittest.TestCase):
     def test_server_error_is_retried(self):
         reply = json.dumps(DICT_REPLY, ensure_ascii=False)
         gateway = _FakeGateway([_ErrorResponse(503), _StreamResponse(_stream_lines(reply))])
-        result, _, _ = _send(_payload({AE_TARGET: llm_placeholder(AELLMDataType.string), AE_CONSTRAINT: llm_placeholder(AELLMDataType.string)}), gateway)
+        result, _, _ = _send(_payload({AE_TARGET: llm_placeholder(AELLMDataType.string), "reason": llm_placeholder(AELLMDataType.string)}), gateway)
         self.assertEqual(result["result"], DICT_REPLY)
         self.assertEqual(len(gateway.requests), 2)
 
@@ -232,7 +232,7 @@ class TestInterface(unittest.TestCase):
     def test_max_tokens_is_optional(self):
         reply = json.dumps(DICT_REPLY, ensure_ascii=False)
         gateway = _FakeGateway([_StreamResponse(_stream_lines(reply))])
-        payload = _payload({AE_TARGET: llm_placeholder(AELLMDataType.string), AE_CONSTRAINT: llm_placeholder(AELLMDataType.string)})
+        payload = _payload({AE_TARGET: llm_placeholder(AELLMDataType.string), "reason": llm_placeholder(AELLMDataType.string)})
         with mock.patch.object(ds.requests, "post", side_effect=gateway.post):
             result = ds.AEDeepSeekModel().generate(payload.to_llm_request_dic()["messages"], auth_key=TEST_KEY, max_tokens=100)
         self.assertEqual(result["result"], DICT_REPLY)

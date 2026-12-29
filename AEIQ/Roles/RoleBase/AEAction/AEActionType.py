@@ -5,7 +5,7 @@ from enum import Enum
 class AEAction(str, Enum):
     """LLM 可自主选择的行动。"""
     clarify_role = "clarify_role"       # 明确角色身份与能力范围
-    optimize_goal = "optimize_goal"     # 优化目标（含成功标准/约束）
+    optimize_goal = "optimize_goal"     # 优化目标，使其更准确、明确、可执行
     gather_context = "gather_context"   # 获取背景信息
     parallel_decompose = "parallel_decompose"             # 拆解为并行子任务
     serial_decompose = "serial_decompose"                   # 拆解为串行子任务

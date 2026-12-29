@@ -128,7 +128,7 @@ class AEOrchestrator(AERoleGather, AERoleExecute,
             self._create_and_start_subflow(result)
         return True
 
-    # 创建并启动 subFlow 执行 action（subFlow 内部据决策原因生成目标与约束）
+    # 创建并启动 subFlow 执行 action（subFlow 内部据决策原因生成目标）
     def _create_and_start_subflow(self, action_info: AEActionInfo) -> None:
         sub = self._create_subflow("")
         sub.set_born_action(action_info)

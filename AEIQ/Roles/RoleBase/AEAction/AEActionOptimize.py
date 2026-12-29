@@ -35,7 +35,6 @@ class AEActionOptimize(AEActionBase):
         payload.add_user_message(
             "根据当前角色身份与能力范围，把【当前任务】补充完整，使其更准确、明确、可执行。\n"
             "填写内容：优化后的目标，只写目标\n"
-            # "- constraint：该目标的约束，即子任务遵守的限制，只写约束；与【当前任务】直接相关，客观陈述，不写输出格式方面的要求\n"
             "要求：\n"
             "- 与原始目标的原意一致\n"
             "- 目标可由系统独立完成\n"
@@ -43,22 +42,15 @@ class AEActionOptimize(AEActionBase):
         )
         self.flow_send_request(payload)
 
-    # 接收优化后的目标与子任务约束；目标存入 input.goal，约束存入 input.constraint；goal 非空返回 True
+    # 接收优化后的目标，存入 input.goal；goal 非空返回 True
     def receiveOptimizeInput(self, data: dict) -> bool:
         goal = data.get(AE_TARGET) if isinstance(data, dict) else None
         if goal is None and isinstance(data, str):
             goal = data
         goal = str(goal or "").strip()
-        # constraint = ""
-        # if isinstance(data, dict):
-        #     constraint = str(data.get(AE_CONSTRAINT, "") or "").strip()
         if not goal:
             self.flow_complete("生成 '优化目标'，llm 未返回", AEFlowCompleteResult.error)
             return False
-        # if not constraint:
-        #     self.flow_complete("生成 '约束条件'，llm 未返回", AEFlowCompleteResult.error)
-        #     return False
         if self.input is not None:
             self.input.set_goal(goal)
-            # self.input.set_constraint(constraint)
         return True

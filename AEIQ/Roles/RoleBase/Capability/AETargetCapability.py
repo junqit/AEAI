@@ -27,10 +27,12 @@ class AETargetCapability(AEFlowInfo):
         out_schema = self.generateFlowOutput(ae_function, llm_placeholder(AELLMDataType.string))
         payload = AELLMPayload(out_schema=out_schema, deepth=self.deepth, temperature=0.3)
         payload.add_user_message(
-            "根据决策原因生成一个目标。\n"
-            "填写内容：单一的整体目标，概括决策原因要解决的问题，不拆解为多个目标\n"
-            # "- constraint：该目标的约束，只写与决策原因直接相关的任务内容，不写输出格式方面的要求\n"
-            f"决策原因：{reason}"
+            "根据决策原因，生成一个与【当前任务】关联的子目标。\n"
+            "填写内容：一句概括性表述，说明该子目标要解决的问题\n"
+            "要求：\n"
+            "- 该子目标能解释决策原因\n"
+            "- 该子目标不脱离【当前任务】的方向\n"
+            f"\n决策原因：{reason}"
         )
         self.flow_send_request(payload)
 
@@ -40,18 +42,11 @@ class AETargetCapability(AEFlowInfo):
         if goal is None and isinstance(data, str):
             goal = data
         goal = str(goal or "").strip()
-        # constraint = ""
-        # if isinstance(data, dict):
-        #     constraint = str(data.get(AE_CONSTRAINT, "") or "").strip()
         if not goal:
             self.flow_complete("生成 '子任务目标'，llm 未返回", AEFlowCompleteResult.error)
             return False
-        # if not constraint:
-        #     self.flow_complete("生成 '约束条件'，llm 未返回", AEFlowCompleteResult.error)
-        #     return False
         if self.input is not None:
             self.input.set_goal(goal)
-            # self.input.set_constraint(constraint)
         self.mark_action_used(AEAction.optimize_goal)
         logger.info("[%s][d=%s] 根因生成目标: goal=%s", self.ident[:8], self.deepth, goal[:80])
         return True

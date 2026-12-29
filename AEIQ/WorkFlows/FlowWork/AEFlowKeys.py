@@ -13,8 +13,5 @@ AE_funcationkey = "excutor"
 # content 字段名
 AE_CONTENT = "content"
 
-# 约束字段名
-AE_CONSTRAINT = "constraint"
-
 # 目标字段名，用于 LLM 生成目标类请求的结果
 AE_TARGET = "target"
