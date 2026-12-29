@@ -24,15 +24,11 @@ class AETargetCapability(AEFlowInfo):
     def requestTargetFromReason(self, ae_function: AEFunctional) -> None:
         born_action = self.get_born_action()
         reason = born_action.reason if born_action is not None else ""
-        out_schema = self.generateFlowOutput(ae_function, {
-            AE_TARGET: llm_placeholder(AELLMDataType.string),
-            # AE_CONSTRAINT: llm_placeholder(AELLMDataType.string),
-        })
+        out_schema = self.generateFlowOutput(ae_function, llm_placeholder(AELLMDataType.string))
         payload = AELLMPayload(out_schema=out_schema, deepth=self.deepth, temperature=0.3)
         payload.add_user_message(
             "根据决策原因生成一个目标。\n"
-            "填写以下字段：\n"
-            "- target：单一的整体目标，概括决策原因要解决的问题，不拆解为多个目标\n"
+            "填写内容：单一的整体目标，概括决策原因要解决的问题，不拆解为多个目标\n"
             # "- constraint：该目标的约束，只写与决策原因直接相关的任务内容，不写输出格式方面的要求\n"
             f"决策原因：{reason}"
         )

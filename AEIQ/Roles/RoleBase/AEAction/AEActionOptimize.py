@@ -30,15 +30,11 @@ class AEActionOptimize(AEActionBase):
             if self.input is not None:
                 self.input.set_goal("")
             return
-        out_schema = self.generateFlowOutput(AEActionOptimizeFunction.receiveOptimizeInput, {
-            AE_TARGET: llm_placeholder(AELLMDataType.string),
-            # AE_CONSTRAINT: llm_placeholder(AELLMDataType.string),
-        })
+        out_schema = self.generateFlowOutput(AEActionOptimizeFunction.receiveOptimizeInput, llm_placeholder(AELLMDataType.string))
         payload = AELLMPayload(out_schema=out_schema, deepth=self.deepth, temperature=0.3)
         payload.add_user_message(
             "根据当前角色身份与能力范围，把【当前任务】补充完整，使其更准确、明确、可执行。\n"
-            "填写以下字段：\n"
-            "- target：优化后的目标，只写目标\n"
+            "填写内容：优化后的目标，只写目标\n"
             # "- constraint：该目标的约束，即子任务遵守的限制，只写约束；与【当前任务】直接相关，客观陈述，不写输出格式方面的要求\n"
             "要求：\n"
             "- 与原始目标的原意一致\n"

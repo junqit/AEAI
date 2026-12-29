@@ -43,8 +43,8 @@ class AEActionCatalog(AEFlowInfo):
         super().__init__(*args, **kwargs)
         # action catalog（LLM 为每个 action 生成针对【当前任务】的规则与范围）
         self._action_catalog: dict = {}
-        # 剩余可用 action（初始为默认行动，不含 program_task；执行后移除，避免重复选择）
-        self._remaining_actions: set = set(ACTION_DESCRIPTIONS) - {AEAction.program_task}
+        # 剩余可用 action（初始为默认行动，不含 serial_decompose / program_task；执行后移除，避免重复选择）
+        self._remaining_actions: set = set(ACTION_DESCRIPTIONS) - {AEAction.serial_decompose, AEAction.program_task}
 
     # 清除已生成的 action catalog，使下次 request_action_catalog 按当前目标重新生成
     def clear_action_catalog(self) -> None:
